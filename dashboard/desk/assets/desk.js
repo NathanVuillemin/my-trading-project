@@ -4,12 +4,14 @@
 // ideas) is saved to ./data/ through GitHub; the one thing it reads is a small live price file, used
 // to hold his entries against the market. It shows no data he is already sent elsewhere.
 
-// Three sections: Today (the brief), Markets (what the data says, to back an idea) and My Book (what I do with
-// it). Markets and My Book open their row of pages in the bar; Today is one page.
+// Four sections: Today (the brief), Markets (what the data says, to back an idea), My Book (building my biases
+// and ideas) and Knowledge (what I am learning: the course framework, my technical rules). Markets, My Book and
+// Knowledge open their row of pages in the bar; Today is one page.
 const SECTIONS = [
   { id: 'today', label: 'Today' },
   { id: 'markets', label: 'Markets' },
   { id: 'book', label: 'My Book' },
+  { id: 'knowledge', label: 'Knowledge' },
 ];
 const PAGES = [
   { id: 'hub', href: 'index.html', label: 'Today', section: 'today' },
@@ -20,11 +22,12 @@ const PAGES = [
   { id: 'countries', href: 'countries.html', label: 'Countries', section: 'markets' },
   { id: 'scorecard', href: 'scorecard.html', label: 'Scorecard', section: 'book' },
   { id: 'ideas', href: 'ideas.html', label: 'Ideas', section: 'book' },
+  { id: 'bias', href: 'bias.html', label: 'Bias', section: 'book' },
   { id: 'killswitches', href: 'kill-switches.html', label: 'Kill Switches', section: 'book' },
   { id: 'levels', href: 'levels.html', label: 'Key Levels', section: 'book' },
-  { id: 'technical', href: 'technical.html', label: 'Technical Setup', section: 'book' },
   { id: 'review', href: 'review.html', label: 'Review', section: 'book' },
-  { id: 'playbook', href: 'playbook.html', label: 'Playbook', section: 'book' },
+  { id: 'playbook', href: 'playbook.html', label: 'Playbook', section: 'knowledge' },
+  { id: 'technical', href: 'technical.html', label: 'Technical Setup', section: 'knowledge' },
 ];
 const CCYS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
 // Market-convention order: the higher-priority currency is the base of the pair.
@@ -287,7 +290,7 @@ const fmtDate = (iso) => new Date(iso + (iso.length === 10 ? 'T12:00:00Z' : ''))
 // ---------- shell ----------
 function shell(page) {
   const here = PAGES.find((p) => p.id === page)?.section || 'today';
-  // Top row: the three sections. Today is a link; Markets and My Book open their row of pages below without
+  // Top row: the sections. Today is a link; the others open their row of pages below without
   // leaving the page. The row of the section you are in shows from the start.
   const top = SECTIONS.map((s) => (s.id === 'today'
     ? `<a href="index.html" class="${here === 'today' ? 'active' : ''}">${s.label}</a>`
@@ -1203,6 +1206,98 @@ render.ideas = async (main) => {
         const id = editing;
         await save((d) => ({ ...d, ideas: d.ideas.map((i) => (i.id === id ? { ...i, ...fields } : i)) }), `edit ${id}`);
       }
+    }
+  });
+  draw();
+};
+
+// ---------- bias (my current bias per instrument: currency pairs, equities, commodities) ----------
+// data/biases.json: { biases: [{ id, instrument, group, history: [{ date, direction, conviction, timeframe, text }] }] },
+// history newest first. One entry per instrument per day: a same-day edit replaces it, a later day adds one.
+// Separate from the Scorecard on purpose (Nathan, 2026-11-29).
+const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
+const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
+render.bias = async (main) => {
+  let data = (await loadLive('biases', true)) || { biases: [] };
+  let editing = null, msg = '';
+  const opts = (list, sel) => list.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  const ageDays = (d) => Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 864e5);
+
+  const form = (b) => {
+    const h = b.history?.[0] || {};
+    return `<section class="panel ks-form" id="bias-form"><div class="panel-head"><h2>${b.id ? `Update bias · ${esc(b.instrument)}` : 'New bias'}</h2></div>
+    <div class="form-grid">
+      <label>Instrument<input name="instrument" value="${esc(b.instrument || '')}" placeholder="EURUSD, NVDA, Gold" ${b.id ? 'readonly' : ''}></label>
+      <label>Group<select name="group">${BIAS_GROUPS.map(([v, l]) => `<option value="${v}" ${v === (b.group || 'pair') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Direction<select name="direction">${opts(['bullish', 'bearish', 'neutral'], h.direction || 'neutral')}</select></label>
+      <label>Conviction<select name="conviction">${opts(['low', 'medium', 'high'], h.conviction || 'medium')}</select></label>
+      <label>Timeframe<select name="timeframe">${opts(['days', 'weeks', 'months'], h.timeframe || 'weeks')}</select></label>
+      <label class="full">My reasoning<textarea name="text" rows="3" placeholder="Why I lean this way, and what would change my mind.">${esc(h.text || '')}</textarea></label>
+    </div>
+    <div class="form-actions">
+      <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
+      <button class="btn" data-act="cancel">Cancel</button>${b.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
+      <span class="small muted">Saving adds today's entry; earlier ones are kept.</span>
+    </div></section>`;
+  };
+
+  const row = (b) => {
+    const [h, ...earlier] = b.history, age = ageDays(h.date);
+    return `<li><span class="grow">
+        <span class="ccy">${esc(b.instrument)}</span> <span class="pill ${BIAS_DIR[h.direction] || 'flat'}">${esc(h.direction)}</span>
+        <span class="small muted">${esc(h.conviction)} conviction · ${esc(h.timeframe)}</span>
+        <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
+        <p class="sc-view-text">${esc(h.text)}</p>
+        ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)} <span class="faint">${esc(e.conviction)} · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
+      </span><button class="link-btn" data-act="edit" data-id="${esc(b.id)}">Update</button></li>`;
+  };
+
+  const draw = () => {
+    const cur = editing === 'new' ? {} : data.biases.find((b) => b.id === editing);
+    main.innerHTML = head('Bias', 'My current bias per instrument, with why. Each update is dated and the earlier ones are kept, so I can see how my view moved. Amber = not updated for over a week.',
+        '<button class="btn primary" data-act="new">+ Add bias</button>') +
+      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
+      BIAS_GROUPS.map(([g, label]) => {
+        const list = data.biases.filter((b) => b.group === g && b.history?.length).sort((a, b) => (a.history[0].date < b.history[0].date ? 1 : -1));
+        return panel(label, list.length ? `<ul class="list">${list.map(row).join('')}</ul>` : '<div class="empty">No bias yet.</div>');
+      }).join('');
+    if (cur) $('#bias-form').scrollIntoView({ block: 'nearest' });
+  };
+
+  const save = async (change, label) => {
+    if (!canSave()) { msg = '<span class="error">Connect GitHub first, or use local test mode.</span>'; draw(); return; }
+    msg = 'Saving…'; draw();
+    try {
+      const res = await ghUpdate('biases', (d) => change(d || { biases: [] }), `Bias: ${label} (desk)`);
+      data = res.data; editing = null;
+      msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
+    } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
+    draw();
+  };
+
+  main.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
+    ev.preventDefault();
+    const act = b.dataset.act;
+    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
+    else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
+    else if (act === 'cancel') { editing = null; draw(); }
+    else if (act === 'delete') {
+      const it = data.biases.find((x) => x.id === editing);
+      if (!it || !confirm(`Delete the bias on ${it.instrument} and all its history?`)) return;
+      await save((d) => ({ ...d, biases: d.biases.filter((x) => x.id !== it.id) }), `delete ${it.instrument}`);
+    } else if (act === 'save') {
+      const f = $('#bias-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
+      const instrument = val('instrument').toUpperCase(), text = val('text');
+      if (!instrument || !text) { msg = '<span class="error">An instrument and my reasoning are both needed.</span>'; draw(); return; }
+      const entry = { date: ymd(), direction: val('direction'), conviction: val('conviction'), timeframe: val('timeframe'), text };
+      // Upsert by instrument, so typing an instrument that already has a bias updates it instead of duplicating it.
+      await save((d) => {
+        const list = d.biases || [], old = list.find((x) => x.instrument === instrument);
+        const item = old ? { ...old, group: val('group'), history: [entry, ...old.history.filter((e) => e.date !== entry.date)] }
+          : { id: `b-${Date.now().toString(36)}`, instrument, group: val('group'), history: [entry] };
+        return { ...d, biases: [...list.filter((x) => x.instrument !== instrument), item] };
+      }, instrument);
     }
   });
   draw();
