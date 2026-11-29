@@ -1978,6 +1978,21 @@ function banksPanel(b) {
   const kxTxt = !kx || kx.chg21pct == null ? '' : kx.chg21pct < -3
     ? `Regional banks lagging the financial sector (KRE ÷ XLF ${pct(kx.chg21pct)} in a month): smaller lenders under more pressure than big ones. If KRE keeps sliding, check the stress line above.`
     : `Regional banks keeping up with the financial sector (KRE ÷ XLF ${pct(kx.chg21pct)} in a month): no stress concentrated in smaller lenders.`;
+  // Weekly FRED: deposits leaving banks and banks borrowing at the Fed's discount window both led SVB.
+  const bn = (n, sign) => (n == null ? '—' : `${sign && n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 1 })}bn`);
+  const wcard = (label, sub, r, foot) => !r ? '' : `<div class="vg"><div class="small"><b>${esc(label)}</b> <span class="faint">${esc(sub)}</span></div>
+      <div class="vg-v"><span class="num big">${bn(r.value)}</span><span class="small">4w ${bn(r.chg4w, true)} · 1y ${pct(r.chg52wPct)}</span></div>
+      ${lineSvg(r.spark, { h: 34, w: 200, label })}
+      <div class="small faint">${foot} · week of ${esc(r.asOf)}</div></div>`;
+  const D = b.deposits, F = b.fedCredit;
+  const dTxt = !D || D.chg4wPct == null ? '' : D.chg4wPct <= -1
+    ? `<span class="pill bear">deposits leaving</span> Bank deposits ${bn(D.chg4w, true)} (${pct(D.chg4wPct)}) in 4 weeks. Outflows forced the 2023 bank failures: banks must pay up to keep funding, which squeezes the liability-sensitive side first.`
+    : D.chg4wPct < 0
+    ? `Bank deposits edging down (${bn(D.chg4w, true)} in 4 weeks, ${pct(D.chg52wPct)} in a year): no run, but watch for it to speed up.`
+    : `Bank deposits growing (${bn(D.chg4w, true)} in 4 weeks, ${pct(D.chg52wPct)} in a year): funding is not a problem.`;
+  const fTxt = !F || F.chg4w == null ? '' : F.chg4w >= 5
+    ? `<span class="pill bear">discount window</span> Banks borrowed ${bn(F.chg4w, true)} more from the Fed in 4 weeks (now ${bn(F.value)}). Banks use it when market funding fails; at SVB it hit ${bn(F.high.value)} (${esc(F.high.asOf)}).`
+    : `Fed discount-window loans at ${bn(F.value)} (${bn(F.chg4w, true)} in 4 weeks), against ${bn(F.high.value)} at the ${esc(F.high.asOf.slice(0, 7))} peak: no funding stress.`;
   const miss = [...(A.missing || []), ...(Lb.missing || [])];
   return panel('Banks: who wins from hikes', `<div class="vg-grid">
       ${card('Big banks', `asset-sensitive: ${A.members.join(', ')}`, A.read)}
@@ -1987,15 +2002,19 @@ function banksPanel(b) {
       ${card('KRE ÷ S&P × 1000', 'banks vs the market', R.kreOverSpx1000)}
       ${card('KRE', 'regional banks ETF', E.KRE)}
       ${card('KBE', 'all US banks, equal weight', E.KBE)}
-      ${card('XLF', 'financial sector, big-bank heavy', E.XLF)}</div>
+      ${card('XLF', 'financial sector, big-bank heavy', E.XLF)}
+      ${wcard('Bank deposits', 'all US commercial banks', D, 'FRED DPSACBW027SBOG, weekly')}
+      ${wcard('Fed lending to banks', 'discount window (primary credit)', F, 'FRED WLCFLPCL, weekly')}</div>
     ${miss.length ? `<div class="note small">Missing today, basket runs without them: ${esc(miss.join(', '))}.</div>` : ''}
     <div class="pc-h" style="margin-top:12px">What it says</div>
     <ul class="list small">
       ${stTxt ? `<li><span class="grow">${stTxt}</span></li>` : ''}
       ${alTxt ? `<li><span class="grow">${alTxt}</span></li>` : ''}
       ${kxTxt ? `<li><span class="grow">${kxTxt}</span></li>` : ''}
+      ${dTxt ? `<li><span class="grow">${dTxt}</span></li>` : ''}
+      ${fTxt ? `<li><span class="grow">${fTxt}</span></li>` : ''}
     </ul>
-    <p class="small faint">Net interest income = what a bank earns on loans minus what it pays on deposits. Both reprice with the policy rate, at different speeds. Baskets are equal weight, rebalanced daily, from 100 at the first day every member traded. Stress check: KRE down 10% or more over 21 trading days = bank stress; with the US 2Y down 25bp or more = pricing out hikes (SVB, March 2023: KRE fell 25-30% and the 2Y over 100bp in three days). Sensitivity changes each quarter: check each bank's latest 10-Q ("net interest income sensitivity") before trusting a label. From Ozkar, 29 Nov 2026.</p>`, null, '', [A.read?.asOf, Lb.read?.asOf, st?.asOf]);
+    <p class="small faint">Net interest income = what a bank earns on loans minus what it pays on deposits. Both reprice with the policy rate, at different speeds. Baskets are equal weight, rebalanced daily, from 100 at the first day every member traded. Deposits and Fed lending are weekly (released Friday and Thursday, about a week late): deposits down 1% or more in 4 weeks, or discount-window loans up $5bn or more, flag funding stress. Stress check: KRE down 10% or more over 21 trading days = bank stress; with the US 2Y down 25bp or more = pricing out hikes (SVB, March 2023: KRE fell 25-30% and the 2Y over 100bp in three days). Sensitivity changes each quarter: check each bank's latest 10-Q ("net interest income sensitivity") before trusting a label. From Ozkar, 29 Nov 2026.</p>`, null, '', [A.read?.asOf, Lb.read?.asOf, st?.asOf, D?.asOf, F?.asOf]);
 }
 
 function volPanel(v) {

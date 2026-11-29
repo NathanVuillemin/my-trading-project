@@ -250,7 +250,7 @@ test('levelRead: last value, bp changes, 1-year percentile', async () => {
 });
 
 // ---------- bank baskets (Regime page) ----------
-import { basketIndex, pctRead, bankStress } from './corr-math.mjs';
+import { basketIndex, pctRead, bankStress, weeklyRead } from './corr-math.mjs';
 const series = (start, vals) => new Map(vals.map((v, i) => [`2026-01-${String(start + i).padStart(2, '0')}`, v]));
 
 test('basketIndex: equal-weight daily returns, shared dates only, starts at 100', () => {
@@ -287,4 +287,17 @@ test('bankStress: calm, bank stress, pricing out hikes', () => {
   assert.equal(s.state, 'pricing out hikes');
   close(s.kre21pct, -15);
   close(s.us2y21bp, -40);
+});
+
+test('weeklyRead: 4/13/52-week changes, scale, window high', () => {
+  const d0 = Date.UTC(2025, 0, 1);
+  const m = new Map(Array.from({ length: 60 }, (_, i) => [new Date(d0 + i * 7 * 864e5).toISOString().slice(0, 10), i === 10 ? 5000 : 1000 + i * 10]));
+  const r = weeklyRead(m, { scale: 0.001 });
+  close(r.value, 1.6);
+  close(r.chg4w, 0);              // 1.59 - 1.55 rounds to 0.0 at one decimal of $bn
+  close(r.chg52wPct, Math.round((1590 / 1070 - 1) * 1000) / 10);
+  assert.equal(r.high.value, 5);
+  assert.equal(r.high.asOf, [...m.keys()][10]);
+  assert.equal(r.spark.length, 60);
+  assert.equal(weeklyRead(new Map([['2026-01-01', 1]])), null);
 });

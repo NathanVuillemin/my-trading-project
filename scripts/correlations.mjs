@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { yahooDaily, yahooHourly, fred, cb2y, gdt } from './lib/corr-sources.mjs';
-import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead, basketIndex, pctRead, bankStress } from './lib/corr-math.mjs';
+import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead, basketIndex, pctRead, bankStress, weeklyRead } from './lib/corr-math.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const has = (n) => process.argv.includes(`--${n}`);
@@ -42,6 +42,9 @@ const DAILY = {
   // plus the bank ETFs. Labels from Ozkar's list (29 Nov 2026); sensitivity changes each quarter, check the 10-Q.
   JPM: { y: 'JPM' }, BAC: { y: 'BAC' }, WFC: { y: 'WFC' }, C: { y: 'C' }, SOFI: { y: 'SOFI' }, ALLY: { y: 'ALLY' }, AX: { y: 'AX' },
   KRE: { y: 'KRE' }, KBE: { y: 'KBE' }, XLF: { y: 'XLF' },
+  // Weekly FRED items Ozkar checks: deposits at all commercial banks (H.8, $bn, seasonally adjusted) and Fed
+  // primary-credit (discount window) loans to banks (H.4.1, $ millions, Wednesday level).
+  DEPOSITS: { fred: 'DPSACBW027SBOG' }, FEDCREDIT: { fred: 'WLCFLPCL' },
 };
 // Hourly series (2 years): same keys where a daily key has an hourly twin.
 const HOURLY = {
@@ -170,6 +173,8 @@ async function main() {
     ratios: { assetOverLiability: pr(ratio(bA.idx, bL.idx)), kreOverXlf: pr(ratio(daily.KRE, daily.XLF)), kreOverSpx1000: pr((() => { const m = ratio(daily.KRE, daily.SPX); return m && new Map([...m].map(([d, v]) => [d, v * 1000])); })()) },
     etfs: { KRE: pr(daily.KRE), KBE: pr(daily.KBE), XLF: pr(daily.XLF) },
     stress: (() => { try { return daily.KRE && daily.US2Y ? bankStress(daily.KRE, daily.US2Y) : null; } catch { return null; } })(),
+    deposits: daily.DEPOSITS ? weeklyRead(daily.DEPOSITS) : null,
+    fedCredit: daily.FEDCREDIT ? weeklyRead(daily.FEDCREDIT, { scale: 0.001 }) : null,
   };
 
   const r2 = (x, d = 2) => (x == null ? null : Number(x.toFixed(d)));
@@ -191,7 +196,7 @@ async function main() {
   const out = {
     asOf, generatedAt: new Date().toISOString(),
     method: 'Pearson correlation of moves (log returns; daily change for yields and spreads). 3 days = hourly moves over the last 3 trading days both traded (at least 18), against its 2-year normal. 20 and 60 days = daily moves, against their 5-year normal (10th-90th percentile band). In control: 20-day correlation, read in the link\'s usual direction, at 0.5 or more; not in control below 0.3; in between the state holds. Breaking: in control, but the 3-day reading below the bottom of its normal band.',
-    sources: 'Yahoo Finance (daily, hourly); FRED (DGS2, DGS10, DFII10, BAMLH0A0HYM2); 2Y yields: Bank of Canada, Bank of England, RBA, Japan Ministry of Finance, Bundesbank; Global Dairy Trade.',
+    sources: 'Yahoo Finance (daily, hourly); FRED (DGS2, DGS10, DFII10, BAMLH0A0HYM2; weekly DPSACBW027SBOG, WLCFLPCL); 2Y yields: Bank of Canada, Bank of England, RBA, Japan Ministry of Finance, Bundesbank; Global Dairy Trade.',
     missing, errors,
     regime: regime.now ? { ...regime.now, history: regime.history } : null,
     maps, vol, rates, banks,

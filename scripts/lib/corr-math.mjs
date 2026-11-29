@@ -370,3 +370,17 @@ export function bankStress(kre, us2y, { w = 21, kreDrop = -10, yDrop = -25 } = {
   const state = kre21pct > kreDrop ? 'calm' : us2y21bp <= yDrop ? 'pricing out hikes' : 'bank stress';
   return { asOf: dates[L], kre21pct, us2y21bp, state, kreDrop, yDrop, w };
 }
+// Weekly FRED series (H.8 bank deposits, H.4.1 Fed lending): changes over 4, 13 and 52 weeks and the window's
+// high, so a jump can be set against the SVB peak. `scale` converts units (e.g. 0.001 for $ millions to $ billions).
+export function weeklyRead(m, { scale = 1 } = {}) {
+  const d = [...m.keys()].sort();
+  if (d.length < 2) return null;
+  const v = d.map((x) => m.get(x) * scale), L = v.length - 1, r1 = (x) => Math.round(x * 10) / 10;
+  const chg = (n) => (L - n >= 0 ? r1(v[L] - v[L - n]) : null);
+  const pc = (n) => (L - n >= 0 && v[L - n] ? r1((v[L] / v[L - n] - 1) * 100) : null);
+  const hi = v.indexOf(Math.max(...v));
+  return {
+    asOf: d[L], value: r1(v[L]), chg4w: chg(4), chg13w: chg(13), chg52w: chg(52), chg4wPct: pc(4), chg52wPct: pc(52),
+    high: { value: r1(v[hi]), asOf: d[hi] }, spark: d.map((x, i) => [x, r1(v[i])]),
+  };
+}
