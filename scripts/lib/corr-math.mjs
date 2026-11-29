@@ -336,3 +336,37 @@ export function levelRead(m, { bp = true } = {}) {
     spark: d.slice(-252).filter((_, i, a) => (a.length - 1 - i) % 5 === 0).map((x) => [x, Math.round(m.get(x) * 1000) / 1000]),
   };
 }
+
+// ---------- bank baskets (Regime page) ----------
+// Equal-weight basket, rebalanced daily: each day the index moves by the average of its members' daily returns.
+// Only days every member traded count, so a member that drops out is visible (fewer members), never filled in.
+export function basketIndex(list) {
+  if (!list.length) return null;
+  const dates = [...list[0].keys()].filter((d) => list.every((m) => m.has(d))).sort();
+  if (!dates.length) return null;
+  const out = new Map([[dates[0], 100]]);
+  for (let i = 1; i < dates.length; i++) {
+    const r = list.reduce((s, m) => s + m.get(dates[i]) / m.get(dates[i - 1]), 0) / list.length;
+    out.set(dates[i], out.get(dates[i - 1]) * r);
+  }
+  return out;
+}
+// levelRead, with the 1- and 3-month changes in percent (for prices, baskets and price ratios).
+export function pctRead(m) {
+  const base = levelRead(m, { bp: false });
+  if (!base) return null;
+  const d = [...m.keys()].sort(), v = d.map((x) => m.get(x)), L = v.length - 1;
+  const pc = (n) => (L - n >= 0 ? Math.round((v[L] / v[L - n] - 1) * 1000) / 10 : null);
+  return { ...base, chg21pct: pc(21), chg63pct: pc(63) };
+}
+// The SVB check (March 2023): regional banks falling hard over a month = bank stress; with the US 2Y also down
+// sharply = the market is pricing out hikes. Thresholds: KRE -10% and 2Y -25bp over 21 trading days.
+export function bankStress(kre, us2y, { w = 21, kreDrop = -10, yDrop = -25 } = {}) {
+  const dates = [...kre.keys()].filter((d) => us2y.has(d)).sort();
+  const L = dates.length - 1;
+  if (L - w < 0) return null;
+  const kre21pct = Math.round((kre.get(dates[L]) / kre.get(dates[L - w]) - 1) * 1000) / 10;
+  const us2y21bp = Math.round((us2y.get(dates[L]) - us2y.get(dates[L - w])) * 1000) / 10;
+  const state = kre21pct > kreDrop ? 'calm' : us2y21bp <= yDrop ? 'pricing out hikes' : 'bank stress';
+  return { asOf: dates[L], kre21pct, us2y21bp, state, kreDrop, yDrop, w };
+}

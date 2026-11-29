@@ -1951,6 +1951,49 @@ function ratesPanel(r, d) {
 }
 
 // Options and volatility (MMH 09 Options Signals, 20 Volatility Products): positioning where real money is at risk.
+// Bank baskets (Ozkar, 29 Nov 2026): rate hikes help banks whose loans reprice faster than their deposits (big
+// banks, asset-sensitive) and hurt banks whose deposits reprice first (online banks, liability-sensitive). The
+// baskets and ratios show which side the market rewards; KRE against the US 2Y is the SVB (March 2023) check.
+function banksPanel(b) {
+  if (!b?.baskets?.asset?.read && !b?.etfs?.KRE) return '';
+  const pct = (n) => (n == null ? '—' : `<span class="${n > 0 ? 'up' : n < 0 ? 'down' : 'muted'}">${n > 0 ? '+' : ''}${n.toFixed(1)}%</span>`);
+  const card = (label, sub, r) => !r ? '' : `<div class="vg"><div class="small"><b>${esc(label)}</b> <span class="faint">${esc(sub)}</span></div>
+      <div class="vg-v"><span class="num big">${r.value.toFixed(r.value >= 10 ? 1 : 3)}</span><span class="small">1m ${pct(r.chg21pct)} · 3m ${pct(r.chg63pct)}</span></div>
+      ${lineSvg(r.spark, { h: 34, w: 200, label })}
+      <div class="small">${pctileBar(r.pctile1y)} <span class="faint">of its last year</span></div></div>`;
+  const A = b.baskets.asset, Lb = b.baskets.liability, R = b.ratios, E = b.etfs, st = b.stress;
+  const stTxt = !st ? '' : st.state === 'pricing out hikes'
+    ? `<span class="pill bear">pricing out hikes</span> KRE ${st.kre21pct}% and the US 2Y ${bpTxt(st.us2y21bp)} in a month: the SVB pattern. Bank stress is one of the fastest ways hike pricing collapses; USD-bullish and Fed-hike views are at risk.`
+    : st.state === 'bank stress'
+    ? `<span class="pill warn">bank stress</span> KRE ${st.kre21pct}% in a month, but the US 2Y only ${bpTxt(st.us2y21bp)}: stress without hikes being priced out yet. Watch the 2Y.`
+    : `<span class="pill rg-on">calm</span> KRE ${st.kre21pct > 0 ? '+' : ''}${st.kre21pct}% and the US 2Y ${bpTxt(st.us2y21bp)} in a month: no sign of bank stress pricing hikes out.`;
+  const al = R.assetOverLiability, kx = R.kreOverXlf;
+  const alTxt = !al || al.chg21pct == null ? '' : al.chg21pct > 0
+    ? `Big banks beating online banks (${pct(al.chg21pct)} in a month): the market rewards cheap, sticky deposits, which reads as rates staying high.`
+    : `Online banks beating big banks (${pct(al.chg21pct)} in a month): deposit costs look less of a threat, which reads as the market leaning toward lower rates.`;
+  const kxTxt = !kx || kx.chg21pct == null ? '' : kx.chg21pct < -3
+    ? `Regional banks lagging the financial sector (KRE ÷ XLF ${pct(kx.chg21pct)} in a month): smaller lenders under more pressure than big ones. If KRE keeps sliding, check the stress line above.`
+    : `Regional banks keeping up with the financial sector (KRE ÷ XLF ${pct(kx.chg21pct)} in a month): no stress concentrated in smaller lenders.`;
+  const miss = [...(A.missing || []), ...(Lb.missing || [])];
+  return panel('Banks: who wins from hikes', `<div class="vg-grid">
+      ${card('Big banks', `asset-sensitive: ${A.members.join(', ')}`, A.read)}
+      ${card('Online banks', `liability-sensitive: ${Lb.members.join(', ')}`, Lb.read)}
+      ${card('Big ÷ online', 'rising = hikes favour lenders', al)}
+      ${card('KRE ÷ XLF', 'regional vs the financial sector', kx)}
+      ${card('KRE ÷ S&P × 1000', 'banks vs the market', R.kreOverSpx1000)}
+      ${card('KRE', 'regional banks ETF', E.KRE)}
+      ${card('KBE', 'all US banks, equal weight', E.KBE)}
+      ${card('XLF', 'financial sector, big-bank heavy', E.XLF)}</div>
+    ${miss.length ? `<div class="note small">Missing today, basket runs without them: ${esc(miss.join(', '))}.</div>` : ''}
+    <div class="pc-h" style="margin-top:12px">What it says</div>
+    <ul class="list small">
+      ${stTxt ? `<li><span class="grow">${stTxt}</span></li>` : ''}
+      ${alTxt ? `<li><span class="grow">${alTxt}</span></li>` : ''}
+      ${kxTxt ? `<li><span class="grow">${kxTxt}</span></li>` : ''}
+    </ul>
+    <p class="small faint">Net interest income = what a bank earns on loans minus what it pays on deposits. Both reprice with the policy rate, at different speeds. Baskets are equal weight, rebalanced daily, from 100 at the first day every member traded. Stress check: KRE down 10% or more over 21 trading days = bank stress; with the US 2Y down 25bp or more = pricing out hikes (SVB, March 2023: KRE fell 25-30% and the 2Y over 100bp in three days). Sensitivity changes each quarter: check each bank's latest 10-Q ("net interest income sensitivity") before trusting a label. From Ozkar, 29 Nov 2026.</p>`, null, '', [A.read?.asOf, Lb.read?.asOf, st?.asOf]);
+}
+
 function volPanel(v) {
   if (!v?.gauges?.length) return '';
   const g = Object.fromEntries(v.gauges.map((x) => [x.key, x]));
@@ -2012,7 +2055,7 @@ render.regime = async (main) => {
   }
 
   main.innerHTML = head('Regime', 'Which regime are we in? In the course\'s order: risk appetite, then growth, inflation and liquidity, then where policy and bonds place us, and options as the timing layer on top. Each box names what the tide tends to favour: a default, not a law.', '<a class="btn" href="drivers.html">Drivers →</a>') +
-    (c ? regimeBanner(c.regime) + gilPanel(drv) + policyPanel + ratesPanel(c.rates, drv) + creditPanel + volPanel(c.vol) : '<section class="panel"><div class="empty">No regime data yet: it is written nightly by scripts/correlations.mjs.</div></section>');
+    (c ? regimeBanner(c.regime) + gilPanel(drv) + policyPanel + ratesPanel(c.rates, drv) + creditPanel + banksPanel(c.banks) + volPanel(c.vol) : '<section class="panel"><div class="empty">No regime data yet: it is written nightly by scripts/correlations.mjs.</div></section>');
 };
 
 // ---------- countries (layer 1: the slow structural profile behind each currency) ----------
