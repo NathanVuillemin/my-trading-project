@@ -248,3 +248,43 @@ test('levelRead: last value, bp changes, 1-year percentile', async () => {
   assert.equal(r.pctile1y, 100);
   assert.ok(r.spark.length > 10);
 });
+
+// ---------- bank baskets (Regime page) ----------
+import { basketIndex, pctRead, bankStress } from './corr-math.mjs';
+const series = (start, vals) => new Map(vals.map((v, i) => [`2026-01-${String(start + i).padStart(2, '0')}`, v]));
+
+test('basketIndex: equal-weight daily returns, shared dates only, starts at 100', () => {
+  const a = series(1, [10, 11, 11]);      // +10%, 0%
+  const b = series(1, [20, 20, 22]);      // 0%, +10%
+  const c = new Map([...series(1, [5, 5, 5])].filter(([d]) => d !== '2026-01-02')); // missing day 2
+  const two = basketIndex([a, b]);
+  assert.deepEqual([...two.keys()], ['2026-01-01', '2026-01-02', '2026-01-03']);
+  close(two.get('2026-01-01'), 100);
+  close(two.get('2026-01-02'), 105);
+  close(two.get('2026-01-03'), 105 * 1.05);
+  const three = basketIndex([a, b, c]);
+  assert.deepEqual([...three.keys()], ['2026-01-01', '2026-01-03']);
+  assert.equal(basketIndex([]), null);
+});
+
+test('pctRead: percent changes over 21 and 63 days', () => {
+  const m = new Map(Array.from({ length: 70 }, (_, i) => [`2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, 100 + i]));
+  const r = pctRead(m);
+  assert.equal(r.value, 169);
+  close(r.chg21pct, Math.round((169 / 148 - 1) * 1000) / 10);
+  close(r.chg63pct, Math.round((169 / 106 - 1) * 1000) / 10);
+  assert.equal(r.pctile1y, 100);
+});
+
+test('bankStress: calm, bank stress, pricing out hikes', () => {
+  const mk = (kreEnd, yEnd) => [
+    new Map(Array.from({ length: 22 }, (_, i) => [`d${String(i).padStart(2, '0')}`, i === 21 ? kreEnd : 100])),
+    new Map(Array.from({ length: 22 }, (_, i) => [`d${String(i).padStart(2, '0')}`, i === 21 ? yEnd : 4.0])),
+  ];
+  assert.equal(bankStress(...mk(97, 3.95)).state, 'calm');
+  assert.equal(bankStress(...mk(88, 3.95)).state, 'bank stress');
+  const s = bankStress(...mk(85, 3.6));
+  assert.equal(s.state, 'pricing out hikes');
+  close(s.kre21pct, -15);
+  close(s.us2y21bp, -40);
+});

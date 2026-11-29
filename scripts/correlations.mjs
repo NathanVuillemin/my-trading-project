@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { yahooDaily, yahooHourly, fred, cb2y, gdt } from './lib/corr-sources.mjs';
-import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead } from './lib/corr-math.mjs';
+import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead, basketIndex, pctRead, bankStress } from './lib/corr-math.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const has = (n) => process.argv.includes(`--${n}`);
@@ -38,6 +38,10 @@ const DAILY = {
   VIX3M: { y: '^VIX3M' }, VIX9D: { y: '^VIX9D' }, MOVE: { y: '^MOVE' }, OVX: { y: '^OVX' }, GVZ: { y: '^GVZ' }, SKEW: { y: '^SKEW' }, VVIX: { y: '^VVIX' },
   US30Y: { fred: 'DGS30', kind: 'yield' }, REAL5Y: { fred: 'DFII5', kind: 'yield' }, REAL30Y: { fred: 'DFII30', kind: 'yield' },
   BE10Y: { fred: 'T10YIE', kind: 'yield' }, FWD5Y5Y: { fred: 'T5YIFR', kind: 'yield' }, IG: { fred: 'BAMLC0A0CM', kind: 'yield', label: 'US investment-grade spread' },
+  // Regime page: bank baskets. Big banks (usually asset-sensitive) vs online banks (usually liability-sensitive),
+  // plus the bank ETFs. Labels from Ozkar's list (29 Nov 2026); sensitivity changes each quarter, check the 10-Q.
+  JPM: { y: 'JPM' }, BAC: { y: 'BAC' }, WFC: { y: 'WFC' }, C: { y: 'C' }, SOFI: { y: 'SOFI' }, ALLY: { y: 'ALLY' }, AX: { y: 'AX' },
+  KRE: { y: 'KRE' }, KBE: { y: 'KBE' }, XLF: { y: 'XLF' },
 };
 // Hourly series (2 years): same keys where a daily key has an hourly twin.
 const HOURLY = {
@@ -153,6 +157,21 @@ async function main() {
     forward: { be5y5y: lr(daily.FWD5Y5Y) },
   };
 
+  // Bank baskets (Regime page): hikes help banks whose loans reprice faster than deposits, hurt the ones whose
+  // deposits reprice first. Big ÷ online rising = the market thinks hikes are working for lenders; KRE sliding
+  // with the 2Y = the SVB pattern, bank stress pricing hikes out.
+  const BASKETS = { asset: ['JPM', 'BAC', 'WFC', 'C'], liability: ['SOFI', 'ALLY', 'AX'] };
+  const pr = (m) => { try { return m ? pctRead(m) : null; } catch { return null; } };
+  const basket = (keys) => { const have = keys.filter((k) => daily[k]); const idx = have.length ? basketIndex(have.map((k) => daily[k])) : null;
+    return { members: have, missing: keys.filter((k) => !daily[k]), read: pr(idx), idx }; };
+  const bA = basket(BASKETS.asset), bL = basket(BASKETS.liability);
+  const banks = {
+    baskets: { asset: { members: bA.members, missing: bA.missing, read: bA.read }, liability: { members: bL.members, missing: bL.missing, read: bL.read } },
+    ratios: { assetOverLiability: pr(ratio(bA.idx, bL.idx)), kreOverXlf: pr(ratio(daily.KRE, daily.XLF)), kreOverSpx1000: pr((() => { const m = ratio(daily.KRE, daily.SPX); return m && new Map([...m].map(([d, v]) => [d, v * 1000])); })()) },
+    etfs: { KRE: pr(daily.KRE), KBE: pr(daily.KBE), XLF: pr(daily.XLF) },
+    stress: (() => { try { return daily.KRE && daily.US2Y ? bankStress(daily.KRE, daily.US2Y) : null; } catch { return null; } })(),
+  };
+
   const r2 = (x, d = 2) => (x == null ? null : Number(x.toFixed(d)));
   const links = LINKS.map((cfg) => {
     const base = { ...cfg, labelT: label(cfg.target), labelD: label(cfg.driver), kindT: kindOf(cfg.target), kindD: kindOf(cfg.driver) };
@@ -175,7 +194,7 @@ async function main() {
     sources: 'Yahoo Finance (daily, hourly); FRED (DGS2, DGS10, DFII10, BAMLH0A0HYM2); 2Y yields: Bank of Canada, Bank of England, RBA, Japan Ministry of Finance, Bundesbank; Global Dairy Trade.',
     missing, errors,
     regime: regime.now ? { ...regime.now, history: regime.history } : null,
-    maps, vol, rates,
+    maps, vol, rates, banks,
     links,
   };
   if (has('json')) { console.log(JSON.stringify(out, null, 2)); return; }
