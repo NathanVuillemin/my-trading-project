@@ -2622,8 +2622,27 @@ render.holdings = async (main) => {
 };
 
 // ---------- review (were my calls right? graded from prices, not from memory) ----------
+// My trades, from the Trades page: results in R, by month and by the bias (and its direction at the time) behind them.
+function tradesReviewPanel(trades, biases) {
+  if (!trades.length) return panel('Trades', '<div class="empty">No trades logged yet. <a href="trades.html?new=1">Log a trade →</a></div>', { href: 'trades.html', label: 'Trades' });
+  const st = tradeStats(trades), r1 = (v) => (v == null ? null : v);
+  const tile = (label, v) => `<div><label>${label}</label><span class="num big">${v}</span></div>`;
+  const nameOf = (row) => { const b = biases.find((x) => x.id === row.biasId);
+    return row.biasId ? (b ? `<a href="trades.html?bias=${encodeURIComponent(b.id)}">${esc(b.instrument)}</a>` : '<span class="faint">(deleted bias)</span>') : '<span class="faint">no bias</span>'; };
+  const open = trades.filter(isOpen).map((t) => ({ t, r: liveR(t, livePx(t.instrument)) }));
+  const table = (head, rows) => `<div class="table-wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return panel('Trades', `<div class="kpis">${tile('Closed trades', st.closed)}${tile('Win rate', st.winRate == null ? '—' : `${Math.round(st.winRate)}%`)}${tile('Total', rHtml(r1(st.closed ? st.totalR : null)))}${tile('Average', rHtml(st.avgR))}${tile('Best / worst', `${rHtml(st.best)} <span class="faint">/</span> ${rHtml(st.worst)}`)}</div>
+    <div class="grid sc-grid" style="margin-top:12px">
+      <div><div class="small muted" style="margin-bottom:4px">By month (closed)</div>${table(['Month', 'Trades', 'Total', 'Average'], st.byMonth.map((m) => `<tr><td>${esc(m.month)}</td><td class="num">${m.n}</td><td>${rHtml(m.totalR)}</td><td>${rHtml(m.avgR)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">No closed trades.</td></tr>')}</div>
+      <div><div class="small muted" style="margin-bottom:4px">By bias, as it stood when the trade was logged</div>${table(['Bias', 'View', 'Trades', 'Total', 'Average'], st.byBias.map((b) => `<tr><td>${nameOf(b)}</td><td>${b.direction ? `<span class="pill ${BIAS_DIR[b.direction] || 'flat'}">${esc(b.direction)}</span>` : '—'}</td><td class="num">${b.n}</td><td>${rHtml(b.totalR)}</td><td>${rHtml(b.avgR)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No closed trades.</td></tr>')}</div>
+    </div>
+    ${open.length ? `<div class="small muted" style="margin:12px 0 4px">Open now</div><ul class="list">${open.map(({ t, r }) => `<li><span class="ccy">${esc(t.instrument)}</span> <span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span><span class="grow small muted">since ${t.opened ? fmtDate(t.opened) : '—'}</span>${rHtml(r)}${r == null ? ' <span class="small faint">no live price</span>' : ''}</li>`).join('')}</ul>` : ''}
+    <p class="small faint" style="margin:8px 0 0">R = what a trade made in units of what it risked (entry to stop). A win is a result above 0R. Trades with entry equal to stop have no R and are left out.</p>`, { href: 'trades.html', label: 'Trades' }, '', open.length ? priceDay() : null);
+}
+
 render.review = async (main) => {
-  const [index] = await Promise.all([loadLive('scorecard-index', true), loadPrices()]);
+  const [index, tradesData, biasesData] = await Promise.all([loadLive('scorecard-index', true), loadLive('trades', true), loadLive('biases', true), loadPrices()]);
+  const tradesHtml = tradesReviewPanel(tradesData?.trades || [], biasesData?.biases || []);
   // A week with data fields filled but no call made yet has nothing to grade.
   const weeks = (index?.weeks || []).filter((w) => (w.pairs || []).length || Object.keys(w.scores || {}).length);
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -2665,8 +2684,8 @@ render.review = async (main) => {
       : '<div class="empty">Nothing logged yet. On the Scorecard, once an event has printed, pick beat / in line / miss and the desk reads the price reaction. After about 30 the grid shows which contradictions led to multi-day moves.</div>'}${logged.length ? asOfStamp(priceDay()) : ''}</section>`;
   const stat = (label, t) => `<div><label>${label}</label><span class="num big">${t.n ? `${t.right} of ${t.n}` : '—'}</span><div class="small faint">${t.n ? `${t.wrong} wrong, ${t.n - t.right - t.wrong} flat` : 'no closed week yet'}</div></div>`;
 
-  main.innerHTML = head('Review', 'Were my calls right? Each saved week is graded from prices: pairs by their move in my direction, currency calls by the currency against the other seven.', `<span>${priceAge()}</span>`) +
-    `<section class="panel" style="margin-bottom:14px"><div class="kpis">${stat('Pairs right, closed weeks', tp)}${stat('Currency calls right, closed weeks', tc)}
+  main.innerHTML = head('Review', 'Were my calls right? My logged trades in R, then each saved week graded from prices: pairs by their move in my direction, currency calls by the currency against the other seven.', `<span>${priceAge()}</span>`) +
+    tradesHtml + `<div style="height:14px"></div><section class="panel" style="margin-bottom:14px"><div class="kpis">${stat('Pairs right, closed weeks', tp)}${stat('Currency calls right, closed weeks', tc)}
       <div><label>Weeks saved</label><span class="num big">${weeks.length}</span></div></div>${tp.n || tc.n ? asOfStamp(priceDay()) : ''}</section>` + rxPanel +
     (graded.map(({ w, g }) => `<section class="panel" style="margin-bottom:14px">
       <div class="panel-head"><h2>Week of ${fmtDate(w.monday)}</h2><span><span class="pill ${g.state === 'running' ? 'warn' : 'flat'}">${esc(g.state)}</span> <a href="scorecard.html?week=${w.monday}">Scorecard →</a></span></div>
