@@ -1144,7 +1144,7 @@ render.killswitches = async (main) => {
 
 // ---------- ideas (inbox for what Nathan picks up from podcasts, videos, calls) ----------
 render.ideas = async (main) => {
-  const [ideasData, pos] = await Promise.all([loadLive('ideas', true), loadLive('positioning', true).catch(() => null)]);
+  const [ideasData, pos, book] = await Promise.all([loadLive('ideas', true), loadLive('positioning', true).catch(() => null), loadBook()]);
   let data = ideasData || { ideas: [] };
   const TONE = { open: 'warn', kept: 'bull', dropped: 'flat' };
   // Once an idea is researched, how capital is positioned in its markets shows under it, open, as cards.
@@ -1192,7 +1192,7 @@ render.ideas = async (main) => {
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
       `<div class="filters">${['all', 'open', 'kept', 'dropped'].map((s) => `<button class="chip ${filter === s ? 'on' : ''}" data-act="filter" data-s="${s}">${s} ${count(s)}</button>`).join('')}</div>
       <section class="panel"><ul class="list">${list.map((i) => `<li><span class="small nowrap muted">${fmtDate(i.date)}</span>
-        <span class="grow">${esc(i.text)}<div class="small faint">${esc(i.source || '')}</div>${positioning(i)}${research(i.research)}</span>
+        <span class="grow">${esc(i.text)}<div class="small faint">${esc(i.source || '')}</div>${bookLinksHtml('ideaId', i.id, book)}${positioning(i)}${research(i.research)}</span>
         <span class="pill ${TONE[i.status] || 'flat'}">${esc(i.status)}</span><button class="link-btn" data-act="edit" data-id="${esc(i.id)}">Edit</button></li>`).join('') || '<div class="empty">Nothing here yet.</div>'}</ul></section>`;
     if (cur) $('#id-form').scrollIntoView({ block: 'nearest' });
   };
@@ -1218,7 +1218,7 @@ render.ideas = async (main) => {
     else if (act === 'filter') { filter = b.dataset.s; draw(); }
     else if (act === 'delete') {
       const id = editing;
-      if (!confirm('Delete this idea?')) return;
+      if (!confirm(`Delete this idea?${linkedCountText('ideaId', id, book)}`)) return;
       await save((d) => ({ ...d, ideas: d.ideas.filter((i) => i.id !== id) }), `delete ${id}`);
     } else if (act === 'save') {
       const f = $('#id-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
@@ -1243,8 +1243,14 @@ render.ideas = async (main) => {
 const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
 const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
 render.bias = async (main) => {
-  let data = (await loadLive('biases', true)) || { biases: [] };
-  let editing = null, msg = '';
+  const [biasData, book, index] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true)]);
+  let data = biasData || { biases: [] };
+  let editing = null, msg = '', preset = {};
+  // This week's confirmed scorecard pairs (same week the Today page uses), to hint which still have no bias.
+  const target = scMonday(), weeks = index?.weeks || [];
+  const wk = weeks.find((w) => w.monday === target) || weeks.find((w) => w.monday < target) || null;
+  const card = wk ? await loadLive(`scorecard-${wk.monday}`, true) : null;
+  const weekPairs = card?.pairs || [];
   const opts = (list, sel) => list.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
   const ageDays = (d) => Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 864e5);
 
@@ -1274,14 +1280,19 @@ render.bias = async (main) => {
         <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
         <p class="sc-view-text">${esc(h.text)}</p>
         ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)} <span class="faint">${esc(e.conviction)} · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
+        ${bookLinksHtml('biasId', b.id, book)}
       </span><button class="link-btn" data-act="edit" data-id="${esc(b.id)}">Update</button></li>`;
+  };
+  const hint = () => {
+    const missing = weekPairs.filter((p) => !data.biases.some((b) => b.instrument === p.pair && b.history?.length));
+    return !missing.length ? '' : `<div class="note">This week's scorecard pairs with no bias yet: ${missing.map((p) => `<button class="link-btn" data-act="new-from" data-pair="${esc(p.pair)}" data-dir="${esc(p.dir)}">+ ${esc(p.pair)} ${esc(String(p.dir || '').toLowerCase())}</button>`).join(' · ')}</div>`;
   };
 
   const draw = () => {
-    const cur = editing === 'new' ? {} : data.biases.find((b) => b.id === editing);
+    const cur = editing === 'new' ? preset : data.biases.find((b) => b.id === editing);
     main.innerHTML = head('Bias', 'My current bias per instrument, with why. Each update is dated and the earlier ones are kept, so I can see how my view moved. Amber = not updated for over a week.',
         '<button class="btn primary" data-act="new">+ Add bias</button>') +
-      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
+      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + hint() + (cur ? form(cur) : '') +
       BIAS_GROUPS.map(([g, label]) => {
         const list = data.biases.filter((b) => b.group === g && b.history?.length).sort((a, b) => (a.history[0].date < b.history[0].date ? 1 : -1));
         return panel(label, list.length ? `<ul class="list">${list.map(row).join('')}</ul>` : '<div class="empty">No bias yet.</div>');
@@ -1304,12 +1315,13 @@ render.bias = async (main) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     ev.preventDefault();
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
+    if (act === 'new') { editing = 'new'; preset = {}; msg = ''; draw(); }
+    else if (act === 'new-from') { editing = 'new'; msg = ''; preset = { instrument: b.dataset.pair, group: 'pair', history: [{ direction: b.dataset.dir === 'LONG' ? 'bullish' : 'bearish' }] }; draw(); }
     else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
     else if (act === 'cancel') { editing = null; draw(); }
     else if (act === 'delete') {
       const it = data.biases.find((x) => x.id === editing);
-      if (!it || !confirm(`Delete the bias on ${it.instrument} and all its history?`)) return;
+      if (!it || !confirm(`Delete the bias on ${it.instrument} and all its history?${linkedCountText('biasId', it.id, book)}`)) return;
       await save((d) => ({ ...d, biases: d.biases.filter((x) => x.id !== it.id) }), `delete ${it.instrument}`);
     } else if (act === 'save') {
       const f = $('#bias-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
@@ -1351,6 +1363,18 @@ function bookFilter(biases, ideas) {
   const b = bias && (biases || []).find((x) => x.id === bias), i = idea && (ideas || []).find((x) => x.id === idea);
   const what = [bias ? `bias <b>${esc(b ? biasLabel(b) : '(deleted)')}</b>` : '', idea ? `idea <b>${esc(i ? ideaLabel(i) : '(deleted)')}</b>` : ''].filter(Boolean).join(' and ');
   return { active: !!(bias || idea), keep, note: what ? ` Showing ${what} · <a href="${location.pathname.split('/').pop()}">show all</a>` : '' };
+}
+function bookLinksHtml(field, id, book) {
+  const c = linkCounts(field, id, book), q = `${field === 'biasId' ? 'bias' : 'idea'}=${encodeURIComponent(id)}`;
+  const one = (n, page, word) => (n ? `<a href="${page}?${q}">${n} ${word}${n > 1 ? (word.endsWith('switch') ? 'es' : 's') : ''}</a>` : `<a class="faint" href="${page}?${q}&new=1">+ ${word}</a>`);
+  const open = (book.trades || []).filter((t) => t[field] === id && isOpen(t)).map((t) => ({ t, r: liveR(t, livePx(t.instrument)) }));
+  return `<div class="small">${one(c.ks, 'kill-switches.html', 'kill switch')} · ${one(c.lv, 'levels.html', 'level')} · ${one(c.tr, 'trades.html', 'trade')}${open.length ? ` · open now: ${open.map((x) => `${esc(x.t.instrument)} ${rHtml(x.r)}`).join(', ')}` : ''}</div>`;
+}
+const linkedCountText = (field, id, book) => { const c = linkCounts(field, id, book), n = c.ks + c.lv + c.tr;
+  return n ? ` It has ${c.ks} kill switch(es), ${c.lv} level(s) and ${c.tr} trade(s) linked; they stay, marked as linked to a deleted item, and re-adding it later will not re-attach them.` : ''; };
+async function loadBook() {
+  const [ks, lv, tr] = await Promise.all([loadLive('killswitches', true), loadLive('levels', true), loadLive('trades', true), loadPrices().catch(() => null)]);
+  return { killSwitches: ks?.killSwitches || [], levels: lv?.levels || [], trades: tr?.trades || [] };
 }
 const rHtml = (r) => (r == null ? '<span class="faint">—</span>' : `<span class="num ${r > 0.005 ? 'up' : r < -0.005 ? 'down' : 'muted'}">${r > 0.005 ? '+' : ''}${r.toFixed(2)}R</span>`);
 const livePx = (instrument) => prices?.pairs?.[String(instrument || '').toUpperCase()]?.last ?? null;
