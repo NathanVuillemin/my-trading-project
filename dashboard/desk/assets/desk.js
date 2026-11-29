@@ -35,6 +35,10 @@ const PAIR_ORDER = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Market Context's direction is its projection, not the recent prints. US readings also carry a FRED cross-check
+// (scripts/fred-check.mjs): the latest print, its period and its real trend, flagged when it differs.
+const mcLabel = (e) => `${esc(e.level)} · ${esc(e.dir)} <span class="faint">projected</span>`;
+const fredNote = (e) => (!e?.check ? '' : `<div class="small ${e.check.differs ? 'warn-t' : 'faint'}">FRED ${esc(e.check.value)} (${esc(e.check.period)})${e.check.trend ? `, last print ${esc(e.check.trend)}` : ''}${e.check.differs ? ' · Market Context is behind or different' : ''}</div>`);
 const cache = {};
 
 // Local test mode: `?store=local` keeps every save in this browser (the flag lives in sessionStorage, so it
@@ -626,8 +630,8 @@ render.scorecard = async (main) => {
     const line = ([key, label]) => {
       const e = a[key]; if (!e) return '';
       const mine = r[key].level !== e.level || r[key].dir !== e.dir;
-      return `<li><span class="grow"><b>${label}</b> <span class="muted">${esc(e.name || '')}</span> <span class="num">${esc(e.value ?? '')}</span>${e.projection != null && e.projection !== '' ? ` <span class="faint">projected ${esc(e.projection)}</span>` : ''}</span>
-        <span class="small ${mine ? 'warn-t' : 'muted'}">${esc(e.level)} · ${esc(e.dir)}${mine ? ' (I changed it)' : ''}</span></li>`;
+      return `<li><span class="grow"><b>${label}</b> <span class="muted">${esc(e.name || '')}</span> <span class="num">${esc(e.value ?? '')}</span>${e.projection != null && e.projection !== '' ? ` <span class="faint">projected ${esc(e.projection)}</span>` : ''}${fredNote(e)}</span>
+        <span class="small ${mine ? 'warn-t' : 'muted'}">${mcLabel(e)}${mine ? ' (I changed it)' : ''}</span></li>`;
     };
     const b = a.rates, leanMine = b && r.lean !== b.stance;
     const bank = b ? `<li><span class="grow"><b>Bank</b> <span class="muted">policy</span> <span class="num">${esc(b.policy ?? '')}</span> <span class="muted">2Y</span> <span class="num">${esc(b.y2 ?? '')}</span>${b.spreadBp != null ? ` <span class="faint">${b.spreadBp > 0 ? '+' : ''}${esc(b.spreadBp)}bp${b.priced ? `, ${esc(String(b.priced).toLowerCase())}` : ''}</span>` : ''}</span>
@@ -1704,7 +1708,7 @@ function linkDeepDive(l, rg, card) {
   }).join('')).join('');
   const changes = (l.history.changes || []).slice(-6).reverse().map(([d, st]) => `<li><span class="grow">${st === 'in' ? 'Took control' : 'Let go'}</span><span class="small muted">${esc(fmtDate(d))} ${d.slice(0, 4)}</span></li>`).join('');
   const ccy = CCYS.includes(l.group) ? l.group : null, row = ccy ? card?.currencies?.[ccy] : null;
-  const dir = (k) => { const own = row?.[k]?.dir, auto = row?.auto?.[k]?.dir; return own ? esc(own) : auto ? `${esc(auto)} <span class="faint">(Market Context)</span>` : '—'; };
+  const dir = (k) => { const own = row?.[k]?.dir, auto = row?.auto?.[k]?.dir; return own ? esc(own) : auto ? `${esc(auto)} <span class="faint">(Market Context projection)</span>` : '—'; };
   const econ = ccy ? `<div class="small"><b>${ccy} economy now</b> (Scorecard, week of ${esc(fmtDate(card?.monday || ''))}): growth ${dir('growth')}, inflation ${dir('inflation')}. <a href="countries.html#${ccy}">${ccy} on Countries →</a></div>` : '';
   return `<div class="dive">
     <p class="small">${esc(l.story)} Usually ${l.typical === 'inverse' ? 'opposite' : 'together'}. Right now a ${perUnit} move in ${esc(l.labelD)} goes with a <b>${move(l.beta60)}</b> move in ${esc(l.labelT)} (60 days).</p>
@@ -2096,7 +2100,7 @@ render.countries = async (main) => {
   // My read: written here, dated, shown on the Scorecard. This week's Market Context labels sit beside it.
   const myRead = (code) => {
     const hist = views.views[code] || [], cur = hist[0], a = card?.currencies?.[code]?.auto;
-    const mc = a ? [['inflation', 'Inflation'], ['growth', 'Growth'], ['labour', 'Unemployment']].filter(([k]) => a[k]).map(([k, l]) => `<li><b>${l}</b> <span class="num">${esc(a[k].value ?? '')}</span> <span class="muted small">${esc(a[k].level)} · ${esc(a[k].dir)}</span></li>`).join('') +
+    const mc = a ? [['inflation', 'Inflation'], ['growth', 'Growth'], ['labour', 'Unemployment']].filter(([k]) => a[k]).map(([k, l]) => `<li><span class="grow"><b>${l}</b> <span class="num">${esc(a[k].value ?? '')}</span>${fredNote(a[k])}</span> <span class="muted small">${mcLabel(a[k])}</span></li>`).join('') +
       (a.rates ? `<li><b>Bank</b> <span class="muted small">${esc(a.rates.stance || '')}</span></li>` : '') : '';
     return `<section class="panel my-read">
       <div class="panel-head"><h2>My read · <span class="ccy">${code}</span></h2>${cur ? `<span class="pill ${cur.date < monday ? 'warn' : 'flat'}">written ${esc(fmtDate(cur.date))} · ${viewAge(cur.date)}</span>` : '<span class="pill flat">no view yet</span>'}</div>

@@ -37,21 +37,45 @@
           "value": "3.8%",
           "projection": "2.7",
           "level": "high",
-          "dir": "falling"
+          "dir": "falling",
+          "check": {
+            "source": "FRED",
+            "series": "PCEPI",
+            "value": "3.8%",
+            "period": "2026-10",
+            "trend": "rising",
+            "differs": false
+          }
         },
         "growth": {
           "name": "GDP Growth Rate QoQ Final",
           "value": "2.2%",
           "projection": "2.2",
           "level": "normal",
-          "dir": "falling"
+          "dir": "falling",
+          "check": {
+            "source": "FRED",
+            "series": "A191RL1Q225SBEA",
+            "value": "4.3%",
+            "period": "2026-Q3",
+            "trend": "rising",
+            "differs": true
+          }
         },
         "labour": {
           "name": "Unemployment Rate",
           "value": "4.1%",
           "projection": "4.3",
           "level": "low",
-          "dir": "falling"
+          "dir": "falling",
+          "check": {
+            "source": "FRED",
+            "series": "UNRATE",
+            "value": "4.1%",
+            "period": "2026-10",
+            "trend": "falling",
+            "differs": false
+          }
         },
         "rates": {
           "policy": "4.00%",

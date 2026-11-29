@@ -11,9 +11,11 @@
 //   readings: { source, readAt, economies: { USD: { inflation|growth|labour: { name, value, projection, level, dir },
 //               rates: { policy, y2, spreadBp, priced, stance } }, ... } }
 //   --week:   Monday of the trading week (default: this week's Monday; on Saturday and Sunday, the coming one)
+//   --no-fred: skip the FRED cross-check of the US readings (on by default; a failed fetch never blocks the fill)
 // Writes dashboard/desk/data/scorecard-<monday>.json and scorecard-index.json. Commit them to publish.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { checkUsd } from './fred-check.mjs';
 
 const CCYS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
 const LEVELS = ['low', 'normal', 'high'], DIRS = ['rising', 'steady', 'falling'], STANCES = ['hawkish', 'neutral', 'dovish'];
@@ -80,6 +82,8 @@ for (const code of CCYS) {
   const t = (k) => (auto[k] ? `${String(auto[k].value).padStart(6)} ${auto[k].level}·${auto[k].dir}`.padEnd(24) : 'not filled'.padEnd(24));
   lines.push(`${code}  infl ${t('inflation')} growth ${t('growth')} unemp ${t('labour')} bank ${auto.rates ? auto.rates.stance : 'not filled'}`);
 }
+// US readings get a FRED cross-check beside them (scripts/fred-check.mjs): latest value, period, real trend.
+const fredNotes = card.currencies.USD.auto && !process.argv.includes('--no-fred') ? await checkUsd(card.currencies.USD.auto) : [];
 card.autoFill = { source: readings.source, readAt: readings.readAt, currencies: filled, missing };
 writeJson(cardPath, card);
 
@@ -91,5 +95,6 @@ writeJson(indexPath, index);
 console.log(`Scorecard week of ${monday}, from ${readings.source}, read ${readings.readAt}`);
 console.log(lines.join('\n'));
 if (kept.length) console.log(`Kept as Nathan set them: ${kept.join('; ')}`);
+if (fredNotes.length) console.log(`FRED check: ${fredNotes.join('; ')}`);
 console.log(missing.length ? `NOT FILLED: ${missing.join('; ')}` : 'Every field read was filled.');
 console.log(`Wrote ${cardPath} and ${indexPath}`);
