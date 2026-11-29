@@ -21,11 +21,12 @@ const PAGES = [
   { id: 'holdings', href: 'holdings.html', label: 'Holdings', section: 'markets' },
   { id: 'countries', href: 'countries.html', label: 'Countries', section: 'markets' },
   { id: 'scorecard', href: 'scorecard.html', label: 'Scorecard', section: 'book' },
-  { id: 'ideas', href: 'ideas.html', label: 'Ideas', section: 'book' },
   { id: 'bias', href: 'bias.html', label: 'Bias', section: 'book' },
+  { id: 'trades', href: 'trades.html', label: 'Trades', section: 'book' },
   { id: 'killswitches', href: 'kill-switches.html', label: 'Kill Switches', section: 'book' },
   { id: 'levels', href: 'levels.html', label: 'Key Levels', section: 'book' },
   { id: 'review', href: 'review.html', label: 'Review', section: 'book' },
+  { id: 'ideas', href: 'ideas.html', label: 'Ideas', section: 'book' },
   { id: 'playbook', href: 'playbook.html', label: 'Playbook', section: 'knowledge' },
   { id: 'technical', href: 'technical.html', label: 'Technical Setup', section: 'knowledge' },
 ];
@@ -904,8 +905,12 @@ render.scorecard = async (main) => {
 
 // ---------- key levels (Nathan's own list, held against live price) ----------
 render.levels = async (main) => {
-  let data = (await loadLive('levels', true)) || { note: '', families: {}, types: {}, statuses: {}, levels: [] };
-  await loadPrices();
+  const [lvData, biasesData, ideasData] = await Promise.all([loadLive('levels', true), loadLive('biases', true), loadLive('ideas', true), loadPrices()]);
+  let data = lvData || { note: '', families: {}, types: {}, statuses: {}, levels: [] };
+  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
+  const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
+  const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
+    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.instrument } : {}) }; };
   const fams = data.families || {}, typeOf = (k) => data.types[k] || {};
   const stTone = { defended: 'bull', broken: 'bear', untested: 'flat', reference: 'flat', historical: 'flat' };
   const today = () => new Date().toISOString().slice(0, 10);
@@ -920,7 +925,8 @@ render.levels = async (main) => {
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const form = (k) => `<section class="panel ks-form" id="lv-form"><div class="panel-head"><h2>${k.id ? 'Edit level' : 'New level'}</h2></div>
     <div class="form-grid">
-      <label>Pair<select name="instrument">${opts(ALL_PAIRS.map((p) => [p, p]), k.instrument || 'USDJPY')}</select></label>
+      ${bookSelects(k, biases, ideas)}
+      <label>Instrument<input name="instrument" list="lv-instr" value="${esc(k.instrument || 'USDJPY')}"><datalist id="lv-instr">${instruments.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
       <label>Level<input type="number" step="any" name="level" value="${esc(k.level ?? '')}"></label>
       <label>Type<select name="type">${opts(Object.entries(data.types).map(([v, t]) => [v, `${v} · ${fams[t.family] || t.family}`]), k.type || Object.keys(data.types)[0])}</select></label>
       <label>Side<select name="side">${opts([['cap', 'cap (above price)'], ['floor', 'floor (below price)'], ['pivot', 'pivot']], k.side || 'cap')}</select></label>
@@ -937,7 +943,7 @@ render.levels = async (main) => {
   const rows = () => {
     const f = location.hash.slice(1), want = fams[f] ? f : 'all';
     main.querySelectorAll('[data-fam]').forEach((a) => a.classList.toggle('on', a.dataset.fam === want));
-    const list = data.levels.filter((l) => want === 'all' || typeOf(l.type).family === want).map((l) => ({ l, d: dist(l) }))
+    const list = data.levels.filter((l) => flt.keep(l) && (want === 'all' || typeOf(l.type).family === want)).map((l) => ({ l, d: dist(l) }))
       .sort((a, b) => (a.d ? Math.abs(a.d.pct) : 1e9) - (b.d ? Math.abs(b.d.pct) : 1e9));
     $('#lv-rows').innerHTML = list.map(({ l, d }) => `<tr>
         <td><span class="ccy">${esc(l.instrument)}</span></td><td class="num">${esc(l.level)}</td>
@@ -945,7 +951,7 @@ render.levels = async (main) => {
         <td class="nowrap">${d ? `${pctHtml(d.pct)} <span class="small ${d.days != null && d.days < 1 ? 'warn-t' : 'faint'}">${d.days == null ? '' : `${d.days.toFixed(1)} typical days`}</span>` : '<span class="faint">—</span>'}</td>
         <td><span class="pill flat" title="${esc(typeOf(l.type).desc || '')}">${esc(l.type)}</span></td>
         <td class="small">${esc(l.side || '')}</td>
-        <td class="small">${esc(l.who || '')}<div class="muted">${esc(l.evidence || '')}</div></td>
+        <td class="small">${esc(l.who || '')}<div class="muted">${esc(l.evidence || '')}</div><div>${[bookRef('bias', l.biasId, biases, 'levels.html'), bookRef('idea', l.ideaId, ideas, 'levels.html')].filter(Boolean).join(' · ')}</div></td>
         <td><span class="pill ${stTone[l.status] || 'flat'}">${esc(l.status)}</span></td>
         <td class="small nowrap">${/^\d{4}-/.test(l.lastTouch || '') ? fmtDate(l.lastTouch) : '—'}</td>
         <td><button class="link-btn" data-act="edit" data-id="${esc(l.id)}">Edit</button></td>
@@ -954,13 +960,13 @@ render.levels = async (main) => {
   };
 
   const draw = () => {
-    const cur = editing === 'new' ? {} : data.levels.find((l) => l.id === editing);
-    main.innerHTML = head('Key Levels', 'My own levels: where big players showed their hand, their cost basis, their reference points, and levels that force a central bank\'s hand. Nearest to price first.',
+    const cur = editing === 'new' ? preset() : data.levels.find((l) => l.id === editing);
+    main.innerHTML = head('Key Levels', `My own levels: where big players showed their hand, their cost basis, their reference points, and levels that force a central bank's hand. Nearest to price first.${flt.note}`,
         '<button class="btn primary" data-act="new">+ New level</button>') +
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
       `<div class="filters tabs" id="lv-fams">${[['all', 'All'], ...Object.entries(fams)].map(([k, v]) => `<a class="chip" data-fam="${k}" href="#${k === 'all' ? '' : k}">${esc(v)}</a>`).join('')}<span class="grow"></span><span id="lv-age"></span></div>
       <section class="panel"><div class="table-wrap"><table>
-        <thead><tr><th>Pair</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Side</th><th>Who / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
+        <thead><tr><th>Instrument</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Side</th><th>Who / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
         <tbody id="lv-rows"></tbody></table></div>${asOfStamp(priceDay())}</section>
       <div class="grid hub-grid" style="margin-top:14px">
         ${Object.entries(fams).map(([f, label]) => panel(label, `<ul class="list">${Object.entries(data.types).filter(([, t]) => t.family === f).map(([k, t]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(t.desc)}</span></li>`).join('')}</ul>`)).join('')}
@@ -995,7 +1001,8 @@ render.levels = async (main) => {
     } else if (act === 'save') {
       const f = $('#lv-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
       if (val('level') === '' || !Number.isFinite(Number(val('level')))) { msg = '<span class="error">Give the level as a number.</span>'; draw(); return; }
-      const fields = { instrument: val('instrument'), level: Number(val('level')), type: val('type'), side: val('side'), who: val('who'), status: val('status'), lastTouch: val('lastTouch') || null, evidence: val('evidence') };
+      if (!val('instrument')) { msg = '<span class="error">Name the instrument.</span>'; draw(); return; }
+      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, instrument: val('instrument').toUpperCase(), level: Number(val('level')), type: val('type'), side: val('side'), who: val('who'), status: val('status'), lastTouch: val('lastTouch') || null, evidence: val('evidence') };
       if (editing === 'new') {
         const id = `l-${fields.instrument.toLowerCase()}-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, levels: [...(d.levels || []), { id, ...fields, created: today() }] }), `add ${fields.instrument} ${fields.level}`);
@@ -1005,14 +1012,23 @@ render.levels = async (main) => {
       }
     }
   });
+  main.addEventListener('change', (ev) => {
+    if (ev.target.name !== 'biasId' || !$('#lv-form')) return;
+    const b = biases.find((x) => x.id === ev.target.value);
+    if (b) $('#lv-form [name="instrument"]').value = b.instrument;
+  });
   window.addEventListener('hashchange', rows);
+  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
   setInterval(async () => { await loadPrices(); if ($('#lv-rows')) rows(); }, 60000);
 };
 
 render.killswitches = async (main) => {
-  let data = (await loadLive('killswitches', true)) || { kinds: {}, effects: {}, killSwitches: [] };
+  const [ksData, biasesData, ideasData] = await Promise.all([loadLive('killswitches', true), loadLive('biases', true), loadLive('ideas', true)]);
+  let data = ksData || { kinds: {}, effects: {}, killSwitches: [] };
+  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
   const want = new URLSearchParams(location.search).get('ccy');
+  const preset = () => { const q = new URLSearchParams(location.search); return { biasId: q.get('bias') || '', ideaId: q.get('idea') || '' }; };
   const order = { fired: 0, near: 1, armed: 2 };
   const today = () => new Date().toISOString().slice(0, 10);
   let editing = null; // id being edited, 'new', or null
@@ -1021,7 +1037,8 @@ render.killswitches = async (main) => {
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const form = (k) => `<section class="panel ks-form" id="ks-form"><div class="panel-head"><h2>${k.id ? 'Edit kill switch' : 'New kill switch'}</h2></div>
     <div class="form-grid">
-      <label>Currency<select name="currency">${opts([...CCYS, 'XAU'].map((c) => [c, c]), k.currency || want || 'USD')}</select></label>
+      ${bookSelects(k, biases, ideas)}
+      <label>Currency<select name="currency">${opts([['', '— (from the bias)'], ...[...CCYS, 'XAU'].map((c) => [c, c])], k.currency ?? (want || ''))}</select></label>
       <label>Kind<select name="kind">${opts(Object.entries(data.kinds).map(([v, d]) => [v, `${v} · ${d}`]), k.kind || 'data')}</select></label>
       <label>Effect<select name="effect">${opts(Object.entries(data.effects).map(([v, d]) => [v, `${v} · ${d}`]), k.effect || 'freeze')}</select></label>
       <label>Status<select name="status">${opts([['armed', 'armed'], ['near', 'near'], ['fired', 'fired']], k.status || 'armed')}</select></label>
@@ -1045,17 +1062,17 @@ render.killswitches = async (main) => {
   };
 
   const draw = () => {
-    const list = data.killSwitches.filter((t) => !want || t.currency === want).sort((a, b) => order[a.status] - order[b.status]);
-    const cur = editing === 'new' ? {} : data.killSwitches.find((k) => k.id === editing);
-    main.innerHTML = head('Kill Switches', 'What kills or changes my bias. Each kill switch = condition + effect on the bias.' + (want ? ` Showing <b>${esc(want)}</b> · <a href="kill-switches.html">show all</a>` : ''),
+    const list = data.killSwitches.filter((t) => (!want || t.currency === want) && flt.keep(t)).sort((a, b) => order[a.status] - order[b.status]);
+    const cur = editing === 'new' ? preset() : data.killSwitches.find((k) => k.id === editing);
+    main.innerHTML = head('Kill Switches', 'What kills or changes my bias. Each kill switch = condition + effect on the bias.' + (want ? ` Showing <b>${esc(want)}</b> · <a href="kill-switches.html">show all</a>` : '') + flt.note,
       '<button class="btn primary" data-act="new">+ New kill switch</button>') +
       (msg ? `<div class="note">${msg}</div>` : '') + connect() + (cur ? form(cur) : '') +
       `<section class="panel"><div class="table-wrap"><table>
       <thead><tr><th>Status</th><th>Ccy</th><th>Kind</th><th>Condition</th><th>Now</th><th>Effect</th><th>Fired</th><th></th></tr></thead>
       <tbody>${list.map((t) => `<tr>
-        <td>${trigPill(t.status)}</td><td><span class="ccy">${esc(t.currency)}</span></td>
+        <td>${trigPill(t.status)}</td><td>${t.currency ? `<span class="ccy">${esc(t.currency)}</span>` : '<span class="faint">—</span>'}</td>
         <td class="small" title="${esc(data.kinds[t.kind])}">${esc(t.kind)}</td>
-        <td>${esc(t.condition)}${t.by === 'manual' ? ' <span class="pill flat">mine</span>' : ''}</td>
+        <td>${esc(t.condition)}${t.by === 'manual' ? ' <span class="pill flat">mine</span>' : ''}<div>${[bookRef('bias', t.biasId, biases, 'kill-switches.html'), bookRef('idea', t.ideaId, ideas, 'kill-switches.html')].filter(Boolean).join(' · ')}</div></td>
         <td class="small num muted">${esc(t.now)}</td>
         <td><span class="pill flat" title="${esc(data.effects[t.effect])}">${esc(t.effect)}</span></td>
         <td class="small nowrap">${t.firedOn ? fmtDate(t.firedOn) : '—'}</td>
@@ -1106,11 +1123,14 @@ render.killswitches = async (main) => {
     else if (act === 'save') {
       const f = $('#ks-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
       if (!val('condition')) { msg = '<span class="error">Write the condition first.</span>'; draw(); return; }
-      const fields = { currency: val('currency'), kind: val('kind'), effect: val('effect'), status: val('status'), condition: val('condition'), now: val('now'), firedOn: val('firedOn') || null };
+      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, currency: val('currency'), kind: val('kind'), effect: val('effect'), status: val('status'), condition: val('condition'), now: val('now'), firedOn: val('firedOn') || null };
       if (fields.status === 'fired' && !fields.firedOn) fields.firedOn = today();
       if (fields.status !== 'fired') fields.firedOn = null;
+      // No currency picked: take the base currency of a linked FX bias, so it still shows on that pair's card on Today.
+      const bias = biases.find((x) => x.id === fields.biasId);
+      if (!fields.currency && bias && ALL_PAIRS.includes(bias.instrument)) fields.currency = bias.instrument.slice(0, 3);
       if (editing === 'new') {
-        const id = `k-${fields.currency.toLowerCase()}-${Date.now().toString(36)}`;
+        const id = `k-${(fields.currency || 'x').toLowerCase()}-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, killSwitches: [...d.killSwitches, { id, ...fields, by: 'manual', created: today() }] }), `add ${fields.currency} ${fields.kind}`);
       } else {
         const id = editing;
@@ -1118,12 +1138,13 @@ render.killswitches = async (main) => {
       }
     }
   });
+  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
 };
 
 // ---------- ideas (inbox for what Nathan picks up from podcasts, videos, calls) ----------
 render.ideas = async (main) => {
-  const [ideasData, pos] = await Promise.all([loadLive('ideas', true), loadLive('positioning', true).catch(() => null)]);
+  const [ideasData, pos, book] = await Promise.all([loadLive('ideas', true), loadLive('positioning', true).catch(() => null), loadBook()]);
   let data = ideasData || { ideas: [] };
   const TONE = { open: 'warn', kept: 'bull', dropped: 'flat' };
   // Once an idea is researched, how capital is positioned in its markets shows under it, open, as cards.
@@ -1171,7 +1192,7 @@ render.ideas = async (main) => {
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
       `<div class="filters">${['all', 'open', 'kept', 'dropped'].map((s) => `<button class="chip ${filter === s ? 'on' : ''}" data-act="filter" data-s="${s}">${s} ${count(s)}</button>`).join('')}</div>
       <section class="panel"><ul class="list">${list.map((i) => `<li><span class="small nowrap muted">${fmtDate(i.date)}</span>
-        <span class="grow">${esc(i.text)}<div class="small faint">${esc(i.source || '')}</div>${positioning(i)}${research(i.research)}</span>
+        <span class="grow">${esc(i.text)}<div class="small faint">${esc(i.source || '')}</div>${bookLinksHtml('ideaId', i.id, book)}${positioning(i)}${research(i.research)}</span>
         <span class="pill ${TONE[i.status] || 'flat'}">${esc(i.status)}</span><button class="link-btn" data-act="edit" data-id="${esc(i.id)}">Edit</button></li>`).join('') || '<div class="empty">Nothing here yet.</div>'}</ul></section>`;
     if (cur) $('#id-form').scrollIntoView({ block: 'nearest' });
   };
@@ -1197,7 +1218,7 @@ render.ideas = async (main) => {
     else if (act === 'filter') { filter = b.dataset.s; draw(); }
     else if (act === 'delete') {
       const id = editing;
-      if (!confirm('Delete this idea?')) return;
+      if (!confirm(`Delete this idea?${linkedCountText('ideaId', id, book)}`)) return;
       await save((d) => ({ ...d, ideas: d.ideas.filter((i) => i.id !== id) }), `delete ${id}`);
     } else if (act === 'save') {
       const f = $('#id-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
@@ -1222,8 +1243,14 @@ render.ideas = async (main) => {
 const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
 const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
 render.bias = async (main) => {
-  let data = (await loadLive('biases', true)) || { biases: [] };
-  let editing = null, msg = '';
+  const [biasData, book, index] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true)]);
+  let data = biasData || { biases: [] };
+  let editing = null, msg = '', preset = {};
+  // This week's confirmed scorecard pairs (same week the Today page uses), to hint which still have no bias.
+  const target = scMonday(), weeks = index?.weeks || [];
+  const wk = weeks.find((w) => w.monday === target) || weeks.find((w) => w.monday < target) || null;
+  const card = wk ? await loadLive(`scorecard-${wk.monday}`, true) : null;
+  const weekPairs = card?.pairs || [];
   const opts = (list, sel) => list.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
   const ageDays = (d) => Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 864e5);
 
@@ -1253,14 +1280,19 @@ render.bias = async (main) => {
         <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
         <p class="sc-view-text">${esc(h.text)}</p>
         ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)} <span class="faint">${esc(e.conviction)} · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
+        ${bookLinksHtml('biasId', b.id, book)}
       </span><button class="link-btn" data-act="edit" data-id="${esc(b.id)}">Update</button></li>`;
+  };
+  const hint = () => {
+    const missing = weekPairs.filter((p) => !data.biases.some((b) => b.instrument === p.pair && b.history?.length));
+    return !missing.length ? '' : `<div class="note">This week's scorecard pairs with no bias yet: ${missing.map((p) => `<button class="link-btn" data-act="new-from" data-pair="${esc(p.pair)}" data-dir="${esc(p.dir)}">+ ${esc(p.pair)} ${esc(String(p.dir || '').toLowerCase())}</button>`).join(' · ')}</div>`;
   };
 
   const draw = () => {
-    const cur = editing === 'new' ? {} : data.biases.find((b) => b.id === editing);
+    const cur = editing === 'new' ? preset : data.biases.find((b) => b.id === editing);
     main.innerHTML = head('Bias', 'My current bias per instrument, with why. Each update is dated and the earlier ones are kept, so I can see how my view moved. Amber = not updated for over a week.',
         '<button class="btn primary" data-act="new">+ Add bias</button>') +
-      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
+      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + hint() + (cur ? form(cur) : '') +
       BIAS_GROUPS.map(([g, label]) => {
         const list = data.biases.filter((b) => b.group === g && b.history?.length).sort((a, b) => (a.history[0].date < b.history[0].date ? 1 : -1));
         return panel(label, list.length ? `<ul class="list">${list.map(row).join('')}</ul>` : '<div class="empty">No bias yet.</div>');
@@ -1283,12 +1315,13 @@ render.bias = async (main) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     ev.preventDefault();
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
+    if (act === 'new') { editing = 'new'; preset = {}; msg = ''; draw(); }
+    else if (act === 'new-from') { editing = 'new'; msg = ''; preset = { instrument: b.dataset.pair, group: 'pair', history: [{ direction: b.dataset.dir === 'LONG' ? 'bullish' : 'bearish' }] }; draw(); }
     else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
     else if (act === 'cancel') { editing = null; draw(); }
     else if (act === 'delete') {
       const it = data.biases.find((x) => x.id === editing);
-      if (!it || !confirm(`Delete the bias on ${it.instrument} and all its history?`)) return;
+      if (!it || !confirm(`Delete the bias on ${it.instrument} and all its history?${linkedCountText('biasId', it.id, book)}`)) return;
       await save((d) => ({ ...d, biases: d.biases.filter((x) => x.id !== it.id) }), `delete ${it.instrument}`);
     } else if (act === 'save') {
       const f = $('#bias-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
@@ -1304,6 +1337,165 @@ render.bias = async (main) => {
       }, instrument);
     }
   });
+  draw();
+};
+
+// ---------- links between My Book items (biases, ideas, kill switches, levels, trades) ----------
+// Kill switches, levels and trades may carry a biasId and an ideaId. A link whose target was deleted still shows,
+// as "(deleted bias)" / "(deleted idea)", so nothing breaks when a bias or idea goes.
+const biasLabel = (b) => `${b.instrument}${b.history?.[0]?.direction ? ` ${b.history[0].direction}` : ''}`;
+const ideaLabel = (i) => { const t = String(i.text || '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 47)}…` : t; };
+function bookRef(kind, id, list, page) {
+  if (!id) return '';
+  const it = (list || []).find((x) => x.id === id);
+  if (!it) return `<span class="pill flat">(deleted ${kind})</span>`;
+  const label = kind === 'bias' ? biasLabel(it) : ideaLabel(it);
+  return `<a class="small" href="${page}?${kind}=${encodeURIComponent(id)}" title="${esc(kind)}">${kind === 'bias' ? '◆' : '✎'} ${esc(label)}</a>`;
+}
+// The bias / idea selects used on the kill switch, level and trade forms.
+// A link to a deleted bias or idea stays as a "(deleted …)" choice, so editing the item keeps it unless changed.
+const deadOpt = (id, list, kind) => (id && !(list || []).some((x) => x.id === id) ? `<option value="${esc(id)}" selected>(deleted ${kind})</option>` : '');
+const bookSelects = (k, biases, ideas) => `
+      <label>For bias<select name="biasId"><option value="">—</option>${deadOpt(k.biasId, biases, 'bias')}${(biases || []).filter((b) => b.history?.length).map((b) => `<option value="${esc(b.id)}" ${b.id === k.biasId ? 'selected' : ''}>${esc(biasLabel(b))}</option>`).join('')}</select></label>
+      <label class="wide">For idea<select name="ideaId"><option value="">—</option>${deadOpt(k.ideaId, ideas, 'idea')}${(ideas || []).map((i) => `<option value="${esc(i.id)}" ${i.id === k.ideaId ? 'selected' : ''}>${esc(ideaLabel(i))}</option>`).join('')}</select></label>`;
+// ?bias=<id> and ?idea=<id> on a My Book list page.
+function bookFilter(biases, ideas) {
+  const q = new URLSearchParams(location.search), bias = q.get('bias'), idea = q.get('idea');
+  const keep = (x) => (!bias || x.biasId === bias) && (!idea || x.ideaId === idea);
+  const b = bias && (biases || []).find((x) => x.id === bias), i = idea && (ideas || []).find((x) => x.id === idea);
+  const what = [bias ? `bias <b>${esc(b ? biasLabel(b) : '(deleted)')}</b>` : '', idea ? `idea <b>${esc(i ? ideaLabel(i) : '(deleted)')}</b>` : ''].filter(Boolean).join(' and ');
+  return { active: !!(bias || idea), keep, note: what ? ` Showing ${what} · <a href="${location.pathname.split('/').pop()}">show all</a>` : '' };
+}
+function bookLinksHtml(field, id, book) {
+  const c = linkCounts(field, id, book), q = `${field === 'biasId' ? 'bias' : 'idea'}=${encodeURIComponent(id)}`;
+  const one = (n, page, word) => (n ? `<a href="${page}?${q}">${n} ${word}${n > 1 ? (word.endsWith('switch') ? 'es' : 's') : ''}</a>` : `<a class="faint" href="${page}?${q}&new=1">+ ${word}</a>`);
+  const open = (book.trades || []).filter((t) => t[field] === id && isOpen(t)).map((t) => ({ t, r: liveR(t, livePx(t.instrument)) }));
+  return `<div class="small">${one(c.ks, 'kill-switches.html', 'kill switch')} · ${one(c.lv, 'levels.html', 'level')} · ${one(c.tr, 'trades.html', 'trade')}${open.length ? ` · open now: ${open.map((x) => `${esc(x.t.instrument)} ${rHtml(x.r)}`).join(', ')}` : ''}</div>`;
+}
+const linkedCountText = (field, id, book) => { const c = linkCounts(field, id, book), n = c.ks + c.lv + c.tr;
+  return n ? ` It has ${c.ks} kill switch(es), ${c.lv} level(s) and ${c.tr} trade(s) linked; they stay, marked as linked to a deleted item, and re-adding it later will not re-attach them.` : ''; };
+async function loadBook() {
+  const [ks, lv, tr] = await Promise.all([loadLive('killswitches', true), loadLive('levels', true), loadLive('trades', true), loadPrices().catch(() => null)]);
+  return { killSwitches: ks?.killSwitches || [], levels: lv?.levels || [], trades: tr?.trades || [] };
+}
+const rHtml = (r) => (r == null ? '<span class="faint">—</span>' : `<span class="num ${r > 0.005 ? 'up' : r < -0.005 ? 'down' : 'muted'}">${r > 0.005 ? '+' : ''}${r.toFixed(2)}R</span>`);
+const livePx = (instrument) => prices?.pairs?.[String(instrument || '').toUpperCase()]?.last ?? null;
+
+// ---------- trades (my trade log; results in R, worked out, never stored) ----------
+// data/trades.json: { trades: [{ id, instrument, group, direction, biasId, ideaId, biasDirection, biasDate, opened,
+// entry, stop, target, closed, exit, notes, chart }] }. biasDirection / biasDate are copied from the bias when the
+// trade is logged (or re-linked), so Review knows which view the trade was taken under even after the bias flips.
+render.trades = async (main) => {
+  const [tradesData, biasesData, ideasData] = await Promise.all([loadLive('trades', true), loadLive('biases', true), loadLive('ideas', true), loadPrices().catch(() => null)]);
+  let data = tradesData || { trades: [] };
+  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [];
+  const flt = bookFilter(biases, ideas);
+  const today = () => ymd();
+  let editing = null, msg = '';
+  const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
+  const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
+    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.instrument, group: b.group, direction: b.history?.[0]?.direction === 'bullish' ? 'long' : 'short' } : {}) }; };
+
+  const form = (k) => `<section class="panel ks-form" id="tr-form"><div class="panel-head"><h2>${k.id ? `Edit trade · ${esc(k.instrument)}` : 'Log a trade'}</h2></div>
+    <div class="form-grid">
+      ${bookSelects(k, biases, ideas)}
+      <label>Instrument<input name="instrument" list="tr-instr" value="${esc(k.instrument || '')}" placeholder="USDJPY, NVDA, Gold"><datalist id="tr-instr">${instruments.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
+      <label>Group<select name="group">${opts(BIAS_GROUPS, k.group || 'pair')}</select></label>
+      <label>Direction<select name="direction">${opts([['long', 'long'], ['short', 'short']], k.direction || 'long')}</select></label>
+      <label>Opened<input type="date" name="opened" value="${esc(k.opened || today())}"></label>
+      <label>Entry<input type="number" step="any" name="entry" value="${esc(k.entry ?? '')}"></label>
+      <label>Stop<input type="number" step="any" name="stop" value="${esc(k.stop ?? '')}"></label>
+      <label>Target<input type="number" step="any" name="target" value="${esc(k.target ?? '')}" placeholder="optional"></label>
+      <label>Closed<input type="date" name="closed" value="${esc(k.closed || '')}"></label>
+      <label>Exit<input type="number" step="any" name="exit" value="${esc(k.exit ?? '')}" placeholder="blank while open"></label>
+      <label class="wide">Chart link<input name="chart" value="${esc(k.chart || '')}" placeholder="TradingView link, optional"></label>
+      <label class="full">Notes<textarea name="notes" rows="2" placeholder="Why I took it, how I managed it, what I learned">${esc(k.notes || '')}</textarea></label>
+    </div>
+    <div class="form-actions">
+      <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
+      <button class="btn" data-act="cancel">Cancel</button>${k.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
+      <span class="small muted">R is worked out from entry, stop and exit. Scaled out? Type the average exit.</span>
+    </div></section>`;
+
+  const row = (t) => {
+    const open = isOpen(t), r = tradeR(t), live = open ? liveR(t, livePx(t.instrument)) : null;
+    const refs = [bookRef('bias', t.biasId, biases, 'trades.html'), bookRef('idea', t.ideaId, ideas, 'trades.html')].filter(Boolean).join(' · ');
+    return `<tr>
+      <td><span class="ccy">${esc(t.instrument)}</span> <span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span>${againstBias(t) ? ' <span class="pill warn" title="Taken against the bias it is linked to">against bias</span>' : ''}<div>${refs}</div></td>
+      <td class="small nowrap">${t.opened ? fmtDate(t.opened) : '—'}${t.closed ? `<div class="muted">to ${fmtDate(t.closed)}</div>` : ''}</td>
+      <td class="num small">${esc(t.entry ?? '')}<div class="muted">stop ${esc(t.stop ?? '—')}${t.target !== '' && t.target != null ? ` · target ${esc(t.target)}` : ''}</div></td>
+      <td class="num small">${open ? '<span class="pill warn">open</span>' : esc(t.exit ?? '—')}</td>
+      <td>${open ? `${rHtml(live)}<div class="small faint">${live == null ? 'no live price' : 'live'}</div>` : rHtml(r.resultR)}${r.plannedR != null ? `<div class="small faint">planned ${r.plannedR.toFixed(1)}R</div>` : ''}</td>
+      <td class="small">${esc(t.notes || '')}${t.chart ? ` <a href="${esc(t.chart)}" target="_blank" rel="noopener">chart ↗</a>` : ''}</td>
+      <td><button class="link-btn" data-act="edit" data-id="${esc(t.id)}">Edit</button></td></tr>`;
+  };
+
+  const draw = () => {
+    const cur = editing === 'new' ? preset() : data.trades.find((t) => t.id === editing);
+    const list = data.trades.filter(flt.keep).sort((a, b) => (isOpen(b) - isOpen(a)) || String(b.closed || b.opened || '').localeCompare(String(a.closed || a.opened || '')));
+    main.innerHTML = head('Trades', `My trade log, each trade tied to the bias (and idea) it came from. Results in R: what the trade made, in units of what it risked.${flt.note}`,
+        '<button class="btn primary" data-act="new">+ Log a trade</button>') +
+      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
+      `<section class="panel"><div class="table-wrap"><table><thead><tr><th>Trade</th><th>Dates</th><th>Entry</th><th>Exit</th><th>Result</th><th>Notes</th><th></th></tr></thead>
+        <tbody>${list.map(row).join('') || '<tr><td colspan="7" class="empty">No trades logged yet.</td></tr>'}</tbody></table></div>${asOfStamp(prices ? priceDay() : null)}</section>`;
+    if (cur) $('#tr-form').scrollIntoView({ block: 'nearest' });
+  };
+
+  const save = async (change, label) => {
+    if (!canSave()) { msg = '<span class="error">Connect GitHub first, or use local test mode.</span>'; draw(); return; }
+    msg = 'Saving…'; draw();
+    try {
+      const res = await ghUpdate('trades', (d) => change(d || { trades: [] }), `Trade: ${label} (desk)`);
+      data = res.data; editing = null;
+      msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
+    } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
+    draw();
+  };
+
+  // Picking a bias fills instrument, group and a default direction.
+  main.addEventListener('change', (ev) => {
+    if (ev.target.name !== 'biasId') return;
+    const b = biases.find((x) => x.id === ev.target.value), f = $('#tr-form');
+    if (!b || !f) return;
+    f.querySelector('[name="instrument"]').value = b.instrument;
+    f.querySelector('[name="group"]').value = b.group || 'pair';
+    const d = b.history?.[0]?.direction;
+    if (d === 'bullish' || d === 'bearish') f.querySelector('[name="direction"]').value = d === 'bullish' ? 'long' : 'short';
+  });
+
+  main.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
+    ev.preventDefault();
+    const act = b.dataset.act;
+    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
+    else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
+    else if (act === 'cancel') { editing = null; draw(); }
+    else if (act === 'delete') {
+      const it = data.trades.find((x) => x.id === editing);
+      if (!it || !confirm(`Delete this ${it.instrument} trade?`)) return;
+      await save((d) => ({ ...d, trades: d.trades.filter((x) => x.id !== it.id) }), `delete ${it.instrument}`);
+    } else if (act === 'save') {
+      const f = $('#tr-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
+      const numOrBlank = (n) => (val(n) === '' ? '' : Number(val(n)));
+      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, instrument: val('instrument').toUpperCase(), group: val('group'), direction: val('direction'),
+        opened: val('opened'), entry: numOrBlank('entry'), stop: numOrBlank('stop'), target: numOrBlank('target'), closed: val('closed'), exit: numOrBlank('exit'), chart: val('chart'), notes: val('notes') };
+      if (!fields.instrument || fields.entry === '' || fields.stop === '') { msg = '<span class="error">Instrument, entry and stop are needed.</span>'; draw(); return; }
+      if (fields.closed && fields.exit === '') { msg = '<span class="error">A closed trade needs its exit price.</span>'; draw(); return; }
+      if (fields.exit !== '' && !fields.closed) { msg = '<span class="error">Add the date the trade closed, so it lands in the right month.</span>'; draw(); return; }
+      // Snapshot of the bias's view, taken when the trade is logged or re-linked to another bias.
+      const snap = (biasId) => { const h = biasViewAt(biases.find((x) => x.id === biasId), fields.opened); return h ? { biasDirection: h.direction, biasDate: h.date } : { biasDirection: null, biasDate: null }; };
+      if (editing === 'new') {
+        const id = `t-${Date.now().toString(36)}`;
+        await save((d) => ({ ...d, trades: [{ id, ...fields, ...snap(fields.biasId) }, ...(d.trades || [])] }), `log ${fields.instrument}`);
+      } else {
+        const id = editing, old = data.trades.find((x) => x.id === id);
+        const extra = old && old.biasId !== fields.biasId ? snap(fields.biasId) : {};
+        await save((d) => ({ ...d, trades: d.trades.map((x) => (x.id === id ? { ...x, ...fields, ...extra } : x)) }), `edit ${fields.instrument}`);
+      }
+    }
+  });
+  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
 };
 
@@ -2433,8 +2625,27 @@ render.holdings = async (main) => {
 };
 
 // ---------- review (were my calls right? graded from prices, not from memory) ----------
+// My trades, from the Trades page: results in R, by month and by the bias (and its direction at the time) behind them.
+function tradesReviewPanel(trades, biases) {
+  if (!trades.length) return panel('Trades', '<div class="empty">No trades logged yet. <a href="trades.html?new=1">Log a trade →</a></div>', { href: 'trades.html', label: 'Trades' });
+  const st = tradeStats(trades), r1 = (v) => (v == null ? null : v);
+  const tile = (label, v) => `<div><label>${label}</label><span class="num big">${v}</span></div>`;
+  const nameOf = (row) => { const b = biases.find((x) => x.id === row.biasId);
+    return row.biasId ? (b ? `<a href="trades.html?bias=${encodeURIComponent(b.id)}">${esc(b.instrument)}</a>` : '<span class="faint">(deleted bias)</span>') : '<span class="faint">no bias</span>'; };
+  const open = trades.filter(isOpen).map((t) => ({ t, r: liveR(t, livePx(t.instrument)) }));
+  const table = (head, rows) => `<div class="table-wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return panel('Trades', `<div class="kpis">${tile('Closed trades', st.closed)}${tile('Win rate', st.winRate == null ? '—' : `${Math.round(st.winRate)}%`)}${tile('Total', rHtml(r1(st.closed ? st.totalR : null)))}${tile('Average', rHtml(st.avgR))}${tile('Best / worst', `${rHtml(st.best)} <span class="faint">/</span> ${rHtml(st.worst)}`)}</div>
+    <div class="grid sc-grid" style="margin-top:12px">
+      <div><div class="small muted" style="margin-bottom:4px">By month (closed)</div>${table(['Month', 'Trades', 'Total', 'Average'], st.byMonth.map((m) => `<tr><td>${esc(m.month)}</td><td class="num">${m.n}</td><td>${rHtml(m.totalR)}</td><td>${rHtml(m.avgR)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">No closed trades.</td></tr>')}</div>
+      <div><div class="small muted" style="margin-bottom:4px">By bias, as it stood when the trade was logged</div>${table(['Bias', 'View', 'Trades', 'Total', 'Average'], st.byBias.map((b) => `<tr><td>${nameOf(b)}</td><td>${b.direction ? `<span class="pill ${BIAS_DIR[b.direction] || 'flat'}">${esc(b.direction)}</span>` : '—'}</td><td class="num">${b.n}</td><td>${rHtml(b.totalR)}</td><td>${rHtml(b.avgR)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No closed trades.</td></tr>')}</div>
+    </div>
+    ${open.length ? `<div class="small muted" style="margin:12px 0 4px">Open now</div><ul class="list">${open.map(({ t, r }) => `<li><span class="ccy">${esc(t.instrument)}</span> <span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span><span class="grow small muted">since ${t.opened ? fmtDate(t.opened) : '—'}</span>${rHtml(r)}${r == null ? ' <span class="small faint">no live price</span>' : ''}</li>`).join('')}</ul>` : ''}
+    <p class="small faint" style="margin:8px 0 0">R = what a trade made in units of what it risked (entry to stop). A win is a result above 0R. Trades with entry equal to stop have no R and are left out.</p>`, { href: 'trades.html', label: 'Trades' }, '', open.length ? priceDay() : null);
+}
+
 render.review = async (main) => {
-  const [index] = await Promise.all([loadLive('scorecard-index', true), loadPrices()]);
+  const [index, tradesData, biasesData] = await Promise.all([loadLive('scorecard-index', true), loadLive('trades', true), loadLive('biases', true), loadPrices()]);
+  const tradesHtml = tradesReviewPanel(tradesData?.trades || [], biasesData?.biases || []);
   // A week with data fields filled but no call made yet has nothing to grade.
   const weeks = (index?.weeks || []).filter((w) => (w.pairs || []).length || Object.keys(w.scores || {}).length);
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -2476,8 +2687,8 @@ render.review = async (main) => {
       : '<div class="empty">Nothing logged yet. On the Scorecard, once an event has printed, pick beat / in line / miss and the desk reads the price reaction. After about 30 the grid shows which contradictions led to multi-day moves.</div>'}${logged.length ? asOfStamp(priceDay()) : ''}</section>`;
   const stat = (label, t) => `<div><label>${label}</label><span class="num big">${t.n ? `${t.right} of ${t.n}` : '—'}</span><div class="small faint">${t.n ? `${t.wrong} wrong, ${t.n - t.right - t.wrong} flat` : 'no closed week yet'}</div></div>`;
 
-  main.innerHTML = head('Review', 'Were my calls right? Each saved week is graded from prices: pairs by their move in my direction, currency calls by the currency against the other seven.', `<span>${priceAge()}</span>`) +
-    `<section class="panel" style="margin-bottom:14px"><div class="kpis">${stat('Pairs right, closed weeks', tp)}${stat('Currency calls right, closed weeks', tc)}
+  main.innerHTML = head('Review', 'Were my calls right? My logged trades in R, then each saved week graded from prices: pairs by their move in my direction, currency calls by the currency against the other seven.', `<span>${priceAge()}</span>`) +
+    tradesHtml + `<div style="height:14px"></div><section class="panel" style="margin-bottom:14px"><div class="kpis">${stat('Pairs right, closed weeks', tp)}${stat('Currency calls right, closed weeks', tc)}
       <div><label>Weeks saved</label><span class="num big">${weeks.length}</span></div></div>${tp.n || tc.n ? asOfStamp(priceDay()) : ''}</section>` + rxPanel +
     (graded.map(({ w, g }) => `<section class="panel" style="margin-bottom:14px">
       <div class="panel-head"><h2>Week of ${fmtDate(w.monday)}</h2><span><span class="pill ${g.state === 'running' ? 'warn' : 'flat'}">${esc(g.state)}</span> <a href="scorecard.html?week=${w.monday}">Scorecard →</a></span></div>
