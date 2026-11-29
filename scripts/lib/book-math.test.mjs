@@ -61,3 +61,15 @@ test('linkCounts', () => {
   assert.deepEqual(linkCounts('ideaId', 'x', data), { ks: 0, lv: 1, tr: 0 });
   assert.deepEqual(linkCounts('biasId', 'x', {}), { ks: 0, lv: 0, tr: 0 });
 });
+
+test('biasViewAt: the view in force on a date, oldest when the trade predates the bias', () => {
+  const { biasViewAt } = require('../../dashboard/desk/assets/book-math.js');
+  const b = { history: [{ date: '2026-11-29', direction: 'bullish' }, { date: '2026-11-10', direction: 'bearish' }] };
+  assert.equal(biasViewAt(b, '2026-11-12').direction, 'bearish');
+  assert.equal(biasViewAt(b, '2026-11-29').direction, 'bullish');
+  assert.equal(biasViewAt(b, '2026-12-05').direction, 'bullish');
+  assert.equal(biasViewAt(b, '2026-11-01').direction, 'bearish');
+  assert.equal(biasViewAt(b, '').direction, 'bullish');
+  assert.equal(biasViewAt({ history: [] }, '2026-11-12'), null);
+  assert.equal(biasViewAt(null, '2026-11-12'), null);
+});

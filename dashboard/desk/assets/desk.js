@@ -1353,9 +1353,11 @@ function bookRef(kind, id, list, page) {
   return `<a class="small" href="${page}?${kind}=${encodeURIComponent(id)}" title="${esc(kind)}">${kind === 'bias' ? '◆' : '✎'} ${esc(label)}</a>`;
 }
 // The bias / idea selects used on the kill switch, level and trade forms.
+// A link to a deleted bias or idea stays as a "(deleted …)" choice, so editing the item keeps it unless changed.
+const deadOpt = (id, list, kind) => (id && !(list || []).some((x) => x.id === id) ? `<option value="${esc(id)}" selected>(deleted ${kind})</option>` : '');
 const bookSelects = (k, biases, ideas) => `
-      <label>For bias<select name="biasId"><option value="">—</option>${(biases || []).filter((b) => b.history?.length).map((b) => `<option value="${esc(b.id)}" ${b.id === k.biasId ? 'selected' : ''}>${esc(biasLabel(b))}</option>`).join('')}</select></label>
-      <label class="wide">For idea<select name="ideaId"><option value="">—</option>${(ideas || []).map((i) => `<option value="${esc(i.id)}" ${i.id === k.ideaId ? 'selected' : ''}>${esc(ideaLabel(i))}</option>`).join('')}</select></label>`;
+      <label>For bias<select name="biasId"><option value="">—</option>${deadOpt(k.biasId, biases, 'bias')}${(biases || []).filter((b) => b.history?.length).map((b) => `<option value="${esc(b.id)}" ${b.id === k.biasId ? 'selected' : ''}>${esc(biasLabel(b))}</option>`).join('')}</select></label>
+      <label class="wide">For idea<select name="ideaId"><option value="">—</option>${deadOpt(k.ideaId, ideas, 'idea')}${(ideas || []).map((i) => `<option value="${esc(i.id)}" ${i.id === k.ideaId ? 'selected' : ''}>${esc(ideaLabel(i))}</option>`).join('')}</select></label>`;
 // ?bias=<id> and ?idea=<id> on a My Book list page.
 function bookFilter(biases, ideas) {
   const q = new URLSearchParams(location.search), bias = q.get('bias'), idea = q.get('idea');
@@ -1480,8 +1482,9 @@ render.trades = async (main) => {
         opened: val('opened'), entry: numOrBlank('entry'), stop: numOrBlank('stop'), target: numOrBlank('target'), closed: val('closed'), exit: numOrBlank('exit'), chart: val('chart'), notes: val('notes') };
       if (!fields.instrument || fields.entry === '' || fields.stop === '') { msg = '<span class="error">Instrument, entry and stop are needed.</span>'; draw(); return; }
       if (fields.closed && fields.exit === '') { msg = '<span class="error">A closed trade needs its exit price.</span>'; draw(); return; }
+      if (fields.exit !== '' && !fields.closed) { msg = '<span class="error">Add the date the trade closed, so it lands in the right month.</span>'; draw(); return; }
       // Snapshot of the bias's view, taken when the trade is logged or re-linked to another bias.
-      const snap = (biasId) => { const h = biases.find((x) => x.id === biasId)?.history?.[0]; return h ? { biasDirection: h.direction, biasDate: h.date } : { biasDirection: null, biasDate: null }; };
+      const snap = (biasId) => { const h = biasViewAt(biases.find((x) => x.id === biasId), fields.opened); return h ? { biasDirection: h.direction, biasDate: h.date } : { biasDirection: null, biasDate: null }; };
       if (editing === 'new') {
         const id = `t-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, trades: [{ id, ...fields, ...snap(fields.biasId) }, ...(d.trades || [])] }), `log ${fields.instrument}`);

@@ -45,12 +45,22 @@
     };
   }
 
+  // The bias's view in force on a date: its newest entry dated on or before it. A trade logged with a date before the
+  // bias was first written takes the oldest entry; no date takes the current one.
+  function biasViewAt(bias, date) {
+    const h = bias?.history || [];
+    if (!h.length) return null;
+    if (!date) return h[0];
+    return h.filter((x) => x.date <= date).sort((a, b) => b.date.localeCompare(a.date))[0]
+      || [...h].sort((a, b) => a.date.localeCompare(b.date))[0];
+  }
+
   function linkCounts(field, id, { killSwitches = [], levels = [], trades = [] } = {}) {
     const n = (list) => list.filter((x) => x[field] === id).length;
     return { ks: n(killSwitches), lv: n(levels), tr: n(trades) };
   }
 
-  const BookMath = { tradeR, isOpen, liveR, againstBias, tradeStats, linkCounts };
+  const BookMath = { tradeR, isOpen, liveR, againstBias, tradeStats, biasViewAt, linkCounts };
   if (typeof module !== 'undefined' && module.exports) module.exports = BookMath;
   else Object.assign(window, BookMath);
 })();
