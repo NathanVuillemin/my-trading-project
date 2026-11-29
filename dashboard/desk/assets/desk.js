@@ -21,11 +21,12 @@ const PAGES = [
   { id: 'holdings', href: 'holdings.html', label: 'Holdings', section: 'markets' },
   { id: 'countries', href: 'countries.html', label: 'Countries', section: 'markets' },
   { id: 'scorecard', href: 'scorecard.html', label: 'Scorecard', section: 'book' },
-  { id: 'ideas', href: 'ideas.html', label: 'Ideas', section: 'book' },
   { id: 'bias', href: 'bias.html', label: 'Bias', section: 'book' },
+  { id: 'trades', href: 'trades.html', label: 'Trades', section: 'book' },
   { id: 'killswitches', href: 'kill-switches.html', label: 'Kill Switches', section: 'book' },
   { id: 'levels', href: 'levels.html', label: 'Key Levels', section: 'book' },
   { id: 'review', href: 'review.html', label: 'Review', section: 'book' },
+  { id: 'ideas', href: 'ideas.html', label: 'Ideas', section: 'book' },
   { id: 'playbook', href: 'playbook.html', label: 'Playbook', section: 'knowledge' },
   { id: 'technical', href: 'technical.html', label: 'Technical Setup', section: 'knowledge' },
 ];
@@ -1304,6 +1305,150 @@ render.bias = async (main) => {
       }, instrument);
     }
   });
+  draw();
+};
+
+// ---------- links between My Book items (biases, ideas, kill switches, levels, trades) ----------
+// Kill switches, levels and trades may carry a biasId and an ideaId. A link whose target was deleted still shows,
+// as "(deleted bias)" / "(deleted idea)", so nothing breaks when a bias or idea goes.
+const biasLabel = (b) => `${b.instrument}${b.history?.[0]?.direction ? ` ${b.history[0].direction}` : ''}`;
+const ideaLabel = (i) => { const t = String(i.text || '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 47)}…` : t; };
+function bookRef(kind, id, list, page) {
+  if (!id) return '';
+  const it = (list || []).find((x) => x.id === id);
+  if (!it) return `<span class="pill flat">(deleted ${kind})</span>`;
+  const label = kind === 'bias' ? biasLabel(it) : ideaLabel(it);
+  return `<a class="small" href="${page}?${kind}=${encodeURIComponent(id)}" title="${esc(kind)}">${kind === 'bias' ? '◆' : '✎'} ${esc(label)}</a>`;
+}
+// The bias / idea selects used on the kill switch, level and trade forms.
+const bookSelects = (k, biases, ideas) => `
+      <label>For bias<select name="biasId"><option value="">—</option>${(biases || []).filter((b) => b.history?.length).map((b) => `<option value="${esc(b.id)}" ${b.id === k.biasId ? 'selected' : ''}>${esc(biasLabel(b))}</option>`).join('')}</select></label>
+      <label class="wide">For idea<select name="ideaId"><option value="">—</option>${(ideas || []).map((i) => `<option value="${esc(i.id)}" ${i.id === k.ideaId ? 'selected' : ''}>${esc(ideaLabel(i))}</option>`).join('')}</select></label>`;
+// ?bias=<id> and ?idea=<id> on a My Book list page.
+function bookFilter(biases, ideas) {
+  const q = new URLSearchParams(location.search), bias = q.get('bias'), idea = q.get('idea');
+  const keep = (x) => (!bias || x.biasId === bias) && (!idea || x.ideaId === idea);
+  const b = bias && (biases || []).find((x) => x.id === bias), i = idea && (ideas || []).find((x) => x.id === idea);
+  const what = [bias ? `bias <b>${esc(b ? biasLabel(b) : '(deleted)')}</b>` : '', idea ? `idea <b>${esc(i ? ideaLabel(i) : '(deleted)')}</b>` : ''].filter(Boolean).join(' and ');
+  return { active: !!(bias || idea), keep, note: what ? ` Showing ${what} · <a href="${location.pathname.split('/').pop()}">show all</a>` : '' };
+}
+const rHtml = (r) => (r == null ? '<span class="faint">—</span>' : `<span class="num ${r > 0.005 ? 'up' : r < -0.005 ? 'down' : 'muted'}">${r > 0.005 ? '+' : ''}${r.toFixed(2)}R</span>`);
+const livePx = (instrument) => prices?.pairs?.[String(instrument || '').toUpperCase()]?.last ?? null;
+
+// ---------- trades (my trade log; results in R, worked out, never stored) ----------
+// data/trades.json: { trades: [{ id, instrument, group, direction, biasId, ideaId, biasDirection, biasDate, opened,
+// entry, stop, target, closed, exit, notes, chart }] }. biasDirection / biasDate are copied from the bias when the
+// trade is logged (or re-linked), so Review knows which view the trade was taken under even after the bias flips.
+render.trades = async (main) => {
+  const [tradesData, biasesData, ideasData] = await Promise.all([loadLive('trades', true), loadLive('biases', true), loadLive('ideas', true), loadPrices().catch(() => null)]);
+  let data = tradesData || { trades: [] };
+  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [];
+  const flt = bookFilter(biases, ideas);
+  const today = () => ymd();
+  let editing = null, msg = '';
+  const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
+  const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
+    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.instrument, group: b.group, direction: b.history?.[0]?.direction === 'bullish' ? 'long' : 'short' } : {}) }; };
+
+  const form = (k) => `<section class="panel ks-form" id="tr-form"><div class="panel-head"><h2>${k.id ? `Edit trade · ${esc(k.instrument)}` : 'Log a trade'}</h2></div>
+    <div class="form-grid">
+      ${bookSelects(k, biases, ideas)}
+      <label>Instrument<input name="instrument" list="tr-instr" value="${esc(k.instrument || '')}" placeholder="USDJPY, NVDA, Gold"><datalist id="tr-instr">${instruments.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
+      <label>Group<select name="group">${opts(BIAS_GROUPS, k.group || 'pair')}</select></label>
+      <label>Direction<select name="direction">${opts([['long', 'long'], ['short', 'short']], k.direction || 'long')}</select></label>
+      <label>Opened<input type="date" name="opened" value="${esc(k.opened || today())}"></label>
+      <label>Entry<input type="number" step="any" name="entry" value="${esc(k.entry ?? '')}"></label>
+      <label>Stop<input type="number" step="any" name="stop" value="${esc(k.stop ?? '')}"></label>
+      <label>Target<input type="number" step="any" name="target" value="${esc(k.target ?? '')}" placeholder="optional"></label>
+      <label>Closed<input type="date" name="closed" value="${esc(k.closed || '')}"></label>
+      <label>Exit<input type="number" step="any" name="exit" value="${esc(k.exit ?? '')}" placeholder="blank while open"></label>
+      <label class="wide">Chart link<input name="chart" value="${esc(k.chart || '')}" placeholder="TradingView link, optional"></label>
+      <label class="full">Notes<textarea name="notes" rows="2" placeholder="Why I took it, how I managed it, what I learned">${esc(k.notes || '')}</textarea></label>
+    </div>
+    <div class="form-actions">
+      <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
+      <button class="btn" data-act="cancel">Cancel</button>${k.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
+      <span class="small muted">R is worked out from entry, stop and exit. Scaled out? Type the average exit.</span>
+    </div></section>`;
+
+  const row = (t) => {
+    const open = isOpen(t), r = tradeR(t), live = open ? liveR(t, livePx(t.instrument)) : null;
+    const refs = [bookRef('bias', t.biasId, biases, 'trades.html'), bookRef('idea', t.ideaId, ideas, 'trades.html')].filter(Boolean).join(' · ');
+    return `<tr>
+      <td><span class="ccy">${esc(t.instrument)}</span> <span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span>${againstBias(t) ? ' <span class="pill warn" title="Taken against the bias it is linked to">against bias</span>' : ''}<div>${refs}</div></td>
+      <td class="small nowrap">${t.opened ? fmtDate(t.opened) : '—'}${t.closed ? `<div class="muted">to ${fmtDate(t.closed)}</div>` : ''}</td>
+      <td class="num small">${esc(t.entry ?? '')}<div class="muted">stop ${esc(t.stop ?? '—')}${t.target !== '' && t.target != null ? ` · target ${esc(t.target)}` : ''}</div></td>
+      <td class="num small">${open ? '<span class="pill warn">open</span>' : esc(t.exit ?? '—')}</td>
+      <td>${open ? `${rHtml(live)}<div class="small faint">${live == null ? 'no live price' : 'live'}</div>` : rHtml(r.resultR)}${r.plannedR != null ? `<div class="small faint">planned ${r.plannedR.toFixed(1)}R</div>` : ''}</td>
+      <td class="small">${esc(t.notes || '')}${t.chart ? ` <a href="${esc(t.chart)}" target="_blank" rel="noopener">chart ↗</a>` : ''}</td>
+      <td><button class="link-btn" data-act="edit" data-id="${esc(t.id)}">Edit</button></td></tr>`;
+  };
+
+  const draw = () => {
+    const cur = editing === 'new' ? preset() : data.trades.find((t) => t.id === editing);
+    const list = data.trades.filter(flt.keep).sort((a, b) => (isOpen(b) - isOpen(a)) || String(b.closed || b.opened || '').localeCompare(String(a.closed || a.opened || '')));
+    main.innerHTML = head('Trades', `My trade log, each trade tied to the bias (and idea) it came from. Results in R: what the trade made, in units of what it risked.${flt.note}`,
+        '<button class="btn primary" data-act="new">+ Log a trade</button>') +
+      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
+      `<section class="panel"><div class="table-wrap"><table><thead><tr><th>Trade</th><th>Dates</th><th>Entry</th><th>Exit</th><th>Result</th><th>Notes</th><th></th></tr></thead>
+        <tbody>${list.map(row).join('') || '<tr><td colspan="7" class="empty">No trades logged yet.</td></tr>'}</tbody></table></div>${asOfStamp(prices ? priceDay() : null)}</section>`;
+    if (cur) $('#tr-form').scrollIntoView({ block: 'nearest' });
+  };
+
+  const save = async (change, label) => {
+    if (!canSave()) { msg = '<span class="error">Connect GitHub first, or use local test mode.</span>'; draw(); return; }
+    msg = 'Saving…'; draw();
+    try {
+      const res = await ghUpdate('trades', (d) => change(d || { trades: [] }), `Trade: ${label} (desk)`);
+      data = res.data; editing = null;
+      msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
+    } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
+    draw();
+  };
+
+  // Picking a bias fills instrument, group and a default direction.
+  main.addEventListener('change', (ev) => {
+    if (ev.target.name !== 'biasId') return;
+    const b = biases.find((x) => x.id === ev.target.value), f = $('#tr-form');
+    if (!b || !f) return;
+    f.querySelector('[name="instrument"]').value = b.instrument;
+    f.querySelector('[name="group"]').value = b.group || 'pair';
+    const d = b.history?.[0]?.direction;
+    if (d === 'bullish' || d === 'bearish') f.querySelector('[name="direction"]').value = d === 'bullish' ? 'long' : 'short';
+  });
+
+  main.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
+    ev.preventDefault();
+    const act = b.dataset.act;
+    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
+    else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
+    else if (act === 'cancel') { editing = null; draw(); }
+    else if (act === 'delete') {
+      const it = data.trades.find((x) => x.id === editing);
+      if (!it || !confirm(`Delete this ${it.instrument} trade?`)) return;
+      await save((d) => ({ ...d, trades: d.trades.filter((x) => x.id !== it.id) }), `delete ${it.instrument}`);
+    } else if (act === 'save') {
+      const f = $('#tr-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
+      const numOrBlank = (n) => (val(n) === '' ? '' : Number(val(n)));
+      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, instrument: val('instrument').toUpperCase(), group: val('group'), direction: val('direction'),
+        opened: val('opened'), entry: numOrBlank('entry'), stop: numOrBlank('stop'), target: numOrBlank('target'), closed: val('closed'), exit: numOrBlank('exit'), chart: val('chart'), notes: val('notes') };
+      if (!fields.instrument || fields.entry === '' || fields.stop === '') { msg = '<span class="error">Instrument, entry and stop are needed.</span>'; draw(); return; }
+      if (fields.closed && fields.exit === '') { msg = '<span class="error">A closed trade needs its exit price.</span>'; draw(); return; }
+      // Snapshot of the bias's view, taken when the trade is logged or re-linked to another bias.
+      const snap = (biasId) => { const h = biases.find((x) => x.id === biasId)?.history?.[0]; return h ? { biasDirection: h.direction, biasDate: h.date } : { biasDirection: null, biasDate: null }; };
+      if (editing === 'new') {
+        const id = `t-${Date.now().toString(36)}`;
+        await save((d) => ({ ...d, trades: [{ id, ...fields, ...snap(fields.biasId) }, ...(d.trades || [])] }), `log ${fields.instrument}`);
+      } else {
+        const id = editing, old = data.trades.find((x) => x.id === id);
+        const extra = old && old.biasId !== fields.biasId ? snap(fields.biasId) : {};
+        await save((d) => ({ ...d, trades: d.trades.map((x) => (x.id === id ? { ...x, ...fields, ...extra } : x)) }), `edit ${fields.instrument}`);
+      }
+    }
+  });
+  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
 };
 
