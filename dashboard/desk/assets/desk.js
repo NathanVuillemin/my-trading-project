@@ -905,8 +905,12 @@ render.scorecard = async (main) => {
 
 // ---------- key levels (Nathan's own list, held against live price) ----------
 render.levels = async (main) => {
-  let data = (await loadLive('levels', true)) || { note: '', families: {}, types: {}, statuses: {}, levels: [] };
-  await loadPrices();
+  const [lvData, biasesData, ideasData] = await Promise.all([loadLive('levels', true), loadLive('biases', true), loadLive('ideas', true), loadPrices()]);
+  let data = lvData || { note: '', families: {}, types: {}, statuses: {}, levels: [] };
+  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
+  const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
+  const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
+    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.instrument } : {}) }; };
   const fams = data.families || {}, typeOf = (k) => data.types[k] || {};
   const stTone = { defended: 'bull', broken: 'bear', untested: 'flat', reference: 'flat', historical: 'flat' };
   const today = () => new Date().toISOString().slice(0, 10);
@@ -921,7 +925,8 @@ render.levels = async (main) => {
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const form = (k) => `<section class="panel ks-form" id="lv-form"><div class="panel-head"><h2>${k.id ? 'Edit level' : 'New level'}</h2></div>
     <div class="form-grid">
-      <label>Pair<select name="instrument">${opts(ALL_PAIRS.map((p) => [p, p]), k.instrument || 'USDJPY')}</select></label>
+      ${bookSelects(k, biases, ideas)}
+      <label>Instrument<input name="instrument" list="lv-instr" value="${esc(k.instrument || 'USDJPY')}"><datalist id="lv-instr">${instruments.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
       <label>Level<input type="number" step="any" name="level" value="${esc(k.level ?? '')}"></label>
       <label>Type<select name="type">${opts(Object.entries(data.types).map(([v, t]) => [v, `${v} · ${fams[t.family] || t.family}`]), k.type || Object.keys(data.types)[0])}</select></label>
       <label>Side<select name="side">${opts([['cap', 'cap (above price)'], ['floor', 'floor (below price)'], ['pivot', 'pivot']], k.side || 'cap')}</select></label>
@@ -938,7 +943,7 @@ render.levels = async (main) => {
   const rows = () => {
     const f = location.hash.slice(1), want = fams[f] ? f : 'all';
     main.querySelectorAll('[data-fam]').forEach((a) => a.classList.toggle('on', a.dataset.fam === want));
-    const list = data.levels.filter((l) => want === 'all' || typeOf(l.type).family === want).map((l) => ({ l, d: dist(l) }))
+    const list = data.levels.filter((l) => flt.keep(l) && (want === 'all' || typeOf(l.type).family === want)).map((l) => ({ l, d: dist(l) }))
       .sort((a, b) => (a.d ? Math.abs(a.d.pct) : 1e9) - (b.d ? Math.abs(b.d.pct) : 1e9));
     $('#lv-rows').innerHTML = list.map(({ l, d }) => `<tr>
         <td><span class="ccy">${esc(l.instrument)}</span></td><td class="num">${esc(l.level)}</td>
@@ -946,7 +951,7 @@ render.levels = async (main) => {
         <td class="nowrap">${d ? `${pctHtml(d.pct)} <span class="small ${d.days != null && d.days < 1 ? 'warn-t' : 'faint'}">${d.days == null ? '' : `${d.days.toFixed(1)} typical days`}</span>` : '<span class="faint">—</span>'}</td>
         <td><span class="pill flat" title="${esc(typeOf(l.type).desc || '')}">${esc(l.type)}</span></td>
         <td class="small">${esc(l.side || '')}</td>
-        <td class="small">${esc(l.who || '')}<div class="muted">${esc(l.evidence || '')}</div></td>
+        <td class="small">${esc(l.who || '')}<div class="muted">${esc(l.evidence || '')}</div><div>${[bookRef('bias', l.biasId, biases, 'levels.html'), bookRef('idea', l.ideaId, ideas, 'levels.html')].filter(Boolean).join(' · ')}</div></td>
         <td><span class="pill ${stTone[l.status] || 'flat'}">${esc(l.status)}</span></td>
         <td class="small nowrap">${/^\d{4}-/.test(l.lastTouch || '') ? fmtDate(l.lastTouch) : '—'}</td>
         <td><button class="link-btn" data-act="edit" data-id="${esc(l.id)}">Edit</button></td>
@@ -955,13 +960,13 @@ render.levels = async (main) => {
   };
 
   const draw = () => {
-    const cur = editing === 'new' ? {} : data.levels.find((l) => l.id === editing);
-    main.innerHTML = head('Key Levels', 'My own levels: where big players showed their hand, their cost basis, their reference points, and levels that force a central bank\'s hand. Nearest to price first.',
+    const cur = editing === 'new' ? preset() : data.levels.find((l) => l.id === editing);
+    main.innerHTML = head('Key Levels', `My own levels: where big players showed their hand, their cost basis, their reference points, and levels that force a central bank's hand. Nearest to price first.${flt.note}`,
         '<button class="btn primary" data-act="new">+ New level</button>') +
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
       `<div class="filters tabs" id="lv-fams">${[['all', 'All'], ...Object.entries(fams)].map(([k, v]) => `<a class="chip" data-fam="${k}" href="#${k === 'all' ? '' : k}">${esc(v)}</a>`).join('')}<span class="grow"></span><span id="lv-age"></span></div>
       <section class="panel"><div class="table-wrap"><table>
-        <thead><tr><th>Pair</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Side</th><th>Who / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
+        <thead><tr><th>Instrument</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Side</th><th>Who / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
         <tbody id="lv-rows"></tbody></table></div>${asOfStamp(priceDay())}</section>
       <div class="grid hub-grid" style="margin-top:14px">
         ${Object.entries(fams).map(([f, label]) => panel(label, `<ul class="list">${Object.entries(data.types).filter(([, t]) => t.family === f).map(([k, t]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(t.desc)}</span></li>`).join('')}</ul>`)).join('')}
@@ -996,7 +1001,8 @@ render.levels = async (main) => {
     } else if (act === 'save') {
       const f = $('#lv-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
       if (val('level') === '' || !Number.isFinite(Number(val('level')))) { msg = '<span class="error">Give the level as a number.</span>'; draw(); return; }
-      const fields = { instrument: val('instrument'), level: Number(val('level')), type: val('type'), side: val('side'), who: val('who'), status: val('status'), lastTouch: val('lastTouch') || null, evidence: val('evidence') };
+      if (!val('instrument')) { msg = '<span class="error">Name the instrument.</span>'; draw(); return; }
+      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, instrument: val('instrument').toUpperCase(), level: Number(val('level')), type: val('type'), side: val('side'), who: val('who'), status: val('status'), lastTouch: val('lastTouch') || null, evidence: val('evidence') };
       if (editing === 'new') {
         const id = `l-${fields.instrument.toLowerCase()}-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, levels: [...(d.levels || []), { id, ...fields, created: today() }] }), `add ${fields.instrument} ${fields.level}`);
@@ -1006,14 +1012,23 @@ render.levels = async (main) => {
       }
     }
   });
+  main.addEventListener('change', (ev) => {
+    if (ev.target.name !== 'biasId' || !$('#lv-form')) return;
+    const b = biases.find((x) => x.id === ev.target.value);
+    if (b) $('#lv-form [name="instrument"]').value = b.instrument;
+  });
   window.addEventListener('hashchange', rows);
+  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
   setInterval(async () => { await loadPrices(); if ($('#lv-rows')) rows(); }, 60000);
 };
 
 render.killswitches = async (main) => {
-  let data = (await loadLive('killswitches', true)) || { kinds: {}, effects: {}, killSwitches: [] };
+  const [ksData, biasesData, ideasData] = await Promise.all([loadLive('killswitches', true), loadLive('biases', true), loadLive('ideas', true)]);
+  let data = ksData || { kinds: {}, effects: {}, killSwitches: [] };
+  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
   const want = new URLSearchParams(location.search).get('ccy');
+  const preset = () => { const q = new URLSearchParams(location.search); return { biasId: q.get('bias') || '', ideaId: q.get('idea') || '' }; };
   const order = { fired: 0, near: 1, armed: 2 };
   const today = () => new Date().toISOString().slice(0, 10);
   let editing = null; // id being edited, 'new', or null
@@ -1022,7 +1037,8 @@ render.killswitches = async (main) => {
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const form = (k) => `<section class="panel ks-form" id="ks-form"><div class="panel-head"><h2>${k.id ? 'Edit kill switch' : 'New kill switch'}</h2></div>
     <div class="form-grid">
-      <label>Currency<select name="currency">${opts([...CCYS, 'XAU'].map((c) => [c, c]), k.currency || want || 'USD')}</select></label>
+      ${bookSelects(k, biases, ideas)}
+      <label>Currency<select name="currency">${opts([['', '— (from the bias)'], ...[...CCYS, 'XAU'].map((c) => [c, c])], k.currency ?? (want || ''))}</select></label>
       <label>Kind<select name="kind">${opts(Object.entries(data.kinds).map(([v, d]) => [v, `${v} · ${d}`]), k.kind || 'data')}</select></label>
       <label>Effect<select name="effect">${opts(Object.entries(data.effects).map(([v, d]) => [v, `${v} · ${d}`]), k.effect || 'freeze')}</select></label>
       <label>Status<select name="status">${opts([['armed', 'armed'], ['near', 'near'], ['fired', 'fired']], k.status || 'armed')}</select></label>
@@ -1046,17 +1062,17 @@ render.killswitches = async (main) => {
   };
 
   const draw = () => {
-    const list = data.killSwitches.filter((t) => !want || t.currency === want).sort((a, b) => order[a.status] - order[b.status]);
-    const cur = editing === 'new' ? {} : data.killSwitches.find((k) => k.id === editing);
-    main.innerHTML = head('Kill Switches', 'What kills or changes my bias. Each kill switch = condition + effect on the bias.' + (want ? ` Showing <b>${esc(want)}</b> · <a href="kill-switches.html">show all</a>` : ''),
+    const list = data.killSwitches.filter((t) => (!want || t.currency === want) && flt.keep(t)).sort((a, b) => order[a.status] - order[b.status]);
+    const cur = editing === 'new' ? preset() : data.killSwitches.find((k) => k.id === editing);
+    main.innerHTML = head('Kill Switches', 'What kills or changes my bias. Each kill switch = condition + effect on the bias.' + (want ? ` Showing <b>${esc(want)}</b> · <a href="kill-switches.html">show all</a>` : '') + flt.note,
       '<button class="btn primary" data-act="new">+ New kill switch</button>') +
       (msg ? `<div class="note">${msg}</div>` : '') + connect() + (cur ? form(cur) : '') +
       `<section class="panel"><div class="table-wrap"><table>
       <thead><tr><th>Status</th><th>Ccy</th><th>Kind</th><th>Condition</th><th>Now</th><th>Effect</th><th>Fired</th><th></th></tr></thead>
       <tbody>${list.map((t) => `<tr>
-        <td>${trigPill(t.status)}</td><td><span class="ccy">${esc(t.currency)}</span></td>
+        <td>${trigPill(t.status)}</td><td>${t.currency ? `<span class="ccy">${esc(t.currency)}</span>` : '<span class="faint">—</span>'}</td>
         <td class="small" title="${esc(data.kinds[t.kind])}">${esc(t.kind)}</td>
-        <td>${esc(t.condition)}${t.by === 'manual' ? ' <span class="pill flat">mine</span>' : ''}</td>
+        <td>${esc(t.condition)}${t.by === 'manual' ? ' <span class="pill flat">mine</span>' : ''}<div>${[bookRef('bias', t.biasId, biases, 'kill-switches.html'), bookRef('idea', t.ideaId, ideas, 'kill-switches.html')].filter(Boolean).join(' · ')}</div></td>
         <td class="small num muted">${esc(t.now)}</td>
         <td><span class="pill flat" title="${esc(data.effects[t.effect])}">${esc(t.effect)}</span></td>
         <td class="small nowrap">${t.firedOn ? fmtDate(t.firedOn) : '—'}</td>
@@ -1107,11 +1123,14 @@ render.killswitches = async (main) => {
     else if (act === 'save') {
       const f = $('#ks-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
       if (!val('condition')) { msg = '<span class="error">Write the condition first.</span>'; draw(); return; }
-      const fields = { currency: val('currency'), kind: val('kind'), effect: val('effect'), status: val('status'), condition: val('condition'), now: val('now'), firedOn: val('firedOn') || null };
+      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, currency: val('currency'), kind: val('kind'), effect: val('effect'), status: val('status'), condition: val('condition'), now: val('now'), firedOn: val('firedOn') || null };
       if (fields.status === 'fired' && !fields.firedOn) fields.firedOn = today();
       if (fields.status !== 'fired') fields.firedOn = null;
+      // No currency picked: take the base currency of a linked FX bias, so it still shows on that pair's card on Today.
+      const bias = biases.find((x) => x.id === fields.biasId);
+      if (!fields.currency && bias && ALL_PAIRS.includes(bias.instrument)) fields.currency = bias.instrument.slice(0, 3);
       if (editing === 'new') {
-        const id = `k-${fields.currency.toLowerCase()}-${Date.now().toString(36)}`;
+        const id = `k-${(fields.currency || 'x').toLowerCase()}-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, killSwitches: [...d.killSwitches, { id, ...fields, by: 'manual', created: today() }] }), `add ${fields.currency} ${fields.kind}`);
       } else {
         const id = editing;
@@ -1119,6 +1138,7 @@ render.killswitches = async (main) => {
       }
     }
   });
+  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
 };
 
