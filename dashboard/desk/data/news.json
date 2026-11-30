@@ -1,35 +1,36 @@
 {
   "note": "No news feed on the desk. Links out to where news is published, plus two short briefs written by Claude from checked sources: brief = the last session(s) and what to look for today and tomorrow; week = what has happened this week (on a weekend: the week just gone) and what is ahead. Refreshed daily by the \"desk-news-brief\" scheduled task (scripts/news-brief.md); facts only, never a call.",
   "brief": {
-    "date": "2026-11-29",
+    "date": "2026-11-30",
     "summary": [
-      "Sunday; last US session was the shortened Fri 27 Nov: S&P 500 closed at 7,297 (+1.6%), still below its 200-day average (7,354); Nasdaq Composite +2.3%; VIX 23.8 (-3.0pt). Headlines credit a rebound in AI and tech stocks; Anthropic rose 11% on the day (Invezz).",
-      "Friday close: US 10-year yield 4.94% (+9bp), dollar index 104.01 (+0.3%), gold +3.8% to 3,668.50, WTI 83.08 (-0.7%). Bitcoin, trading over the weekend, at 59,435 (-0.7%).",
-      "FX on Friday: AUD firmest of the eight (+0.3% against the other seven), CHF weakest (-0.3%), NZD -0.2%; AUDJPY +0.2% to 105.70.",
-      "US data Friday: October goods trade deficit $149.5bn against $133.0bn expected (Mace News); NY Fed staff nowcast for Q4 GDP raised to 3.0% from 2.8%.",
-      "No weekend market-moving headlines found in the TradingView feed since Friday's close."
+      "Asia Monday: stocks mostly higher after last week's Wall Street rally, led by South Korea, where authorities and major financial institutions agreed to expand the stock market stabilisation fund (AP). Reuters: dollar hovers near a 20-month high on the AI rally and hawkish Fed bets.",
+      "Since Friday's close: dollar index 104.17 (+0.15%), gold 3,680.30 (+1.1%), WTI 83.76 (+0.8%), Bitcoin 59,522 (-0.7%), VIX 23.27. FX: USD firmest of the eight (+0.3% against the other seven), CHF weakest (-0.3%), EUR -0.2%; AUDJPY +0.1% to 105.805.",
+      "OPEC+ ended its 29 Nov meeting without publishing 2027 quotas; the decision moves to a June ministerial meeting after Iraq objected to its capacity assessment. Delegates said first-quarter quotas stay unchanged (Bloomberg, CNBC).",
+      "Spain's snap election, 29 Nov: PP won the most seats but needs Vox for a majority in the 350-seat chamber, ending eight years of Sanchez as PM per CNN; turnout highest since the return to democracy. Final official seat count not checked.",
+      "Overnight data: Japan October industrial production -1.6% m/m (forecast +2.2%), retail sales +3.6% y/y (forecast 2.7%); NZ ANZ business confidence 57 (prior 52.5). Swiss Q3 GDP +0.2% q/q (Q2 1.5%), +2.7% y/y (forecast 3.2%); KOF 106.1 (forecast 108)."
     ],
     "watch": [
-      "Today, Sun 29 Nov: Spain's snap general election (176 seats for a majority; pre-vote polls had PP and Vox ahead), four Swiss federal votes, and an OPEC+ full ministerial meeting expected to set 2027 quotas. No results yet.",
-      "Sun 23:50 UK: Japan October industrial production and retail sales. Mon 30 Nov 08:00: Swiss Q3 GDP and KOF indicator; 09:30: BoE consumer credit and mortgage approvals; 13:30: Canada Q3 GDP (forecast 1.5% annualised, previous 3.3%).",
-      "Tue 1 Dec 10:00: euro area November flash HICP (forecast 3.9%, October 4.0%); 15:00: US ISM manufacturing (forecast 55.0, previous 55.5) and October JOLTS."
+      "Today, Mon 30 Nov (UK time): 09:30 BoE consumer credit and mortgage approvals (forecast 53K); 13:30 Canada Q3 GDP (forecast 1.5% annualised, previous 3.3%) and September GDP m/m (forecast -0.1%); 14:45 US Chicago PMI (forecast 55.0).",
+      "Tonight: 23:30 Japan October unemployment (forecast 2.4%), 23:50 Japan Q3 capital spending. Tue 00:30: Australia October building approvals.",
+      "Tue 1 Dec: 10:00 euro area November flash HICP (forecast 3.9%, October 4.0%; core forecast 2.6%); 15:00 US ISM manufacturing (forecast 55.0, previous 55.5) and October JOLTS (forecast 7.5M).",
+      "Swiss federal vote results from 29 Nov not found at time of writing; check admin.ch."
     ],
     "sources": [
       {
-        "title": "Stocktwits via TradingView: S&P 500, Nasdaq end best week in over a year as AI optimism makes comeback (27 Nov)",
-        "url": "https://www.tradingview.com/news/stocktwits:e2e4661f2094b:0-s-p-500-nasdaq-end-best-week-in-over-a-year-as-ai-optimism-makes-comeback-vz-ant-adbe-tsla-in-focus/"
+        "title": "AP via WSOC: Asian markets advance following last week's rally on Wall Street (30 Nov)",
+        "url": "https://www.wsoctv.com/news/business/asian-markets/UZRT7EQQB464PBMHKKUVPETKWQ/"
       },
       {
-        "title": "Mace News via TradingView: US October goods trade deficit $149.5bn vs $133.0bn expected",
-        "url": "https://www.tradingview.com/news/macenews:0443c9fe2094b:0-us-international-trade-in-goods-deficit-149-5-bln-in-oct-vs-133-0-bln-markets-expected-vs-135-1-bln-in-sept-10-7/"
+        "title": "Reuters via TradingView: Dollar hovers near 20-month high on AI rally, hawkish Fed bets",
+        "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L6N47B0BN:0-dollar-hovers-near-20-month-high-on-ai-rally-hawkish-fed-bets/"
       },
       {
-        "title": "Khaleej Times: Sanchez calls snap election for November 29",
-        "url": "https://www.khaleejtimes.com/europe/spain-pm-pedro-sanchez-early-elections-november-29-2026"
+        "title": "CNBC: OPEC+ set to keep oil output unchanged as Iran war, capacity rifts persist (29 Nov)",
+        "url": "https://www.cnbc.com/2026/11/29/opec-oil-output-iran-war.html"
       },
       {
-        "title": "OPEC: 1 November 2026 press release (next meeting 29 November)",
-        "url": "https://www.opec.org/pr-detail/2033620-1-november-2026.html"
+        "title": "CNN: Conservatives win Spain's election but need far right to govern (29 Nov)",
+        "url": "https://www.cnn.com/2026/11/29/europe/spain-election-results-sanchez-intl"
       }
     ]
   },
@@ -113,35 +114,32 @@
   "week": {
     "weekOf": "2026-11-30",
     "happened": [
-      "Week of 23 Nov: S&P 500 +5.6% to 7,297, its best week in over a year; Nasdaq Composite +6.7%; VIX -12.1pt to 23.8. US markets were shut Thursday for Thanksgiving and closed early Friday.",
-      "Nvidia: MarketWatch described a wild week highlighted by Jensen Huang's return to the company. Headlines through the week tied the swings to AI stocks.",
-      "US data: Fed Beige Book said eight of 12 districts reported slight to moderate growth, four no change; October goods trade deficit widened to $149.5bn.",
-      "US 10-year yield 4.94% (+2bp on the week), dollar index 104.01 (+0.2%), gold +4.4% to 3,668.50, WTI -1.1% to 83.08, Bitcoin -2.8% to 59,435.",
-      "FX on the week: CHF strongest (+1.1% against the other seven), CAD next (+0.5%), AUD weakest (-0.6%); AUDJPY -0.6%."
+      "Week of 23 Nov (holiday-shortened): S&P 500 +5.6% to 7,297, still below its 200-day average (7,354); Nasdaq Composite +6.7%; US 10-year yield 4.94% (+2bp). Headlines tied the rebound to AI and tech stocks; October goods trade deficit widened to $149.5bn.",
+      "This week so far: Asia higher on Monday; OPEC+ deferred 2027 quotas to June; Spain's PP won the most seats but needs Vox to govern. FX since Friday: USD firmest, CHF weakest."
     ],
     "ahead": [
-      "Weekend events landing Monday: Spanish general election, Swiss federal votes and OPEC+ 2027 quota meeting, all on Sun 29 Nov.",
-      "Mon 30 Nov: Swiss Q3 GDP 08:00, Canada Q3 GDP 13:30. Tue 1 Dec: euro area flash HICP 10:00 (forecast 3.9%), US ISM manufacturing and JOLTS 15:00.",
-      "Wed 2 Dec: Australia Q3 GDP 00:30 (forecast 0.5% q/q), Swiss November CPI 07:30 (October 1.5%). Thu 3 Dec: Australia October trade balance 00:30, US ISM services 15:00 (forecast 54.6).",
-      "Fri 4 Dec 13:30: US November payrolls (forecast +90K, previous +165K; unemployment forecast 4.1%) and Canada November jobs (unemployment forecast 6.6%); 15:00: UMich preliminary December sentiment (forecast 52.5) and Canada Ivey PMI. Times UK.",
-      "Central banks: no decision for the eight majors this week. Next, per calendars: RBA 8 Dec, RBNZ 9 Dec, BoC 9 Dec (BoC schedule), Fed 9 Dec, SNB 10 Dec, ECB and BoE 17 Dec, BoJ 18 Dec. Not checked against every bank's own site today."
+      "Mon 30 Nov: Canada Q3 GDP 13:30 (forecast 1.5% annualised), US Chicago PMI 14:45. Tue 1 Dec: euro area flash HICP 10:00 (forecast 3.9%), US ISM manufacturing and JOLTS 15:00.",
+      "Wed 2 Dec: Australia Q3 GDP 00:30 (forecast 0.5% q/q), Swiss November CPI 07:30 (forecast 1.5% y/y), euro area unemployment 10:00 (forecast 6.5%), US ADP 13:15 (forecast 80K).",
+      "Thu 3 Dec: Australia October trade balance 00:30, US jobless claims 13:30 (forecast 195K), US ISM services 15:00 (forecast 54.6).",
+      "Fri 4 Dec: euro area retail sales 10:00; 13:30 US November payrolls (forecast +90K, previous +165K; unemployment forecast 4.1%; earnings forecast 3.0% y/y) and Canada jobs (unemployment forecast 6.6%, previous 6.7%); 15:00 UMich preliminary sentiment (forecast 52.5) and Canada Ivey PMI. Times UK.",
+      "Central banks: no rate decision from the eight majors this week (TradingView calendar). Next, per MNI's 2026 calendar: BoC and Fed 9 Dec, SNB 10 Dec, ECB and BoE 17 Dec, BoJ 18 Dec. RBA and RBNZ December dates not confirmed today."
     ],
     "sources": [
       {
-        "title": "TradingView economic calendar (US, EU, GB, JP, CH, CA, AU, NZ), 30 Nov-4 Dec 2026",
+        "title": "TradingView economic calendar (US, EU, GB, JP, CH, CA, AU, NZ), 29 Nov-4 Dec 2026",
         "url": "https://www.tradingview.com/economic-calendar/"
       },
       {
-        "title": "Finance Calendar: central bank meetings, December 2026",
-        "url": "https://www.financecalendar.com/events/category/central-banks-monetary-policy/2026-12/"
+        "title": "MNI 2026 central bank calendar, G10",
+        "url": "https://media.marketnews.com/MNI_2026_Central_Bank_Calendar_G10_a16b484e51.pdf"
       },
       {
-        "title": "MarketWatch via TradingView: stocks that soared during a wild week highlighted by Huang's return to Nvidia",
-        "url": "https://www.tradingview.com/news/DJN_SN20261127005843:0-these-stocks-soared-the-most-during-a-wild-week-highlighted-by-huang-s-return-to-nvidia/"
+        "title": "bne IntelliNews: OPEC+ defers 2027 quota decision to June",
+        "url": "https://www.intellinews.com/opec-defers-2027-quota-decision-to-june-489342"
       },
       {
-        "title": "Bank of Canada: 2026 schedule of interest rate announcements",
-        "url": "https://www.bankofcanada.ca/2025/08/bank-canada-publishes-2026-schedule-policy-interest-rate-announcements-other-major-publications/"
+        "title": "Stocktwits via TradingView: S&P 500, Nasdaq end best week in over a year (27 Nov)",
+        "url": "https://www.tradingview.com/news/stocktwits:e2e4661f2094b:0-s-p-500-nasdaq-end-best-week-in-over-a-year-as-ai-optimism-makes-comeback-vz-ant-adbe-tsla-in-focus/"
       }
     ]
   }
