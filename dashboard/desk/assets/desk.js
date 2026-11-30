@@ -904,17 +904,36 @@ render.scorecard = async (main) => {
 };
 
 // ---------- key levels (Nathan's own list, held against live price) ----------
+// Role (stored as `side`): cap / floor / pivot for most types; a liquidity level is buy-side (bsl) or sell-side (ssl).
+// A liquidity level reads the same status keys in its own words, and names its pool instead of who acts there.
+// Any level may carry a catalyst: the data print or event that could push price to it (Nathan, 2026-11-30).
+const LV_ROLES = [['cap', 'resistance (sellers expected, above price)'], ['floor', 'support (buyers expected, below price)'], ['pivot', 'pivot (either way)']];
+const LV_LIQ_ROLES = [['bsl', 'buy-side liquidity (above highs: short stops, breakout buys)'], ['ssl', 'sell-side liquidity (below lows: long stops, breakout sells)']];
+const LV_ROLE_SHORT = { cap: 'resistance', floor: 'support', pivot: 'pivot', bsl: 'buy-side liquidity', ssl: 'sell-side liquidity' };
+const LV_LIQ_STATUS = { untested: ['resting', 'Not taken yet'], defended: ['swept', 'Taken, then reversed'], broken: ['run', 'Taken, and price kept going'] };
+const LV_POOLS = ['prior day high/low', 'prior week high/low', 'prior month high/low', 'equal highs/lows', 'Asia session high/low',
+  'London session high/low', 'New York session high/low', 'swing high/low', 'trendline', 'other'];
+const isLiq = (type) => type === 'liquidity';
+const lvStatusLabel = (l) => (isLiq(l.type) && LV_LIQ_STATUS[l.status] ? LV_LIQ_STATUS[l.status][0] : l.status);
+function lvCatalystHtml(l) {
+  if (!l.catalyst && !l.catalystDate) return '';
+  const days = l.catalystDate ? Math.round((Date.parse(l.catalystDate + 'T12:00:00Z') - Date.parse(ymd() + 'T12:00:00Z')) / 864e5) : null;
+  const tone = days == null ? 'flat' : days < 0 ? 'flat faint' : days <= 2 ? 'warn' : 'flat';
+  return `<span class="pill ${tone}" title="Catalyst: what could push price to this level${days != null && days < 0 ? ' (passed)' : ''}">⚡ ${esc(l.catalyst || 'catalyst')}${l.catalystDate ? ` · ${esc(fmtDate(l.catalystDate))}` : ''}</span>`;
+}
 render.levels = async (main) => {
   const [lvData, biasesData, ideasData] = await Promise.all([loadLive('levels', true), loadLive('biases', true), loadLive('ideas', true), loadPrices()]);
   let data = lvData || { note: '', families: {}, types: {}, statuses: {}, levels: [] };
   const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
   const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
+  // A currency bias (USD) has no price of its own: the level goes on one of its pairs, so the instrument starts empty.
+  const instrFor = (b) => (b && b.group !== 'currency' ? b.instrument : '');
   const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
-    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.instrument } : {}) }; };
+    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: instrFor(b) } : {}) }; };
   const fams = data.families || {}, typeOf = (k) => data.types[k] || {};
   const stTone = { defended: 'bull', broken: 'bear', untested: 'flat', reference: 'flat', historical: 'flat' };
   const today = () => new Date().toISOString().slice(0, 10);
-  let editing = null, msg = '';
+  let editing = null, msg = '', draft = null;      // draft = what is typed in the form, kept across redraws
 
   const dist = (l) => {
     const s = prices?.pairs?.[l.instrument], lv = Number(l.level);
@@ -923,18 +942,33 @@ render.levels = async (main) => {
     return { last: s.last, pct, days: s.typicalPct ? Math.abs(pct) / s.typicalPct : null };
   };
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  const form = (k) => `<section class="panel ks-form" id="lv-form"><div class="panel-head"><h2>${k.id ? 'Edit level' : 'New level'}</h2></div>
+  const form = (k) => {
+    const type = k.type || Object.keys(data.types)[0], liq = isLiq(type), cb = biases.find((x) => x.id === k.biasId && x.group === 'currency');
+    const list = cb ? ALL_PAIRS.filter((p) => p.includes(cb.instrument)) : instruments;
+    return `<section class="panel ks-form" id="lv-form"><div class="panel-head"><h2>${k.id ? 'Edit level' : 'New level'}</h2></div>
     <div class="form-grid">
-      ${bookSelects(k, biases, ideas)}
-      <label>Instrument<input name="instrument" list="lv-instr" value="${esc(k.instrument || 'USDJPY')}"><datalist id="lv-instr">${instruments.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
+      ${bookSelects(k, biases, ideas).replace('>For bias<', '>For bias (optional)<').replace('>For idea<', '>For idea (optional)<')}
+      <label>Instrument<input name="instrument" list="lv-instr" value="${esc(k.instrument ?? 'USDJPY')}" placeholder="${cb ? `a ${esc(cb.instrument)} pair, e.g. ${esc(list[0] || '')}` : 'EURUSD, Gold'}"><datalist id="lv-instr">${list.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
       <label>Level<input type="number" step="any" name="level" value="${esc(k.level ?? '')}"></label>
-      <label>Type<select name="type">${opts(Object.entries(data.types).map(([v, t]) => [v, `${v} · ${fams[t.family] || t.family}`]), k.type || Object.keys(data.types)[0])}</select></label>
-      <label>Side<select name="side">${opts([['cap', 'cap (above price)'], ['floor', 'floor (below price)'], ['pivot', 'pivot']], k.side || 'cap')}</select></label>
-      <label class="wide">Who acts here<input name="who" value="${esc(k.who || '')}" placeholder="e.g. Japan MoF / BoJ"></label>
-      <label>Status<select name="status">${opts(Object.entries(data.statuses || {}).map(([v]) => [v, v]), k.status || 'untested')}</select></label>
+      <label>Type<select name="type">${opts(Object.entries(data.types).map(([v, t]) => [v, `${v} · ${fams[t.family] || t.family}`]), type)}</select></label>
+      <label class="wide">Role<select name="side">${opts(liq ? LV_LIQ_ROLES : LV_ROLES, k.side || (liq ? 'bsl' : 'cap'))}</select></label>
+      ${liq ? `<label class="wide">Pool<select name="pool">${opts(LV_POOLS.map((p) => [p, p]), k.pool || LV_POOLS[0])}</select></label>`
+        : `<label class="wide">Who acts here<input name="who" value="${esc(k.who || '')}" placeholder="e.g. Japan MoF / BoJ"></label>`}
+      <label>Status<select name="status">${opts(Object.keys(data.statuses || {}).map((v) => [v, liq && LV_LIQ_STATUS[v] ? `${LV_LIQ_STATUS[v][0]} (${LV_LIQ_STATUS[v][1].toLowerCase()})` : v]), k.status || 'untested')}</select></label>
       <label>Last touch<input type="date" name="lastTouch" value="${esc(/^\d{4}-/.test(k.lastTouch || '') ? k.lastTouch : '')}"></label>
-      <label class="full">Evidence (why this level matters)<textarea name="evidence" rows="2" placeholder="What happened here, and what I read into it">${esc(k.evidence || '')}</textarea></label>
-    </div>
+      <label class="wide">Catalyst (optional)<input name="catalyst" value="${esc(k.catalyst || '')}" placeholder="Data print or event that could push price here, e.g. US CPI"></label>
+      <label>Catalyst date<input type="date" name="catalystDate" value="${esc(k.catalystDate || '')}"></label>
+      <label class="full">Evidence (why this level matters)<textarea name="evidence" rows="2" placeholder="${liq ? 'Which highs or lows, whose stops sit there, and what I expect when price gets there' : 'What happened here, and what I read into it'}">${esc(k.evidence || '')}</textarea></label>
+    </div>`;
+  };
+  // Only the fields the form currently shows, so a type switch keeps hidden ones (e.g. who) as they were.
+  const readForm = () => { const f = $('#lv-form'), out = {};
+    ['biasId', 'ideaId', 'instrument', 'level', 'type', 'side', 'who', 'pool', 'status', 'lastTouch', 'catalyst', 'catalystDate', 'evidence']
+      .forEach((n) => { const el = f?.querySelector(`[name="${n}"]`); if (el) out[n] = el.value.trim(); });
+    return out; };
+  const curItem = () => draft || (editing === 'new' ? preset() : data.levels.find((l) => l.id === editing));
+  const reform = (patch = {}) => { draft = { ...curItem(), ...readForm(), ...patch }; $('#lv-form').outerHTML = formHtml(draft); };
+  const formHtml = (k) => `${form(k)}
     <div class="form-actions">
       <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
       <button class="btn" data-act="cancel">Cancel</button>${k.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
@@ -950,9 +984,9 @@ render.levels = async (main) => {
         <td class="num muted">${d ? pxFmt(l.instrument, d.last) : '—'}</td>
         <td class="nowrap">${d ? `${pctHtml(d.pct)} <span class="small ${d.days != null && d.days < 1 ? 'warn-t' : 'faint'}">${d.days == null ? '' : `${d.days.toFixed(1)} typical days`}</span>` : '<span class="faint">—</span>'}</td>
         <td><span class="pill flat" title="${esc(typeOf(l.type).desc || '')}">${esc(l.type)}</span></td>
-        <td class="small">${esc(l.side || '')}</td>
-        <td class="small">${esc(l.who || '')}<div class="muted">${esc(l.evidence || '')}</div><div>${[bookRef('bias', l.biasId, biases, 'levels.html'), bookRef('idea', l.ideaId, ideas, 'levels.html')].filter(Boolean).join(' · ')}</div></td>
-        <td><span class="pill ${stTone[l.status] || 'flat'}">${esc(l.status)}</span></td>
+        <td class="small">${esc(LV_ROLE_SHORT[l.side] || l.side || '')}</td>
+        <td class="small">${esc(isLiq(l.type) ? l.pool || '' : l.who || '')} ${lvCatalystHtml(l)}<div class="muted">${esc(l.evidence || '')}</div><div>${[bookRef('bias', l.biasId, biases, 'levels.html'), bookRef('idea', l.ideaId, ideas, 'levels.html')].filter(Boolean).join(' · ')}</div></td>
+        <td><span class="pill ${stTone[l.status] || 'flat'}" title="${esc(isLiq(l.type) ? LV_LIQ_STATUS[l.status]?.[1] || '' : data.statuses?.[l.status] || '')}">${esc(lvStatusLabel(l))}</span></td>
         <td class="small nowrap">${/^\d{4}-/.test(l.lastTouch || '') ? fmtDate(l.lastTouch) : '—'}</td>
         <td><button class="link-btn" data-act="edit" data-id="${esc(l.id)}">Edit</button></td>
       </tr>`).join('') || `<tr><td colspan="10" class="empty">No levels yet. Add the ones you watch: intervention zones, forced-hand levels, cost-basis levels.</td></tr>`;
@@ -960,17 +994,17 @@ render.levels = async (main) => {
   };
 
   const draw = () => {
-    const cur = editing === 'new' ? preset() : data.levels.find((l) => l.id === editing);
-    main.innerHTML = head('Key Levels', `My own levels: where big players showed their hand, their cost basis, their reference points, and levels that force a central bank's hand. Nearest to price first.${flt.note}`,
+    const cur = editing ? curItem() : null;
+    main.innerHTML = head('Key Levels', `My own levels: where big players showed their hand, their cost basis, their reference points, levels that force a central bank's hand, and the liquidity I trade around. Nearest to price first.${flt.note}`,
         '<button class="btn primary" data-act="new">+ New level</button>') +
-      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
+      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? formHtml(cur) : '') +
       `<div class="filters tabs" id="lv-fams">${[['all', 'All'], ...Object.entries(fams)].map(([k, v]) => `<a class="chip" data-fam="${k}" href="#${k === 'all' ? '' : k}">${esc(v)}</a>`).join('')}<span class="grow"></span><span id="lv-age"></span></div>
       <section class="panel"><div class="table-wrap"><table>
-        <thead><tr><th>Instrument</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Side</th><th>Who / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
+        <thead><tr><th>Instrument</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Role</th><th>Who or pool / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
         <tbody id="lv-rows"></tbody></table></div>${asOfStamp(priceDay())}</section>
       <div class="grid hub-grid" style="margin-top:14px">
         ${Object.entries(fams).map(([f, label]) => panel(label, `<ul class="list">${Object.entries(data.types).filter(([, t]) => t.family === f).map(([k, t]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(t.desc)}</span></li>`).join('')}</ul>`)).join('')}
-        ${data.statuses ? panel('Status', `<ul class="list">${Object.entries(data.statuses).map(([k, v]) => `<li><span class="pill ${stTone[k] || 'flat'}">${esc(k)}</span><span class="grow small muted">${esc(v)}</span></li>`).join('')}</ul>`) : ''}
+        ${data.statuses ? panel('Status', `<ul class="list">${Object.entries(data.statuses).map(([k, v]) => `<li><span class="pill ${stTone[k] || 'flat'}">${esc(k)}</span><span class="grow small muted">${esc(v)}${LV_LIQ_STATUS[k] ? ` <span class="faint">· on a liquidity level: <b>${LV_LIQ_STATUS[k][0]}</b>, ${esc(LV_LIQ_STATUS[k][1].toLowerCase())}</span>` : ''}</span></li>`).join('')}</ul>`) : ''}
       </div>`;
     rows();
     if (cur) $('#lv-form').scrollIntoView({ block: 'nearest' });
@@ -981,7 +1015,7 @@ render.levels = async (main) => {
     msg = 'Saving…'; draw();
     try {
       const res = await ghUpdate('levels', change, `Key level: ${label} (desk)`);
-      data = res.data; editing = null;
+      data = res.data; editing = null; draft = null;
       msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
     } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
     draw();
@@ -991,18 +1025,22 @@ render.levels = async (main) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     ev.preventDefault();
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
-    else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
-    else if (act === 'cancel') { editing = null; draw(); }
+    if (act === 'new') { editing = 'new'; draft = null; msg = ''; draw(); }
+    else if (act === 'edit') { editing = b.dataset.id; draft = null; msg = ''; draw(); }
+    else if (act === 'cancel') { editing = null; draft = null; draw(); }
     else if (act === 'delete') {
       const id = editing;
       if (!confirm('Delete this level?')) return;
       await save((d) => ({ ...d, levels: d.levels.filter((l) => l.id !== id) }), `delete ${id}`);
     } else if (act === 'save') {
-      const f = $('#lv-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
-      if (val('level') === '' || !Number.isFinite(Number(val('level')))) { msg = '<span class="error">Give the level as a number.</span>'; draw(); return; }
-      if (!val('instrument')) { msg = '<span class="error">Name the instrument.</span>'; draw(); return; }
-      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, instrument: val('instrument').toUpperCase(), level: Number(val('level')), type: val('type'), side: val('side'), who: val('who'), status: val('status'), lastTouch: val('lastTouch') || null, evidence: val('evidence') };
+      draft = { ...curItem(), ...readForm() };                // kept if a check below fails, so nothing typed is lost
+      const k = draft, instrument = String(k.instrument || '').toUpperCase().replace(/[\s/]/g, '');
+      if (k.level === '' || k.level == null || !Number.isFinite(Number(k.level))) { msg = '<span class="error">Give the level as a number.</span>'; draw(); return; }
+      if (!instrument) { msg = '<span class="error">Name the instrument.</span>'; draw(); return; }
+      if (CCYS.includes(instrument)) { msg = `<span class="error">A level needs a price: pick a ${esc(instrument)} pair, e.g. ${esc(ALL_PAIRS.find((p) => p.includes(instrument)))}.</span>`; draw(); return; }
+      const liq = isLiq(k.type);
+      const fields = { biasId: k.biasId || null, ideaId: k.ideaId || null, instrument, level: Number(k.level), type: k.type, side: k.side, who: k.who || '',
+        pool: liq ? k.pool || null : null, status: k.status, lastTouch: k.lastTouch || null, catalyst: k.catalyst || '', catalystDate: k.catalystDate || null, evidence: k.evidence || '' };
       if (editing === 'new') {
         const id = `l-${fields.instrument.toLowerCase()}-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, levels: [...(d.levels || []), { id, ...fields, created: today() }] }), `add ${fields.instrument} ${fields.level}`);
@@ -1013,9 +1051,11 @@ render.levels = async (main) => {
     }
   });
   main.addEventListener('change', (ev) => {
-    if (ev.target.name !== 'biasId' || !$('#lv-form')) return;
-    const b = biases.find((x) => x.id === ev.target.value);
-    if (b) $('#lv-form [name="instrument"]').value = b.instrument;
+    if (!ev.target.closest('#lv-form')) return;
+    // Type switch: redraw the form with that type's Role / Status / Pool choices, keeping what is typed.
+    if (ev.target.name === 'type') reform();
+    // Picking a bias fills its instrument; a currency bias empties it and lists that currency's pairs.
+    else if (ev.target.name === 'biasId') { const b = biases.find((x) => x.id === ev.target.value); if (b) reform({ instrument: instrFor(b) }); }
   });
   window.addEventListener('hashchange', rows);
   if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';

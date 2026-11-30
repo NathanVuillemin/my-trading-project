@@ -4,7 +4,8 @@
     "hand": "Showed their hand",
     "cost": "Cost basis & volume",
     "reference": "Reference points",
-    "macro": "Macro forced hand"
+    "macro": "Macro forced hand",
+    "liquidity": "Liquidity (technical)"
   },
   "types": {
     "intervention": {
@@ -54,6 +55,10 @@
     "fixing-peg": {
       "family": "macro",
       "desc": "Official fix, band or peg (PBoC daily CNY fix and its ±2% band, SNB EUR/CHF 1.20 floor 2011-2015)."
+    },
+    "liquidity": {
+      "family": "liquidity",
+      "desc": "Resting stops and orders: prior highs and lows, equal highs/lows, session ranges. Price is drawn to it, then either reverses (swept) or keeps going (run)."
     }
   },
   "statuses": {
