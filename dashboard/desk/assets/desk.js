@@ -1236,12 +1236,65 @@ render.ideas = async (main) => {
   draw();
 };
 
-// ---------- bias (my current bias per instrument: currency pairs, equities, commodities) ----------
-// data/biases.json: { biases: [{ id, instrument, group, history: [{ date, direction, conviction, timeframe, text }] }] },
+// ---------- bias (my bias per currency, combined pairs, equities, commodities) ----------
+// data/biases.json: { biases: [{ id, instrument, group, history: [{ date, direction, conviction, timeframe, text, watch, legs }] }] },
 // history newest first. One entry per instrument per day: a same-day edit replaces it, a later day adds one.
-// Separate from the Scorecard on purpose (Nathan, 2026-11-29).
+// FX is written per currency (group 'currency'). The desk scores each currency -5..+5 (conviction 1-5, signed by
+// direction), suggests the pairs with a wide gap, and Nathan confirms them into pair biases (group 'pair'); a pair
+// entry keeps `legs`, both currencies' views at the time, so the page can flag when one of them has moved since.
+// Nathan, 2026-11-30. Separate from the Scorecard on purpose (Nathan, 2026-11-29).
 const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
+const BIAS_FORM_GROUPS = [['currency', 'Currency'], ...BIAS_GROUPS];
 const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
+const BIAS_GAP = 4;                                    // suggest a pair when its two currencies' scores differ by this much
+const TIMEFRAMES = ['days', 'weeks', 'months'];
+// Conviction is 1-5. The first entries used low / medium / high: read them as 2 / 3 / 4.
+const convNum = (c) => { const n = Number(c); return n >= 1 && n <= 5 ? Math.round(n) : ({ low: 2, medium: 3, high: 4 }[c] || 3); };
+const entryScore = (h) => (!h || !BIAS_DIR[h.direction] || h.direction === 'neutral' ? 0 : (h.direction === 'bullish' ? 1 : -1) * convNum(h.conviction));
+const ccyBias = (biases, ccy) => (biases || []).find((b) => b.group === 'currency' && b.instrument === ccy && b.history?.length);
+const ccyScore = (biases, ccy) => entryScore(ccyBias(biases, ccy)?.history[0]);
+const legOf = (biases, ccy) => { const h = ccyBias(biases, ccy)?.history[0];
+  return h ? { ccy, direction: h.direction, conviction: convNum(h.conviction), date: h.date, timeframe: h.timeframe } : { ccy, direction: 'neutral', conviction: 0, date: null }; };
+const isMajorPair = (p) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
+// Pairs (market quoting, ALL_PAIRS) whose two currencies both have a bias and differ by BIAS_GAP or more, widest first.
+// A currency I have not written yet is not a view, so it never makes a suggestion.
+function pairSuggestions(biases) {
+  return ALL_PAIRS.filter((p) => ccyBias(biases, p.slice(0, 3)) && ccyBias(biases, p.slice(3))).map((pair) => {
+    const base = pair.slice(0, 3), quote = pair.slice(3), gap = ccyScore(biases, base) - ccyScore(biases, quote);
+    return { pair, base, quote, gap, dir: gap > 0 ? 'bullish' : 'bearish', conviction: Math.min(5, Math.round(Math.abs(gap) / 2)) };
+  }).filter((s) => Math.abs(s.gap) >= BIAS_GAP).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+}
+// Has a currency view moved since the pair was confirmed, and do today's scores still point the pair's way?
+function pairDrift(biases, b) {
+  const h = b.history[0], pair = b.instrument;
+  if (!isMajorPair(pair)) return [];
+  const out = [], now = ccyScore(biases, pair.slice(0, 3)) - ccyScore(biases, pair.slice(3));
+  const moved = Object.values(h.legs || {}).filter((leg) => { const cur = ccyBias(biases, leg.ccy)?.history[0];
+    return cur ? cur.date !== leg.date || cur.direction !== leg.direction || convNum(cur.conviction) !== leg.conviction : !!leg.date; });
+  if (moved.length) out.push(`${moved.map((l) => l.ccy).join(' and ')} view changed since`);
+  const nowDir = now > 0 ? 'bullish' : now < 0 ? 'bearish' : 'neutral';
+  if (h.direction !== 'neutral' && (h.legs || nowDir !== 'neutral') && nowDir !== h.direction) out.push(`currencies now say ${nowDir}`);
+  return out;
+}
+// Upsert by instrument, so an instrument that already has a bias is updated instead of duplicated;
+// a same-day entry replaces that day's, a later day is added on top.
+function upsertBias(d, instrument, group, entry) {
+  const list = d?.biases || [], old = list.find((x) => x.instrument === instrument);
+  const item = old ? { ...old, group, history: [entry, ...(old.history || []).filter((e) => e.date !== entry.date)] }
+    : { id: `b-${Date.now().toString(36)}`, instrument, group, history: [entry] };
+  return { ...(d || {}), biases: [...list.filter((x) => x.instrument !== instrument), item] };
+}
+// Strength ranking: one bar per currency from -5 (bearish) to +5 (bullish), strongest first.
+function ccyRankHtml(biases) {
+  const rows = CCYS.map((c) => ({ c, s: ccyScore(biases, c), has: !!ccyBias(biases, c) })).sort((a, b) => b.s - a.s);
+  const W = 220, M = W / 2, unit = (M - 4) / 5;
+  return `<div class="bias-rank">${rows.map(({ c, s, has }) => `<div class="bias-rank-row"><span class="ccy">${c}</span>
+    <svg width="${W}" height="14" viewBox="0 0 ${W} 14" role="img" aria-label="${c} ${s} of 5"><title>${c} ${s > 0 ? '+' : ''}${s} of 5</title>
+      <rect x="0" y="6" width="${W}" height="2" fill="var(--line)"/><line x1="${M}" x2="${M}" y1="0" y2="14" stroke="var(--faint)"/>
+      ${s ? `<rect x="${s > 0 ? M : M - Math.abs(s) * unit}" y="2" width="${Math.abs(s) * unit}" height="10" rx="2" fill="var(--${s > 0 ? 'bull' : 'bear'})" fill-opacity="0.85"/>` : ''}</svg>
+    <span class="num ${s > 0 ? 'up' : s < 0 ? 'down' : 'muted'}">${s > 0 ? '+' : ''}${s}</span>${has ? '' : '<span class="small faint">no bias</span>'}</div>`).join('')}
+    <div class="small faint">-5 bearish · 0 neutral or no bias · +5 bullish. Score = conviction, signed by direction.</div></div>`;
+}
 render.bias = async (main) => {
   const [biasData, book, index] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true)]);
   let data = biasData || { biases: [] };
@@ -1258,12 +1311,13 @@ render.bias = async (main) => {
     const h = b.history?.[0] || {};
     return `<section class="panel ks-form" id="bias-form"><div class="panel-head"><h2>${b.id ? `Update bias · ${esc(b.instrument)}` : 'New bias'}</h2></div>
     <div class="form-grid">
-      <label>Instrument<input name="instrument" value="${esc(b.instrument || '')}" placeholder="EURUSD, NVDA, Gold" ${b.id ? 'readonly' : ''}></label>
-      <label>Group<select name="group">${BIAS_GROUPS.map(([v, l]) => `<option value="${v}" ${v === (b.group || 'pair') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Group<select name="group">${BIAS_FORM_GROUPS.map(([v, l]) => `<option value="${v}" ${v === (b.group || 'currency') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Instrument<input name="instrument" list="bias-instr" value="${esc(b.instrument || '')}" placeholder="AUD, EURUSD, NVDA, Gold" ${b.id ? 'readonly' : ''}><datalist id="bias-instr">${[...CCYS, ...ALL_PAIRS].map((p) => `<option value="${p}">`).join('')}</datalist></label>
       <label>Direction<select name="direction">${opts(['bullish', 'bearish', 'neutral'], h.direction || 'neutral')}</select></label>
-      <label>Conviction<select name="conviction">${opts(['low', 'medium', 'high'], h.conviction || 'medium')}</select></label>
-      <label>Timeframe<select name="timeframe">${opts(['days', 'weeks', 'months'], h.timeframe || 'weeks')}</select></label>
-      <label class="full">My reasoning<textarea name="text" rows="3" placeholder="Why I lean this way, and what would change my mind.">${esc(h.text || '')}</textarea></label>
+      <label>Conviction<select name="conviction">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === convNum(h.conviction) ? 'selected' : ''}>${n} / 5</option>`).join('')}</select></label>
+      <label>Timeframe<select name="timeframe">${opts(TIMEFRAMES, h.timeframe || 'weeks')}</select></label>
+      <label class="full">My reasoning<textarea name="text" rows="3" placeholder="Why I lean this way: the data, the central bank, what is priced in.">${esc(h.text || '')}</textarea></label>
+      <label class="full">Data points to watch<textarea name="watch" rows="2" placeholder="The releases and meetings that confirm or kill this view.">${esc(h.watch || '')}</textarea></label>
     </div>
     <div class="form-actions">
       <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
@@ -1272,16 +1326,35 @@ render.bias = async (main) => {
     </div></section>`;
   };
 
+  const legTxt = (l) => `${esc(l.ccy)} ${l.date ? `${esc(l.direction)} ${l.conviction}/5 (${esc(fmtDate(l.date))})` : 'no bias'}`;
   const row = (b) => {
     const [h, ...earlier] = b.history, age = ageDays(h.date);
+    const drift = b.group === 'pair' ? pairDrift(data.biases, b) : [];
+    const legs = b.group === 'pair' && isMajorPair(b.instrument) ? [b.instrument.slice(0, 3), b.instrument.slice(3)].map((c) => ({ c, cb: ccyBias(data.biases, c) })) : [];
     return `<li><span class="grow">
         <span class="ccy">${esc(b.instrument)}</span> <span class="pill ${BIAS_DIR[h.direction] || 'flat'}">${esc(h.direction)}</span>
-        <span class="small muted">${esc(h.conviction)} conviction · ${esc(h.timeframe)}</span>
+        <span class="small muted">conviction ${convNum(h.conviction)}/5 · ${esc(h.timeframe)}</span>
         <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
+        ${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}
+        ${h.legs ? `<div class="small muted">Confirmed from ${legTxt(h.legs.base)} vs ${legTxt(h.legs.quote)}</div>` : ''}
         <p class="sc-view-text">${esc(h.text)}</p>
-        ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)} <span class="faint">${esc(e.conviction)} · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
+        ${h.watch ? `<p class="small bias-watch"><b>Watch:</b> ${esc(h.watch)}</p>` : ''}
+        ${legs.some((l) => l.cb) ? `<details class="small"><summary class="muted">${legs.map((l) => l.c).join(' and ')} views now</summary><ul class="list">${legs.map(({ c, cb }) => { const x = cb?.history[0];
+          return `<li><span class="ccy">${c}</span> ${x ? `<span class="pill ${BIAS_DIR[x.direction] || 'flat'}">${esc(x.direction)} ${convNum(x.conviction)}/5</span> <span class="grow">${esc(x.text)}${x.watch ? `<div class="faint">Watch: ${esc(x.watch)}</div>` : ''}</span>` : '<span class="faint">no bias yet</span>'}</li>`; }).join('')}</ul></details>` : ''}
+        ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)}${e.watch ? ` <span class="muted">· watch: ${esc(e.watch)}</span>` : ''} <span class="faint">${convNum(e.conviction)}/5 · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
         ${bookLinksHtml('biasId', b.id, book)}
       </span><button class="link-btn" data-act="edit" data-id="${esc(b.id)}">Update</button></li>`;
+  };
+  const blank = (c) => `<li><span class="ccy">${c}</span> <span class="grow small faint">No bias yet.</span><button class="link-btn" data-act="new-ccy" data-ccy="${c}">+ write</button></li>`;
+  const sugHtml = () => {
+    const have = new Set(data.biases.filter((b) => b.group === 'pair' && b.history?.length).map((b) => b.instrument));
+    const list = pairSuggestions(data.biases).filter((s) => !have.has(s.pair));
+    const sc = (c) => { const s = ccyScore(data.biases, c); return `${c} ${s > 0 ? '+' : ''}${s}`; };
+    return list.length ? `<div class="small muted" style="margin-bottom:6px">Suggested from my currency scores (gap of ${BIAS_GAP} or more). Confirm the ones I want as pair biases.</div><ul class="list">${list.map((s) => `<li>
+        <span class="ccy">${s.pair}</span> <span class="pill ${BIAS_DIR[s.dir]}">${s.dir === 'bullish' ? 'long' : 'short'}</span>
+        <span class="grow small muted">${sc(s.base)} vs ${sc(s.quote)} · gap ${Math.abs(s.gap)} · conviction ${s.conviction}/5</span>
+        <button class="btn" data-act="confirm" data-pair="${s.pair}">Confirm</button></li>`).join('')}</ul>`
+      : `<div class="empty">No new pair with a gap of ${BIAS_GAP} or more between my currency scores.</div>`;
   };
   const hint = () => {
     const missing = weekPairs.filter((p) => !data.biases.some((b) => b.instrument === p.pair && b.history?.length));
@@ -1290,11 +1363,16 @@ render.bias = async (main) => {
 
   const draw = () => {
     const cur = editing === 'new' ? preset : data.biases.find((b) => b.id === editing);
-    main.innerHTML = head('Bias', 'My current bias per instrument, with why. Each update is dated and the earlier ones are kept, so I can see how my view moved. Amber = not updated for over a week.',
+    const live = (g) => data.biases.filter((b) => b.group === g && b.history?.length).sort((a, b) => (a.history[0].date < b.history[0].date ? 1 : -1));
+    const pairs = live('pair');
+    main.innerHTML = head('Bias', 'FX: one bias per currency, then the desk ranks them and suggests the pairs; I confirm the ones I want. Each update is dated and the earlier ones are kept. Amber = not updated for over a week.',
         '<button class="btn primary" data-act="new">+ Add bias</button>') +
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + hint() + (cur ? form(cur) : '') +
-      BIAS_GROUPS.map(([g, label]) => {
-        const list = data.biases.filter((b) => b.group === g && b.history?.length).sort((a, b) => (a.history[0].date < b.history[0].date ? 1 : -1));
+      panel('Currencies', `<ul class="list">${CCYS.map((c) => { const b = ccyBias(data.biases, c); return b ? row(b) : blank(c); }).join('')}</ul>`) +
+      panel('Strength ranking', ccyRankHtml(data.biases)) +
+      panel('Combined pairs', `${sugHtml()}${pairs.length ? `<h3 class="bias-sub">My pair biases</h3><ul class="list">${pairs.map(row).join('')}</ul>` : ''}`) +
+      BIAS_GROUPS.filter(([g]) => g !== 'pair').map(([g, label]) => {
+        const list = live(g);
         return panel(label, list.length ? `<ul class="list">${list.map(row).join('')}</ul>` : '<div class="empty">No bias yet.</div>');
       }).join('');
     if (cur) $('#bias-form').scrollIntoView({ block: 'nearest' });
@@ -1317,6 +1395,17 @@ render.bias = async (main) => {
     const act = b.dataset.act;
     if (act === 'new') { editing = 'new'; preset = {}; msg = ''; draw(); }
     else if (act === 'new-from') { editing = 'new'; msg = ''; preset = { instrument: b.dataset.pair, group: 'pair', history: [{ direction: b.dataset.dir === 'LONG' ? 'bullish' : 'bearish' }] }; draw(); }
+    else if (act === 'new-ccy') { editing = 'new'; msg = ''; preset = { instrument: b.dataset.ccy, group: 'currency' }; draw(); }
+    else if (act === 'confirm') {
+      const s = pairSuggestions(data.biases).find((x) => x.pair === b.dataset.pair); if (!s) return;
+      const legs = { base: legOf(data.biases, s.base), quote: legOf(data.biases, s.quote) };
+      // The pair lasts only while both views hold: take the shorter of the two timeframes.
+      const tfs = [legs.base, legs.quote].map((l) => TIMEFRAMES.indexOf(l.timeframe)).filter((i) => i >= 0);
+      const tf = tfs.length ? TIMEFRAMES[Math.min(...tfs)] : 'weeks';
+      const text = `${s.base} ${legs.base.direction} ${legs.base.conviction}/5 vs ${s.quote} ${legs.quote.direction} ${legs.quote.conviction}/5.`;
+      const entry = { date: ymd(), direction: s.dir, conviction: s.conviction, timeframe: tf, text, watch: '', legs };
+      await save((d) => upsertBias(d, s.pair, 'pair', entry), `confirm ${s.pair}`);
+    }
     else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
     else if (act === 'cancel') { editing = null; draw(); }
     else if (act === 'delete') {
@@ -1325,16 +1414,13 @@ render.bias = async (main) => {
       await save((d) => ({ ...d, biases: d.biases.filter((x) => x.id !== it.id) }), `delete ${it.instrument}`);
     } else if (act === 'save') {
       const f = $('#bias-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
-      const instrument = val('instrument').toUpperCase(), text = val('text');
+      const instrument = val('instrument').toUpperCase().replace(/[\s/]/g, ''), text = val('text'), group = val('group');
       if (!instrument || !text) { msg = '<span class="error">An instrument and my reasoning are both needed.</span>'; draw(); return; }
-      const entry = { date: ymd(), direction: val('direction'), conviction: val('conviction'), timeframe: val('timeframe'), text };
-      // Upsert by instrument, so typing an instrument that already has a bias updates it instead of duplicating it.
-      await save((d) => {
-        const list = d.biases || [], old = list.find((x) => x.instrument === instrument);
-        const item = old ? { ...old, group: val('group'), history: [entry, ...old.history.filter((e) => e.date !== entry.date)] }
-          : { id: `b-${Date.now().toString(36)}`, instrument, group: val('group'), history: [entry] };
-        return { ...d, biases: [...list.filter((x) => x.instrument !== instrument), item] };
-      }, instrument);
+      if (group === 'currency' && !CCYS.includes(instrument)) { msg = `<span class="error">A currency bias is for one of ${CCYS.join(', ')}.</span>`; draw(); return; }
+      const entry = { date: ymd(), direction: val('direction'), conviction: Number(val('conviction')), timeframe: val('timeframe'), text, watch: val('watch') };
+      // Updating a pair by hand counts as reviewing it: its legs are refreshed to today's currency views.
+      if (group === 'pair' && isMajorPair(instrument)) entry.legs = { base: legOf(data.biases, instrument.slice(0, 3)), quote: legOf(data.biases, instrument.slice(3)) };
+      await save((d) => upsertBias(d, instrument, group, entry), instrument);
     }
   });
   draw();
@@ -1395,7 +1481,7 @@ render.trades = async (main) => {
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
   const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
-    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.instrument, group: b.group, direction: b.history?.[0]?.direction === 'bullish' ? 'long' : 'short' } : {}) }; };
+    return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: b.group === 'currency' ? '' : b.instrument, group: b.group === 'currency' ? 'pair' : b.group, direction: b.history?.[0]?.direction === 'bullish' ? 'long' : 'short' } : {}) }; };
 
   const form = (k) => `<section class="panel ks-form" id="tr-form"><div class="panel-head"><h2>${k.id ? `Edit trade · ${esc(k.instrument)}` : 'Log a trade'}</h2></div>
     <div class="form-grid">
@@ -1459,7 +1545,7 @@ render.trades = async (main) => {
     const b = biases.find((x) => x.id === ev.target.value), f = $('#tr-form');
     if (!b || !f) return;
     f.querySelector('[name="instrument"]').value = b.instrument;
-    f.querySelector('[name="group"]').value = b.group || 'pair';
+    f.querySelector('[name="group"]').value = BIAS_GROUPS.some(([g]) => g === b.group) ? b.group : 'pair';
     const d = b.history?.[0]?.direction;
     if (d === 'bullish' || d === 'bearish') f.querySelector('[name="direction"]').value = d === 'bullish' ? 'long' : 'short';
   });
