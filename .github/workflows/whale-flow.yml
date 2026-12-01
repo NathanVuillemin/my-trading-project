@@ -19,6 +19,7 @@ on:
     - cron: '41 21 * * 1-5'  # after the US close (21:00 UTC): the day's closes
     - cron: '17 5 * * *'     # early Europe: catch-up, and FRED's previous-day yields and spreads
     - cron: '47 12 * * 1-5'  # midday Europe: intraday prices for the London session
+    - cron: '47 17 * * 1-5'  # US session: VIX, bank ETFs and other US-hours markets intraday (2026-12-01)
   workflow_dispatch:        # manual "Run workflow" button
     inputs:
       full:

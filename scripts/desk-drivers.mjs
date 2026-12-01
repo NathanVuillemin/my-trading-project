@@ -18,6 +18,7 @@
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freshTail, hasFast, FAST_SRC } from './lib/fast-sources.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i === -1 ? d : process.argv[i + 1]; };
@@ -27,12 +28,22 @@ const warns = [];
 const r2 = (n, d = 2) => (n == null || !Number.isFinite(n) ? null : Number(n.toFixed(d)));
 const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
+// Source actually used for each series this run, written to drivers.json as `src` for the desk's links.
+const SRC = {};
 async function fred(id, days = 800) {
   const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${daysAgo(days)}`, { headers: UA, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`FRED ${id}: HTTP ${r.status}`);
-  return (await r.text()).trim().split(/\r?\n/).slice(1)
+  const rows = (await r.text()).trim().split(/\r?\n/).slice(1)
     .map((l) => { const [d, v] = l.split(','); return { d, v: v === '.' || v === '' ? null : +v }; })
     .filter((x) => x.v != null && Number.isFinite(x.v));
+  // FRED repeats some series a day late: add the days the original publisher (Treasury, NY Fed) already has.
+  SRC[id] = `fred:${id}`;
+  if (hasFast(id) && rows.length) {
+    const { points, error } = await freshTail(id, rows[rows.length - 1].d);
+    if (error) warns.push(error);
+    if (points.length) { points.forEach(([d, v]) => rows.push({ d, v })); SRC[id] = FAST_SRC[id]; }
+  }
+  return rows;
 }
 async function yahoo(sym, range = '2y') {
   let err;
@@ -78,13 +89,15 @@ out.liquidity = await safe('liquidity', async () => {
 
 // ---------- gold driver stack (23) ----------
 out.gold = await safe('gold', async () => {
-  const [real, usd, gold, vix, hy] = await Promise.all([fred('DFII10'), fred('DTWEXBGS'), yahoo('GC=F'), yahoo('^VIX'), fred('BAMLH0A0HYM2')]);
+  const [real, usd, gold, vix, hy] = await Promise.all([fred('DFII10'), yahoo('DX-Y.NYB'), yahoo('GC=F'), yahoo('^VIX'), fred('BAMLH0A0HYM2')]);
   const block = (rows, lookback = 260) => {
     const n = rows.length, now = rows[n - 1].v, w1 = rows[Math.max(0, n - 6)].v, m3 = rows[Math.max(0, n - 64)].v;
     const win = rows.slice(-lookback).map((x) => x.v);
     return { asOf: rows[n - 1].d, value: r2(now), chg1w: r2(now - w1), chg3m: r2(now - m3), pctile1y: pctile(win, now), history: weekly(rows) };
   };
-  return { realYield10y: block(real), dollarBroad: block(usd), goldFutures: block(gold), vix: block(vix), hySpread: block(hy) };
+  // DXY (ICE, intraday on Yahoo) since 2026-12-01: the Fed's broad dollar index (DTWEXBGS) is a weekly release, up to
+  // a week old. Narrower (EUR-heavy) but the dollar index traders quote. Key kept so older snapshots still read.
+  return { realYield10y: block(real), dollarBroad: { ...block(usd), index: 'DXY' }, goldFutures: block(gold), vix: block(vix), hySpread: block(hy) };
 });
 
 // ---------- US curve regimes (03 / 03.1) ----------
@@ -330,6 +343,7 @@ out.commodityCurves = await safe('commodityCurves', async () => {
   };
 });
 
+out.src = SRC;   // FRED id -> source actually used this run (fred:ID, treasury:..., nyfed:rrp)
 out.warns = warns;
 writeFileSync(OUT, JSON.stringify(out) + '\n');
 console.log(`liquidity ${out.liquidity?.netBn}bn (4w ${out.liquidity?.chg4wBn}) · real 10y ${out.gold?.realYield10y?.value} · curve ${out.curve?.pairs?.map((p) => `${p.name} ${p.m1.tag}`).join(', ')}`);

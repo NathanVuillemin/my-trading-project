@@ -17,7 +17,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { yahooDaily, yahooHourly, fred, cb2y, gdt } from './lib/corr-sources.mjs';
+import { yahooDaily, yahooHourly, fred, cb2y, gdt, SRC } from './lib/corr-sources.mjs';
 import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead, basketIndex, pctRead, bankStress, weeklyRead } from './lib/corr-math.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -197,6 +197,7 @@ async function main() {
     asOf, generatedAt: new Date().toISOString(),
     method: 'Pearson correlation of moves (log returns; daily change for yields and spreads). 3 days = hourly moves over the last 3 trading days both traded (at least 18), against its 2-year normal. 20 and 60 days = daily moves, against their 5-year normal (10th-90th percentile band). In control: 20-day correlation, read in the link\'s usual direction, at 0.5 or more; not in control below 0.3; in between the state holds. Breaking: in control, but the 3-day reading below the bottom of its normal band.',
     sources: 'Yahoo Finance (daily, hourly); FRED (DGS2, DGS10, DFII10, BAMLH0A0HYM2; weekly DPSACBW027SBOG, WLCFLPCL); 2Y yields: Bank of Canada, Bank of England, RBA, Japan Ministry of Finance, Bundesbank; Global Dairy Trade.',
+    src: SRC,   // FRED id -> source actually used this run (fred:ID, or the Treasury / NY Fed when they are a day ahead)
     missing, errors,
     regime: regime.now ? { ...regime.now, history: regime.history } : null,
     maps, vol, rates, banks,

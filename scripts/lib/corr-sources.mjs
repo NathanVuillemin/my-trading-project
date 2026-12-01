@@ -3,6 +3,8 @@
 // throws a short message on failure; the engine records it and carries on.
 // Probed 2026-11-17: see docs/superpowers/specs/2026-11-17-drivers-correlations-design.md.
 
+import { freshTail, hasFast, FAST_SRC } from './fast-sources.mjs';
+
 const UA = { 'User-Agent': 'Mozilla/5.0 (my-trading-project desk)' };
 // One retry after a short pause on rate limits and server errors (Yahoo answers 429 under load).
 const get = async (url, headers = {}) => {
@@ -57,6 +59,8 @@ export async function yahooHourly(symbol) {
   return out;
 }
 
+// Source actually used for each series this run ('fred:ID', or a fast source's code), for the desk's links.
+export const SRC = {};
 export async function fred(id, years = 6) {
   const r = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`);
   const since = iso(new Date(Date.now() - years * 365.25 * 864e5)), out = new Map();
@@ -65,6 +69,13 @@ export async function fred(id, years = 6) {
     if (d >= since && v && v !== '.') out.set(d, +v);
   }
   if (!out.size) throw new Error(`FRED ${id}: empty`);
+  // FRED repeats some series a day late: add the days the original publisher already has.
+  SRC[id] = `fred:${id}`;
+  if (hasFast(id)) {
+    const { points, error } = await freshTail(id, [...out.keys()].sort().at(-1));
+    if (error) console.warn(error);
+    if (points.length) { points.forEach(([d, v]) => out.set(d, v)); SRC[id] = FAST_SRC[id]; }
+  }
   return out;
 }
 

@@ -62,7 +62,7 @@ async function snbChf2y() {
 async function yields() {
   const since = daysAgo(400), ccys = {};
   const src = {
-    USD: ['FRED DGS2', 'daily', () => fred('DGS2', 2)], EUR: ['Bundesbank (German 2Y)', 'daily', () => cb2y('EUR')],
+    USD: ['US Treasury daily curve (FRED DGS2 when it fails)', 'daily', () => fred('DGS2', 2)], EUR: ['Bundesbank (German 2Y)', 'daily', () => cb2y('EUR')],
     GBP: ['Bank of England', 'daily', () => cb2y('GBP')], JPY: ['Japan Ministry of Finance', 'daily', () => cb2y('JPY')],
     CAD: ['Bank of Canada', 'daily', () => cb2y('CAD')], AUD: ['RBA', 'daily', () => cb2y('AUD')],
     CHF: ['SNB (month average)', 'monthly', snbChf2y],

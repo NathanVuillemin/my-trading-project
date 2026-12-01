@@ -573,6 +573,13 @@ tr.rg-now td { background: rgba(106, 168, 255, 0.08); }
 /* ---------- data date: newest data in a box, bottom-right ---------- */
 .panel:has(.asof) { position: relative; padding-bottom: 24px; }
 .asof { position: absolute; right: 12px; bottom: 6px; font: 10px var(--mono); color: var(--faint); letter-spacing: 0.3px; pointer-events: none; }
+.asof-src { margin-top: 8px; text-align: right; font: 10px var(--mono); color: var(--faint); letter-spacing: 0.3px; line-height: 1.6; }
+.asof-src a { color: var(--faint); text-decoration: none; white-space: nowrap; }
+.asof-src a:hover { color: var(--accent); text-decoration: underline; }
+.asof-more { display: inline; }
+.asof-more summary { display: inline; cursor: pointer; margin-left: 6px; list-style: none; }
+.asof-more summary::-webkit-details-marker { display: none; }
+.asof-more[open] summary { display: block; }
 @media (max-width: 480px) {
   .topbar-inner { gap: 10px; }
   .nav a, .nav button { padding: 7px 8px; }
