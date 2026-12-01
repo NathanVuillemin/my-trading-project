@@ -1,12 +1,81 @@
 {
   "note": "Bias checklist per currency, shown on the Bias page when a currency is clicked. Written by hand (2026-12-01): the six steps of building a currency bias, and for each currency the data points that usually move it. Ticks are kept in the browser for the day only.",
   "steps": [
-    { "key": "economy", "title": "Economy", "ask": "Growth, inflation, labour: level and direction. Write each number with its date.", "link": "countries.html" },
-    { "key": "bank", "title": "Central bank", "ask": "Stance, what the last meeting said, the vote, the next meeting date.", "link": null },
-    { "key": "priced", "title": "What is priced", "ask": "Policy rate against the 2Y yield; bp priced over 12 months and how it moved this week. Is that too little, about right or too much for my read?", "link": "holdings.html" },
-    { "key": "drivers", "title": "What it moves with", "ask": "Are the usual drivers in control right now, and which way are they pushing?", "link": "drivers.html" },
-    { "key": "positioning", "title": "Positioning and price", "ask": "Is positioning crowded in my direction? Has the currency already run (1-month move)?", "link": "positioning.html" },
-    { "key": "week", "title": "Week ahead", "ask": "Which releases and meetings hit this currency this week. Write an if/then for each and two or three kill switches.", "link": "kill-switches.html" }
+    {
+      "key": "economy",
+      "title": "Economy",
+      "question": "What is the economy saying?",
+      "ask": "Growth, inflation, labour: level and direction. Write each number with its date.",
+      "where": [
+        "Market Context → Playbook → pick the currency → Themes band: level and direction of inflation, growth, labour",
+        "Market Context → Playbook → Releases line: is data beating or missing forecasts",
+        "Desk → Countries → this economy's read: each print against the previous one and against consensus",
+        "Calendar (TradingView or Forex Factory): actual, forecast, previous for the latest release"
+      ],
+      "link": "countries.html"
+    },
+    {
+      "key": "bank",
+      "title": "Central bank",
+      "question": "What is the central bank saying?",
+      "ask": "Stance, what the last meeting said, the vote, the next meeting date.",
+      "where": [
+        "Market Context → Flow → Brief: stance, conviction, vote, risk line, next meeting",
+        "The central bank's own statement and press conference",
+        "Markets Desk → Morning debrief → Currencies in depth: the card for this currency"
+      ],
+      "link": null
+    },
+    {
+      "key": "priced",
+      "title": "What is priced",
+      "question": "What is priced in?",
+      "ask": "Policy rate against the 2Y yield; bp priced over 12 months and how it moved this week. Is that too little, about right or too much for my read?",
+      "where": [
+        "Markets Desk → Morning debrief → What's priced for each central bank: 12-month bp and change vs prior day",
+        "Markets Desk → Weekly review → Central bank repricing: start vs end of week",
+        "Market Context → Flow → Brief → 2Y against rate",
+        "Desk → Holdings → Yield check: the 2Y gap between the two currencies"
+      ],
+      "link": "holdings.html"
+    },
+    {
+      "key": "drivers",
+      "title": "What it moves with",
+      "question": "What are the correlations saying?",
+      "ask": "Are the usual drivers in control right now, and which way are they pushing?",
+      "where": [
+        "Desk → Drivers → Who is driving: each link in control or not, and since when",
+        "Desk → Regime → VIX rule and the risk barometer",
+        "TradingView: the driver (oil, gas, iron ore, dairy, VIX, 2Y gap) charted against the currency"
+      ],
+      "link": "drivers.html"
+    },
+    {
+      "key": "positioning",
+      "title": "Positioning and price",
+      "question": "How is it positioned, and has it already moved?",
+      "ask": "Is positioning crowded in my direction? Has the currency already run (1-month move)?",
+      "where": [
+        "Desk → Positioning: COT gauge, crowded flags",
+        "Market Context → Playbook → Positioning → COT; Performance 1M and 3M",
+        "Markets Desk → Morning debrief → Positioning and flows"
+      ],
+      "link": "positioning.html"
+    },
+    {
+      "key": "week",
+      "title": "Week ahead",
+      "question": "Which data points do I watch?",
+      "ask": "Which releases and meetings hit this currency this week. Write an if/then for each and two or three kill switches.",
+      "where": [
+        "Markets Desk → Weekly review → The week ahead",
+        "Market Context → What to watch drawer",
+        "Markets Desk → Morning debrief → Scenarios for this week's big events",
+        "Desk → Kill Switches: write two or three"
+      ],
+      "link": "kill-switches.html"
+    }
   ],
   "sentence": "Growth is __, inflation is __, labour is __, so the bank leans __. The market prices __ bp over 12 months; that is too little / about right / too much because __. Bias __. It holds while __; it dies if __.",
   "currencies": {

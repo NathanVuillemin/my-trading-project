@@ -260,6 +260,15 @@ textarea { resize: none; overflow: hidden; field-sizing: content; min-height: 3.
 .list .bias-steps > li:last-child { border-bottom: 0; }
 .bias-steps .checks { margin: 4px 0 6px; }
 .bias-steps .checks li { padding: 4px 0; border-bottom: 0; }
+.form-grid .bias-sec { display: flex; flex-direction: column; gap: 4px; }
+.bias-sec-q { color: var(--text); font-weight: 600; font-size: 12px; }
+.form-grid .bias-where, .form-grid .bias-watch { text-transform: none; letter-spacing: 0; }
+.bias-where { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.bias-where summary { cursor: pointer; color: var(--accent); }
+.bias-where ul { margin: 4px 0 6px; padding-left: 18px; }
+.bias-secs { margin: 6px 0 0; }
+.bias-secs dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-top: 6px; }
+.bias-secs dd { margin: 2px 0 0; }
 .idea-title { margin: 0 0 4px; font-size: 15px; color: var(--text); }
 .bias-rank-row { display: flex; align-items: center; gap: 10px; }
 .bias-rank-row .ccy { width: 36px; }
