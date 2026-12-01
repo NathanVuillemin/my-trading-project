@@ -12,8 +12,13 @@ name: Daily desk
 # or locally with npm run refresh. To bring them back every night, delete the `if: inputs.full` lines.
 
 on:
+  # GitHub starts this repo's scheduled jobs hours late and sometimes drops them (the 22:00 run of 2026-11-30
+  # started at 10:27 the next day), worst on the hour. So: three runs at odd minutes, each a full refresh,
+  # so one late or dropped run no longer leaves the desk a day behind.
   schedule:
-    - cron: '0 22 * * *'   # daily 22:00 UTC
+    - cron: '41 21 * * 1-5'  # after the US close (21:00 UTC): the day's closes
+    - cron: '17 5 * * *'     # early Europe: catch-up, and FRED's previous-day yields and spreads
+    - cron: '47 12 * * 1-5'  # midday Europe: intraday prices for the London session
   workflow_dispatch:        # manual "Run workflow" button
     inputs:
       full:

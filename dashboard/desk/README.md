@@ -91,8 +91,10 @@ From those the browser works out, for all 28 pairs and for each currency against
 week to date, one month, the typical daily move over the last 20 sessions, and ranks.
 
 The closes only change once a day, which matters because **GitHub starts this repo's scheduled jobs hours
-late** (the 22:00 UTC daily job has started between 00:46 and 03:58). So nothing live depends on a schedule:
-the daily `whale-flow.yml` job publishes the closes at its end, and `desk-live.yml` tries again hourly. If the
+late** (the 22:00 UTC daily job has started between 00:46 and 03:58, once at 10:27 the next day). So nothing
+live depends on a schedule: since 2026-12-01 `whale-flow.yml` runs three times (21:41 UTC weekdays after the
+US close, 05:17 UTC daily, 12:47 UTC weekdays), each a full refresh that publishes the closes at its end, and
+`desk-live.yml` tries again hourly. FRED series (yields, real yields, credit spreads) lag one US business day. If the
 published file predates yesterday's final close, pages flag the day change as approximate.
 
 The TradingView mini charts on Today are the only tick-live element.
