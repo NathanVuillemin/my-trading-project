@@ -1200,6 +1200,7 @@ render.ideas = async (main) => {
       <label class="wide">Source<input name="source" list="id-sources" value="${esc(k.source || '')}" placeholder="podcast, video, call, own">
         <datalist id="id-sources">${['Podcast', 'YouTube', 'Coaching call', 'Markets Desk', 'Market Context', 'Own idea'].map((s) => `<option value="${s}">`).join('')}</datalist></label>
       <label>Status<select name="status">${opts(['open', 'kept', 'dropped'], k.status || 'open')}</select></label>
+      <label class="full">Heading<input name="title" value="${esc(k.title || '')}" placeholder="A few words that name the idea"></label>
       <label class="full">The idea<textarea name="text" rows="3" placeholder="One idea, in my own words. What would I check to see if it holds?">${esc(k.text || '')}</textarea></label>
     </div>
     <div class="form-actions">
@@ -1232,7 +1233,7 @@ render.ideas = async (main) => {
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
       `<div class="filters">${['all', 'open', 'kept', 'dropped'].map((s) => `<button class="chip ${filter === s ? 'on' : ''}" data-act="filter" data-s="${s}">${s} ${count(s)}</button>`).join('')}</div>
       <section class="panel"><ul class="list">${list.map((i) => `<li><span class="small nowrap muted">${fmtDate(i.date)}</span>
-        <span class="grow">${esc(i.text)}<div class="small faint">${esc(i.source || '')}</div>${bookLinksHtml('ideaId', i.id, book)}${positioning(i)}${research(i.research)}</span>
+        <span class="grow">${i.title ? `<h3 class="idea-title">${esc(i.title)}</h3>` : ''}<span class="sc-view-text">${esc(i.text)}</span><div class="small faint">${esc(i.source || '')}</div>${bookLinksHtml('ideaId', i.id, book)}${positioning(i)}${research(i.research)}</span>
         <span class="pill ${TONE[i.status] || 'flat'}">${esc(i.status)}</span><button class="link-btn" data-act="edit" data-id="${esc(i.id)}">Edit</button></li>`).join('') || '<div class="empty">Nothing here yet.</div>'}</ul></section>`;
     if (cur) $('#id-form').scrollIntoView({ block: 'nearest' });
   };
@@ -1262,8 +1263,8 @@ render.ideas = async (main) => {
       await save((d) => ({ ...d, ideas: d.ideas.filter((i) => i.id !== id) }), `delete ${id}`);
     } else if (act === 'save') {
       const f = $('#id-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
-      if (!val('text')) { msg = '<span class="error">Write the idea first.</span>'; draw(); return; }
-      const fields = { date: val('date') || today(), source: val('source'), status: val('status'), text: val('text') };
+      if (!val('title') || !val('text')) { msg = '<span class="error">Give the idea a heading and write it first.</span>'; draw(); return; }
+      const fields = { date: val('date') || today(), title: val('title'), source: val('source'), status: val('status'), text: val('text') };
       if (editing === 'new') {
         const id = `i-${Date.now().toString(36)}`;
         await save((d) => ({ ...d, ideas: [...d.ideas, { id, ...fields }] }), 'add');
@@ -1335,10 +1336,30 @@ function ccyRankHtml(biases) {
     <span class="num ${s > 0 ? 'up' : s < 0 ? 'down' : 'muted'}">${s > 0 ? '+' : ''}${s}</span>${has ? '' : '<span class="small faint">no bias</span>'}</div>`).join('')}
     <div class="small faint">-5 bearish · 0 neutral or no bias · +5 bullish. Score = conviction, signed by direction.</div></div>`;
 }
+// Bias checklist (data/bias-checklist.json, by hand): click a currency on the Bias page to see the six steps of
+// building its bias and the data points that usually move it. Ticks live in this browser for the day only.
+const checkKey = (ccy) => `desk.biasCheck.${ccy}.${ymd()}`;
+const checkTicks = (ccy) => { try { return new Set(JSON.parse(localStorage.getItem(checkKey(ccy)) || '[]')); } catch { return new Set(); } };
+const checkSave = (ccy, set) => { try { localStorage.setItem(checkKey(ccy), JSON.stringify([...set])); } catch { /* storage blocked */ } };
+function biasChecklistHtml(cl, ccy, country, mc) {
+  const items = cl?.currencies?.[ccy];
+  if (!items) return '<div class="empty">No checklist for this currency yet (data/bias-checklist.json).</div>';
+  const ticks = checkTicks(ccy), total = cl.steps.reduce((n, s) => n + (items[s.key] || []).length, 0);
+  const m = mc?.auto, v = (e) => (e ? `${esc(e.name)} <b>${esc(e.value)}</b> <span class="faint">${esc(e.level)} · ${esc(e.dir)}</span>` : '');
+  const now = m ? `<div class="small bias-check-now"><b>Market Context this week:</b> ${[v(m.inflation), v(m.growth), v(m.labour)].filter(Boolean).join(' · ')}${m.rates ? ` · policy ${esc(m.rates.policy)}, 2Y ${esc(m.rates.y2)} (${esc(m.rates.priced)})` : ''}</div>` : '';
+  return `<div class="bias-check" data-ccy="${ccy}">
+    <div class="bias-check-head"><b>${esc(ccy)} bias checklist</b>${country ? ` <span class="small muted">${esc(country.name)} · ${esc(country.bank)}</span> <a class="small" href="countries.html#${ccy}">country profile →</a>` : ''}
+      <span class="pill ${ticks.size >= total ? 'bull' : ticks.size ? 'warn' : 'flat'}">${ticks.size} of ${total}</span></div>${now}
+    <ol class="bias-steps">${cl.steps.map((s) => `<li><div><b>${esc(s.title)}</b>${s.link ? ` <a class="small" href="${esc(s.link)}">open →</a>` : ''}<div class="small muted">${esc(s.ask)}</div></div>
+      <ul class="checks">${(items[s.key] || []).map((t, i) => { const id = `${s.key}:${i}`;
+        return `<li><input type="checkbox" data-tick="${esc(id)}" ${ticks.has(id) ? 'checked' : ''}><span class="grow">${esc(t)}</span></li>`; }).join('')}</ul></li>`).join('')}</ol>
+    <p class="small bias-watch"><b>Then write it as:</b> ${esc(cl.sentence)}</p></div>`;
+}
 render.bias = async (main) => {
-  const [biasData, book, index] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true)]);
+  const [biasData, book, index, checklist, countries] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true),
+    load('bias-checklist', true).catch(() => null), load('countries', true).catch(() => null)]);
   let data = biasData || { biases: [] };
-  let editing = null, msg = '', preset = {};
+  let editing = null, msg = '', preset = {}, checking = null;
   // This week's confirmed scorecard pairs (same week the Today page uses), to hint which still have no bias.
   const target = scMonday(), weeks = index?.weeks || [];
   const wk = weeks.find((w) => w.monday === target) || weeks.find((w) => w.monday < target) || null;
@@ -1371,8 +1392,9 @@ render.bias = async (main) => {
     const [h, ...earlier] = b.history, age = ageDays(h.date);
     const drift = b.group === 'pair' ? pairDrift(data.biases, b) : [];
     const legs = b.group === 'pair' && isMajorPair(b.instrument) ? [b.instrument.slice(0, 3), b.instrument.slice(3)].map((c) => ({ c, cb: ccyBias(data.biases, c) })) : [];
+    const isCcy = b.group === 'currency';
     return `<li><span class="grow">
-        <span class="ccy">${esc(b.instrument)}</span> <span class="pill ${BIAS_DIR[h.direction] || 'flat'}">${esc(h.direction)}</span>
+        ${isCcy ? ccyBtn(b.instrument) : `<span class="ccy">${esc(b.instrument)}</span>`} <span class="pill ${BIAS_DIR[h.direction] || 'flat'}">${esc(h.direction)}</span>
         <span class="small muted">conviction ${convNum(h.conviction)}/5 · ${esc(h.timeframe)}</span>
         <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
         ${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}
@@ -1383,9 +1405,13 @@ render.bias = async (main) => {
           return `<li><span class="ccy">${c}</span> ${x ? `<span class="pill ${BIAS_DIR[x.direction] || 'flat'}">${esc(x.direction)} ${convNum(x.conviction)}/5</span> <span class="grow">${esc(x.text)}${x.watch ? `<div class="faint">Watch: ${esc(x.watch)}</div>` : ''}</span>` : '<span class="faint">no bias yet</span>'}</li>`; }).join('')}</ul></details>` : ''}
         ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)}${e.watch ? ` <span class="muted">· watch: ${esc(e.watch)}</span>` : ''} <span class="faint">${convNum(e.conviction)}/5 · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
         ${bookLinksHtml('biasId', b.id, book)}
+        ${isCcy ? checkPanel(b.instrument) : ''}
       </span><button class="link-btn" data-act="edit" data-id="${esc(b.id)}">Update</button></li>`;
   };
-  const blank = (c) => `<li><span class="ccy">${c}</span> <span class="grow small faint">No bias yet.</span><button class="link-btn" data-act="new-ccy" data-ccy="${c}">+ write</button></li>`;
+  // The currency name opens and closes its checklist, one at a time.
+  const ccyBtn = (c) => `<button class="ccy ccy-btn ${checking === c ? 'on' : ''}" data-act="check" data-ccy="${c}" title="Bias checklist for ${c}">${c} ${checking === c ? '▾' : '▸'}</button>`;
+  const checkPanel = (c) => (checking === c ? biasChecklistHtml(checklist, c, (countries?.countries || []).find((x) => x.code === c), card?.currencies?.[c]) : '');
+  const blank = (c) => `<li><span class="grow">${ccyBtn(c)} <span class="small faint">No bias yet.</span>${checkPanel(c)}</span><button class="link-btn" data-act="new-ccy" data-ccy="${c}">+ write</button></li>`;
   const sugHtml = () => {
     const have = new Set(data.biases.filter((b) => b.group === 'pair' && b.history?.length).map((b) => b.instrument));
     const list = pairSuggestions(data.biases).filter((s) => !have.has(s.pair));
@@ -1408,7 +1434,7 @@ render.bias = async (main) => {
     main.innerHTML = head('Bias', 'FX: one bias per currency, then the desk ranks them and suggests the pairs; I confirm the ones I want. Each update is dated and the earlier ones are kept. Amber = not updated for over a week.',
         '<button class="btn primary" data-act="new">+ Add bias</button>') +
       (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + hint() + (cur ? form(cur) : '') +
-      panel('Currencies', `<ul class="list">${CCYS.map((c) => { const b = ccyBias(data.biases, c); return b ? row(b) : blank(c); }).join('')}</ul>`) +
+      panel('Currencies', `<div class="small muted" style="margin-bottom:6px">Click a currency for its bias checklist: the steps and the data points that move it.</div><ul class="list">${CCYS.map((c) => { const b = ccyBias(data.biases, c); return b ? row(b) : blank(c); }).join('')}</ul>`) +
       panel('Strength ranking', ccyRankHtml(data.biases)) +
       panel('Combined pairs', `${sugHtml()}${pairs.length ? `<h3 class="bias-sub">My pair biases</h3><ul class="list">${pairs.map(row).join('')}</ul>` : ''}`) +
       BIAS_GROUPS.filter(([g]) => g !== 'pair').map(([g, label]) => {
@@ -1433,7 +1459,8 @@ render.bias = async (main) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     ev.preventDefault();
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; preset = {}; msg = ''; draw(); }
+    if (act === 'check') { checking = checking === b.dataset.ccy ? null : b.dataset.ccy; draw(); }
+    else if (act === 'new') { editing = 'new'; preset = {}; msg = ''; draw(); }
     else if (act === 'new-from') { editing = 'new'; msg = ''; preset = { instrument: b.dataset.pair, group: 'pair', history: [{ direction: b.dataset.dir === 'LONG' ? 'bullish' : 'bearish' }] }; draw(); }
     else if (act === 'new-ccy') { editing = 'new'; msg = ''; preset = { instrument: b.dataset.ccy, group: 'currency' }; draw(); }
     else if (act === 'confirm') {
@@ -1463,6 +1490,15 @@ render.bias = async (main) => {
       await save((d) => upsertBias(d, instrument, group, entry), instrument);
     }
   });
+  // Ticking a line saves it for today and updates the count without redrawing the page.
+  main.addEventListener('change', (ev) => {
+    const box = ev.target.closest('input[data-tick]'), wrap = box?.closest('.bias-check'); if (!box || !wrap) return;
+    const ccy = wrap.dataset.ccy, ticks = checkTicks(ccy);
+    box.checked ? ticks.add(box.dataset.tick) : ticks.delete(box.dataset.tick);
+    checkSave(ccy, ticks);
+    const total = wrap.querySelectorAll('input[data-tick]').length, pill = wrap.querySelector('.bias-check-head .pill');
+    pill.textContent = `${ticks.size} of ${total}`; pill.className = `pill ${ticks.size >= total ? 'bull' : ticks.size ? 'warn' : 'flat'}`;
+  });
   draw();
 };
 
@@ -1470,7 +1506,7 @@ render.bias = async (main) => {
 // Kill switches, levels and trades may carry a biasId and an ideaId. A link whose target was deleted still shows,
 // as "(deleted bias)" / "(deleted idea)", so nothing breaks when a bias or idea goes.
 const biasLabel = (b) => `${b.instrument}${b.history?.[0]?.direction ? ` ${b.history[0].direction}` : ''}`;
-const ideaLabel = (i) => { const t = String(i.text || '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 47)}…` : t; };
+const ideaLabel = (i) => { const t = String(i.title || i.text || '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 47)}…` : t; };
 function bookRef(kind, id, list, page) {
   if (!id) return '';
   const it = (list || []).find((x) => x.id === id);
@@ -1833,7 +1869,7 @@ render.positioning = async (main) => {
 
   // ---- ideas: a card per linked market and currency ----
   const openIdeas = (ideas?.ideas || []).filter((i) => i.status !== 'dropped').sort((a, b) => (a.date < b.date ? 1 : -1));
-  const ideaBlock = (i) => `<details class="research pos-idea" open><summary>${esc(i.text.split('\n')[0].slice(0, 110))} <span class="faint small">${esc(fmtDate(i.date))} · ${esc(i.status)}</span></summary>${posIdeaCards(pos, i)}</details>`;
+  const ideaBlock = (i) => `<details class="research pos-idea" open><summary>${esc(i.title || i.text.split('\n')[0].slice(0, 110))} <span class="faint small">${esc(fmtDate(i.date))} · ${esc(i.status)}</span></summary>${posIdeaCards(pos, i)}</details>`;
   const ideasPanel = panel('My ideas', openIdeas.map(ideaBlock).join('') || '<div class="empty">No open ideas.</div>', { href: 'ideas.html', label: 'Ideas' }, '', openIdeas.length ? pos.cotDate : null);
 
   // ---- all pairs: tug-of-war bars ----
