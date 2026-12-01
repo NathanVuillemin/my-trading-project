@@ -2497,9 +2497,57 @@ function statBars(list, key, { unit = '', diverging = false, digits = 0 } = {}) 
   }).join('');
 }
 
+// The data says: each economy's latest inflation, growth and labour print against the previous one and the
+// consensus (data/country-reads.json, from the TradingView calendar), Market Context's level labels and bank
+// stance (this week's scorecard), and the lean those prints point to. Rules: a theme scores +1 for moving up and
+// +1 for beating consensus (-1 for the opposite); unemployment counts the other way (falling = tight = hawkish).
+// Sum of the three themes: 2 or more = hawkish, -2 or less = dovish; hot inflation with weak growth and jobs = split.
+const READ_THEMES = [['inflation', 'Inflation'], ['growth', 'Growth'], ['labour', 'Labour']];
+function readTheme(key, p) {
+  if (!p || p.actual == null) return null;
+  const inv = key === 'labour' ? -1 : 1, sgn = (a, b) => (b == null ? 0 : a > b ? 1 : a < b ? -1 : 0);
+  const dPrev = sgn(p.actual, p.previous), dCons = sgn(p.actual, p.consensus);
+  const n = (v) => `${v}%`;
+  const prev = p.previous == null ? '' : dPrev > 0 ? `up from ${n(p.previous)}` : dPrev < 0 ? `down from ${n(p.previous)}` : `unchanged from ${n(p.previous)}`;
+  const cons = p.consensus == null ? 'no consensus published' : dCons > 0 ? `above the ${n(p.consensus)} consensus` : dCons < 0 ? `below the ${n(p.consensus)} consensus` : `in line with the ${n(p.consensus)} consensus`;
+  const words = { inflation: ['rising', 'falling', 'steady', 'hotter than expected', 'cooler than expected'],
+    growth: ['rising', 'slowing', 'steady', 'stronger than expected', 'weaker than expected'],
+    labour: ['unemployment rising: jobs market loosening', 'unemployment falling: jobs market tightening', 'unemployment steady', 'more unemployed than expected', 'fewer unemployed than expected'] }[key];
+  const dir = dPrev > 0 ? words[0] : dPrev < 0 ? words[1] : words[2];
+  const surprise = dCons > 0 ? words[3] : dCons < 0 ? words[4] : '';
+  return { score: inv * (dPrev + dCons), text: `${n(p.actual)}, ${prev}${prev ? ' and ' : ''}${cons}`, verdict: [dir, surprise].filter(Boolean).join(', ') };
+}
+function autoReadHtml(code, reads, card, country) {
+  const r = reads?.currencies?.[code], a = card?.currencies?.[code]?.auto;
+  if (!r) return '';
+  const rows = READ_THEMES.map(([k, l]) => ({ k, l, p: r[k], t: readTheme(k, r[k]), mc: a?.[k] }));
+  const s = Object.fromEntries(rows.map((x) => [x.k, x.t?.score || 0])), total = s.inflation + s.growth + s.labour;
+  const lean = s.inflation > 0 && s.growth + s.labour < 0 ? 'split'
+    : total >= 2 ? 'hawkish' : total <= -2 ? 'dovish' : 'balanced';
+  const bank = country?.bank ? `the ${country.bank}` : 'the central bank';
+  const leanText = {
+    hawkish: `Therefore we expect ${bank} to lean hawkish: the data gives it reason to hike or keep hikes on the table.`,
+    dovish: `Therefore we expect ${bank} to lean dovish: the data gives it room to hold or cut.`,
+    split: `Therefore ${bank} is pulled both ways: inflation pushes it hawkish, while growth and jobs push it dovish. Expect it to stay data dependent; the next growth and jobs prints decide.`,
+    balanced: `Therefore we expect ${bank} to stay balanced: the prints do not push clearly either way, so it stays data dependent.`,
+  }[lean];
+  const tone = { hawkish: 'bull', dovish: 'bear', split: 'warn', balanced: 'flat' }[lean];
+  const mcBank = a?.rates ? `Market Context reads ${esc(bank)} as <b>${esc(a.rates.stance)}</b> · policy ${esc(a.rates.policy)}, 2Y ${esc(a.rates.y2)} · ${esc(a.rates.priced)}.` : '';
+  const differs = a?.rates?.stance && lean !== 'split' && lean !== 'balanced' && a.rates.stance !== lean;
+  return `<section class="panel auto-read">
+    <div class="panel-head"><h2>The data says · <span class="ccy">${code}</span></h2><span class="pill ${tone}">leans ${esc(lean)}</span></div>
+    <ul class="list">${rows.map(({ l, p, t, mc }) => !t ? `<li><b>${l}</b> <span class="faint small">no print loaded</span></li>`
+      : `<li><span class="grow"><b>${l}</b> <span class="small muted">${esc(p.series)}, ${esc(p.period)}</span><div>${esc(t.text)}${t.verdict ? `: <b>${esc(t.verdict)}</b>` : ''}.</div>
+        ${p.also ? `<div class="small muted">${esc(p.also)}</div>` : ''}</span>
+        <span class="small muted nowrap">${mc ? `level ${esc(mc.level)}` : ''}<br><span class="faint">${esc(fmtDate(p.released))}</span></span></li>`).join('')}</ul>
+    <p class="auto-read-lean"><b>${esc(leanText)}</b></p>
+    ${mcBank ? `<p class="small ${differs ? 'warn-t' : 'muted'}">${mcBank}${differs ? ' The prints point the other way: worth a look.' : ''}</p>` : ''}
+    <p class="small faint">Prints from the TradingView calendar, updated ${esc(fmtDate(reads.updated))}; levels and stance from Market Context. A rule-based read, not my call: my own view goes in the box below.</p>
+  ${asOfStamp(reads.updated, ...READ_THEMES.map(([k]) => r[k]?.released))}</section>`;
+}
 render.countries = async (main) => {
   const monday = scMonday();
-  const [data, pos, index] = await Promise.all([load('countries'), loadLive('positioning', true).catch(() => null), loadLive('scorecard-index', true).catch(() => null)]);
+  const [data, pos, index, reads] = await Promise.all([load('countries'), loadLive('positioning', true).catch(() => null), loadLive('scorecard-index', true).catch(() => null), loadLive('country-reads', true).catch(() => null)]);
   let views = await loadViews();
   const card = index?.weeks?.some((w) => w.monday === monday) ? await loadLive(`scorecard-${monday}`, true).catch(() => null) : null;
   const list = data.countries, keys = Object.entries(data.commodityKeys);
@@ -2560,7 +2608,7 @@ render.countries = async (main) => {
   const draw = () => {
     main.innerHTML = head('Countries', 'Layer 1: who each economy is. The slow structure behind the currency: the seven-part country profile from the course, quantified. It changes over years, so read it to understand the character. My read, at the top of each country, is my current view of the economy; it shows on the Scorecard.') +
       `<div class="filters"><span class="small muted">Country</span>${list.map((c) => `<button class="chip ${c.code === sel ? 'on' : ''}" data-ccy="${c.code}">${c.code} · ${esc(c.name)}</button>`).join('')}</div>` +
-      myRead(sel) + panel('Side by side', compare, null, '', data.updated) + panel('Long or short each commodity', heat, null, '', data.updated) +
+      autoReadHtml(sel, reads, card, list.find((c) => c.code === sel)) + myRead(sel) + panel('Side by side', compare, null, '', data.updated) + panel('Long or short each commodity', heat, null, '', data.updated) +
       detail(list.find((c) => c.code === sel)) +
       `<p class="small faint">${esc(data.note)} Updated ${esc(fmtDate(data.updated))}. Sources: ${(data.sources || []).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(" · ")}</p>`;
   };
