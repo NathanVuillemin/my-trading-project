@@ -13,8 +13,10 @@ name: Daily desk
 
 on:
   # GitHub starts this repo's scheduled jobs hours late and sometimes drops them (the 22:00 run of 2026-11-30
-  # started at 10:27 the next day), worst on the hour. So: three runs at odd minutes, each a full refresh,
-  # so one late or dropped run no longer leaves the desk a day behind.
+  # started at 10:27 the next day), worst on the hour. The on-time trigger is outside GitHub: a cron-job.org job
+  # ("Desk refresh", Nathan's account, since 2026-12-01) calls workflow_dispatch at 06:45, 13:45, 18:45 and 22:45
+  # Europe/Berlin with a fine-grained token (Actions read/write on this repo only, about a year). The schedules
+  # below are the backup: each a full refresh, so a late one only refreshes again.
   schedule:
     - cron: '41 21 * * 1-5'  # after the US close (21:00 UTC): the day's closes
     - cron: '17 5 * * *'     # early Europe: catch-up, and FRED's previous-day yields and spreads

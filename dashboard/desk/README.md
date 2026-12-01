@@ -92,9 +92,13 @@ week to date, one month, the typical daily move over the last 20 sessions, and r
 
 The closes only change once a day, which matters because **GitHub starts this repo's scheduled jobs hours
 late** (the 22:00 UTC daily job has started between 00:46 and 03:58, once at 10:27 the next day). So nothing
-live depends on a schedule: since 2026-12-01 `whale-flow.yml` runs three times (21:41 UTC weekdays after the
-US close, 05:17 UTC daily, 12:47 UTC weekdays), each a full refresh that publishes the closes at its end, and
-`desk-live.yml` tries again hourly. Since 2026-12-01 US yields, real yields, breakevens and reverse repo are read from the US Treasury / NY Fed the same evening (`scripts/lib/fast-sources.mjs`; FRED repeats them a business day later and stays the fallback), a fourth run at 17:47 UTC catches US hours, and every date stamp lists its sources with their own dates and a link to check them (`srcLink` in `desk.js`; collectors write `src`). Credit spreads (ICE via FRED) still lag a day. If the
+live depends on a schedule. Since 2026-12-01 the on-time trigger is outside GitHub: a cron-job.org job ("Desk
+refresh", Nathan's account) calls `whale-flow.yml`'s workflow_dispatch at 06:45, 13:45, 18:45 and 22:45
+Europe/Berlin, with a fine-grained GitHub token limited to Actions on this repo. The token expires about
+2026-12-01 + 1 year: renew it on GitHub and paste the new one into the job's Authorization header, then Test run
+(204 = fine). GitHub's own schedules stay as the backup (21:41 UTC weekdays after the US close, 05:17 UTC daily,
+12:47 and 17:47 UTC weekdays), each a full refresh that publishes the closes at its end, and `desk-live.yml`
+tries again hourly. Since 2026-12-01 US yields, real yields, breakevens and reverse repo are read from the US Treasury / NY Fed the same evening (`scripts/lib/fast-sources.mjs`; FRED repeats them a business day later and stays the fallback), a fourth run at 17:47 UTC catches US hours, and every date stamp lists its sources with their own dates and a link to check them (`srcLink` in `desk.js`; collectors write `src`). Credit spreads (ICE via FRED) still lag a day. If the
 published file predates yesterday's final close, pages flag the day change as approximate.
 
 The TradingView mini charts on Today are the only tick-live element.
