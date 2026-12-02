@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02T05:45:37.071Z",
+ "generatedAt": "2026-12-02T07:34:45.982Z",
  "lookbackYears": 3,
  "cotDate": "2026-11-24",
  "currencies": {
@@ -134,7 +134,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 926089,
+    "oiComb": 1101230,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 150562,
+      "comb": 173350,
+      "gap": 22788,
+      "gapSpark": [
+       25793,
+       23867,
+       28190,
+       24557,
+       28822,
+       14089,
+       13639,
+       15986,
+       26334,
+       25802,
+       23149,
+       22788
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -56223,
+      "comb": -82591,
+      "gap": -26368,
+      "gapSpark": [
+       -13096,
+       -23199,
+       -32111,
+       -43180,
+       -40514,
+       -24832,
+       -25298,
+       -27983,
+       -25471,
+       -26928,
+       -29304,
+       -26368
+      ]
+     }
+    ]
+   }
   },
   "GBP": {
    "key": "GBP",
@@ -267,7 +318,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 258288,
+    "oiComb": 289681,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": -99106,
+      "comb": -95684,
+      "gap": 3422,
+      "gapSpark": [
+       -214,
+       252,
+       2121,
+       3120,
+       2512,
+       -253,
+       -1566,
+       -866,
+       -2958,
+       148,
+       1858,
+       3422
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": 26908,
+      "comb": 17009,
+      "gap": -9899,
+      "gapSpark": [
+       5734,
+       -180,
+       -6720,
+       -9983,
+       -6369,
+       2752,
+       5558,
+       2821,
+       6023,
+       1091,
+       -5060,
+       -9899
+      ]
+     }
+    ]
+   }
   },
   "JPY": {
    "key": "JPY",
@@ -400,7 +502,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 477275,
+    "oiComb": 508593,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 90546,
+      "comb": 91678,
+      "gap": 1132,
+      "gapSpark": [
+       1212,
+       976,
+       869,
+       327,
+       954,
+       705,
+       666,
+       436,
+       1315,
+       776,
+       855,
+       1132
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -7682,
+      "comb": -13909,
+      "gap": -6227,
+      "gapSpark": [
+       -4157,
+       -3101,
+       -2951,
+       -2648,
+       -5336,
+       -4147,
+       -2708,
+       -4594,
+       -6396,
+       -7058,
+       -5755,
+       -6227
+      ]
+     }
+    ]
+   }
   },
   "CHF": {
    "key": "CHF",
@@ -533,7 +686,58 @@
      ]
     }
    ],
-   "squeeze": "fast money short against real money long"
+   "squeeze": "fast money short against real money long",
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 145682,
+    "oiComb": 160756,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": -9554,
+      "comb": -9554,
+      "gap": 0,
+      "gapSpark": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -16802,
+      "comb": -18502,
+      "gap": -1700,
+      "gapSpark": [
+       -528,
+       -1700,
+       -2163,
+       -3022,
+       -3960,
+       -2459,
+       -3323,
+       -2441,
+       -2060,
+       -1133,
+       -1883,
+       -1700
+      ]
+     }
+    ]
+   }
   },
   "CAD": {
    "key": "CAD",
@@ -666,7 +870,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 395468,
+    "oiComb": 437104,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 8991,
+      "comb": 9979,
+      "gap": 988,
+      "gapSpark": [
+       -125,
+       540,
+       1288,
+       1632,
+       1570,
+       15,
+       -1231,
+       -1272,
+       -1881,
+       245,
+       1053,
+       988
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -71797,
+      "comb": -75127,
+      "gap": -3330,
+      "gapSpark": [
+       -1404,
+       -2382,
+       -2262,
+       -2875,
+       -3095,
+       -1547,
+       -1676,
+       -205,
+       1013,
+       -2007,
+       -3329,
+       -3330
+      ]
+     }
+    ]
+   }
   },
   "AUD": {
    "key": "AUD",
@@ -799,7 +1054,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 490923,
+    "oiComb": 523068,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": -177281,
+      "comb": -176943,
+      "gap": 338,
+      "gapSpark": [
+       -397,
+       8,
+       125,
+       126,
+       119,
+       -244,
+       -326,
+       -499,
+       -186,
+       -96,
+       174,
+       338
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": 35980,
+      "comb": 23902,
+      "gap": -12078,
+      "gapSpark": [
+       -1400,
+       -1836,
+       -3042,
+       -5478,
+       -5222,
+       -5613,
+       -4891,
+       -4487,
+       -6574,
+       -9624,
+       -11837,
+       -12078
+      ]
+     }
+    ]
+   }
   },
   "NZD": {
    "key": "NZD",
@@ -932,7 +1238,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 170016,
+    "oiComb": 170945,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": -51610,
+      "comb": -51610,
+      "gap": 0,
+      "gapSpark": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -21072,
+      "comb": -21334,
+      "gap": -262,
+      "gapSpark": [
+       -742,
+       -553,
+       -429,
+       -388,
+       -427,
+       -183,
+       -168,
+       -168,
+       -196,
+       -148,
+       -267,
+       -262
+      ]
+     }
+    ]
+   }
   },
   "USD": {
    "key": "USD",
@@ -1024,7 +1381,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": null,
+    "oiComb": null,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": -4.21,
+      "comb": -7.78,
+      "gap": -3.57,
+      "gapSpark": [
+       -3.79,
+       -3.58,
+       -4.38,
+       -3.89,
+       -4.46,
+       -1.99,
+       -1.73,
+       -2.07,
+       -3.39,
+       -3.7,
+       -3.49,
+       -3.57
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": 12.33,
+      "comb": 18.53,
+      "gap": 6.19,
+      "gapSpark": [
+       2.08,
+       4.2,
+       6.12,
+       8.22,
+       7.85,
+       4.46,
+       4.27,
+       4.75,
+       4.28,
+       5.23,
+       6.22,
+       6.19
+      ]
+     }
+    ]
+   }
   }
  },
  "markets": [
@@ -1161,7 +1569,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 340451,
+    "oiComb": 397704,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 88059,
+      "comb": 89458,
+      "gap": 1399,
+      "gapSpark": [
+       -1323,
+       -909,
+       -2028,
+       -2181,
+       -131,
+       -231,
+       626,
+       702,
+       743,
+       1080,
+       1667,
+       1399
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -3576,
+      "comb": -2306,
+      "gap": 1270,
+      "gapSpark": [
+       4118,
+       3667,
+       5675,
+       4884,
+       4962,
+       4270,
+       444,
+       687,
+       257,
+       -176,
+       -143,
+       1270
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "SPX",
@@ -1296,7 +1755,58 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 2213110,
+    "oiComb": 3351814,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 918803,
+      "comb": 908206,
+      "gap": -10597,
+      "gapSpark": [
+       -6673,
+       -7021,
+       -1758,
+       -5004,
+       -4946,
+       -5555,
+       -9555,
+       -8634,
+       -13145,
+       -6804,
+       -6000,
+       -10597
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -216622,
+      "comb": -197038,
+      "gap": 19584,
+      "gapSpark": [
+       25444,
+       23374,
+       20495,
+       18310,
+       19209,
+       19622,
+       24195,
+       27132,
+       21624,
+       18544,
+       14643,
+       19584
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "VIX",
@@ -1431,7 +1941,58 @@
      ]
     }
    ],
-   "squeeze": "fast money short against real money long"
+   "squeeze": "fast money short against real money long",
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 357608,
+    "oiComb": 357636,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 46455,
+      "comb": 46455,
+      "gap": 0,
+      "gapSpark": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -54477,
+      "comb": -54477,
+      "gap": 0,
+      "gapSpark": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "UST10",
@@ -1566,7 +2127,58 @@
      ]
     }
    ],
-   "squeeze": "fast money short against real money long"
+   "squeeze": "fast money short against real money long",
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 6595402,
+    "oiComb": 7686793,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 3333092,
+      "comb": 3363676,
+      "gap": 30584,
+      "gapSpark": [
+       45512,
+       89650,
+       92763,
+       -12366,
+       -13718,
+       17261,
+       30241,
+       23315,
+       30696,
+       16495,
+       72591,
+       30584
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -2566916,
+      "comb": -2583920,
+      "gap": -17004,
+      "gapSpark": [
+       -3215,
+       -39022,
+       -49111,
+       -25238,
+       -18802,
+       -46538,
+       -106040,
+       -49371,
+       -22393,
+       -68470,
+       -90394,
+       -17004
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "UST2",
@@ -1701,7 +2313,58 @@
      ]
     }
    ],
-   "squeeze": "fast money long against real money short"
+   "squeeze": "fast money long against real money short",
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 4184219,
+    "oiComb": 4284671,
+    "groups": [
+     {
+      "key": "assetMgr",
+      "name": "Asset managers",
+      "role": "slow",
+      "fut": 1626939,
+      "comb": 1628056,
+      "gap": 1117,
+      "gapSpark": [
+       5905,
+       13589,
+       3268,
+       175,
+       1207,
+       2102,
+       2432,
+       2869,
+       -2947,
+       633,
+       5338,
+       1117
+      ]
+     },
+     {
+      "key": "levFunds",
+      "name": "Leveraged funds",
+      "role": "fast",
+      "fut": -1144896,
+      "comb": -1148061,
+      "gap": -3165,
+      "gapSpark": [
+       -14641,
+       -27069,
+       -6368,
+       -4275,
+       -9283,
+       -7924,
+       -5164,
+       1962,
+       6029,
+       -10883,
+       -7655,
+       -3165
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "GOLD",
@@ -1836,7 +2499,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 373563,
+    "oiComb": 521746,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": 101411,
+      "comb": 100524,
+      "gap": -887,
+      "gapSpark": [
+       4576,
+       3944,
+       3945,
+       4100,
+       3833,
+       3990,
+       4479,
+       1842,
+       683,
+       2065,
+       1328,
+       -887
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "SILVER",
@@ -1971,7 +2663,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 116578,
+    "oiComb": 135278,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": -915,
+      "comb": -2763,
+      "gap": -1848,
+      "gapSpark": [
+       -210,
+       -492,
+       -293,
+       124,
+       80,
+       116,
+       241,
+       -419,
+       -1370,
+       -1386,
+       -1263,
+       -1848
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "COPPER",
@@ -2106,7 +2827,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 293181,
+    "oiComb": 313530,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": 23581,
+      "comb": 23148,
+      "gap": -433,
+      "gapSpark": [
+       -137,
+       435,
+       127,
+       651,
+       331,
+       112,
+       319,
+       -143,
+       -446,
+       -562,
+       -1345,
+       -433
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "PLATINUM",
@@ -2241,7 +2991,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 103594,
+    "oiComb": 107243,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": -3054,
+      "comb": -2581,
+      "gap": 473,
+      "gapSpark": [
+       -120,
+       210,
+       -139,
+       -189,
+       -358,
+       -21,
+       26,
+       107,
+       207,
+       -154,
+       410,
+       473
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "WTI",
@@ -2376,7 +3155,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 1823549,
+    "oiComb": 2317527,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": 11914,
+      "comb": 57564,
+      "gap": 45650,
+      "gapSpark": [
+       27608,
+       30489,
+       40760,
+       43324,
+       50893,
+       62191,
+       65719,
+       68643,
+       63575,
+       44870,
+       45005,
+       45650
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "BRENT",
@@ -2511,7 +3319,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 218964,
+    "oiComb": 261455,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": 4754,
+      "comb": 3445,
+      "gap": -1309,
+      "gapSpark": [
+       -553,
+       -655,
+       -583,
+       -615,
+       -946,
+       -1276,
+       -1690,
+       -1080,
+       -1035,
+       -958,
+       -1408,
+       -1309
+      ]
+     }
+    ]
+   }
   },
   {
    "key": "NATGAS",
@@ -2646,7 +3483,36 @@
      ]
     }
    ],
-   "squeeze": null
+   "squeeze": null,
+   "options": {
+    "date": "2026-11-24",
+    "oiFut": 1570129,
+    "oiComb": 1586616,
+    "groups": [
+     {
+      "key": "managedMoney",
+      "name": "Managed money",
+      "role": "fast",
+      "fut": -240300,
+      "comb": -239952,
+      "gap": 348,
+      "gapSpark": [
+       65,
+       181,
+       -85,
+       -50,
+       -144,
+       325,
+       561,
+       853,
+       864,
+       137,
+       69,
+       348
+      ]
+     }
+    ]
+   }
   }
  ],
  "jpyFlows": {

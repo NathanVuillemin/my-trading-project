@@ -7,6 +7,9 @@
 //                                   leveraged funds (fast, squeeze-prone), dealers (hedging flow, not a view).
 //   CFTC disaggregated (72hh-3qpy)  commodities: managed money (speculative) and producers/merchants (the
 //                                   physical side, hedging by nature).
+//   CFTC TFF combined (yw9f-hn96)   same groups, futures + options (options delta-adjusted). Read only as the
+//   CFTC disagg combined (kh3c-gbw2)  options gap beside the futures-only net: index, tags and squeeze stay
+//                                   futures-only, so the hedging/conviction reads do not change.
 //   Japan MoF weekly flows          Japanese buying of foreign bonds and stocks, foreigners buying Japan.
 //                                   Real-money JPY flow that futures do not show.
 //   Yahoo daily closes              only to put the seven currency legs into dollars for the derived USD line.
@@ -31,6 +34,9 @@ const OUT = arg('out', join(__dir, '..', 'dashboard', 'desk', 'data', 'positioni
 
 const TFF = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json';
 const DISAGG = 'https://publicreporting.cftc.gov/resource/72hh-3qpy.json';
+// Combined twins: same columns, futures + delta-adjusted options.
+const URLS = { tff: TFF, disagg: DISAGG };
+const URLS_COMB = { tff: 'https://publicreporting.cftc.gov/resource/yw9f-hn96.json', disagg: 'https://publicreporting.cftc.gov/resource/kh3c-gbw2.json' };
 const MOF = 'https://www.mof.go.jp/policy/international_policy/reference/itn_transactions_in_securities/week.csv';
 const UA = { 'User-Agent': 'Mozilla/5.0 (my-trading-project desk)' };
 const num = (v) => { const n = +String(v ?? '').replace(/[,\s]/g, ''); return Number.isFinite(n) ? n : 0; };
@@ -81,11 +87,11 @@ const warns = [];
 const since = new Date(Date.now() - (YEARS * 365 + 60) * 864e5).toISOString().slice(0, 10);
 const lookback = YEARS * 52;
 
-async function cot(report, name) {
+async function cot(report, name, combined = false) {
   const where = `market_and_exchange_names='${name.replace(/'/g, "''")}' AND report_date_as_yyyy_mm_dd>'${since}'`;
-  const url = `${report === 'tff' ? TFF : DISAGG}?$where=${encodeURIComponent(where)}&$order=${encodeURIComponent('report_date_as_yyyy_mm_dd ASC')}&$limit=500`;
+  const url = `${(combined ? URLS_COMB : URLS)[report]}?$where=${encodeURIComponent(where)}&$order=${encodeURIComponent('report_date_as_yyyy_mm_dd ASC')}&$limit=500`;
   const rows = await getJson(url);
-  if (!rows.length) { warns.push(`CFTC: no rows for "${name}" (${report}); renamed or delisted?`); return null; }
+  if (!rows.length) { warns.push(`CFTC: no rows for "${name}" (${report}${combined ? ' combined' : ''}); renamed or delisted?`); return null; }
   return rows.map((r) => {
     const o = { date: String(r.report_date_as_yyyy_mm_dd).slice(0, 10), oi: num(r.open_interest_all) };
     for (const g of GROUPS[report]) o[g.key] = num(r[g.long]) - num(r[g.short]);
@@ -136,6 +142,24 @@ function squeeze(groups) {
   if (slow.index >= 75 && fast.index <= 25) return 'fast money short against real money long';
   if (slow.index <= 25 && fast.index >= 75) return 'fast money long against real money short';
   return null;
+}
+
+// Options exposure: combined (futures + delta-adjusted options) net minus futures-only net, per conviction group,
+// on the latest week both reports share. Hedging groups are left out, as for the tags.
+function optionsBlock(fut, comb, meta, dp = 0) {
+  if (!fut || !comb) return null;
+  const c = new Map(comb.map((r) => [r.date, r]));
+  const j = fut.filter((r) => c.has(r.date)).map((r) => ({ f: r, c: c.get(r.date) }));
+  if (!j.length) return null;
+  const last = j[j.length - 1];
+  return {
+    date: last.f.date, oiFut: last.f.oi || null, oiComb: last.c.oi || null,
+    groups: meta.filter((g) => g.role !== 'hedging').map((g) => ({
+      key: g.key, name: g.name, role: g.role,
+      fut: round(last.f[g.key], dp), comb: round(last.c[g.key], dp), gap: round(last.c[g.key] - last.f[g.key], dp),
+      gapSpark: j.slice(-12).map((x) => round(x.c[g.key] - x.f[g.key], dp)),
+    })),
+  };
 }
 
 // ---------- Yahoo closes for the USD conversion ----------
@@ -199,7 +223,7 @@ async function mofFlows() {
 // ---------- run ----------
 const out = { generatedAt: new Date().toISOString(), lookbackYears: YEARS, cotDate: null, currencies: {}, markets: [], jpyFlows: null, warns };
 
-const fxSeries = {};
+const fxSeries = {}, fxComb = {};
 for (const f of FX) {
   try {
     const s = await cot('tff', f.name);
@@ -208,6 +232,11 @@ for (const f of FX) {
     const groups = GROUPS.tff.map((g) => groupStats(s, g.key, g));
     out.currencies[f.key] = { key: f.key, derived: false, market: f.name, date: s[s.length - 1].date, oi: s[s.length - 1].oi, groups, squeeze: squeeze(groups) };
   } catch (e) { warns.push(`CFTC ${f.key}: ${e.message}`); }
+  if (!fxSeries[f.key]) continue;
+  try {
+    fxComb[f.key] = await cot('tff', f.name, true);
+    out.currencies[f.key].options = optionsBlock(fxSeries[f.key], fxComb[f.key], GROUPS.tff);
+  } catch (e) { warns.push(`CFTC ${f.key} combined: ${e.message}`); }
 }
 
 // USD: the dollar side of the seven legs, in dollars. Long EUR futures = short USD, so USD net = -sum.
@@ -216,16 +245,20 @@ try {
   for (const f of FX) { if (fxSeries[f.key]) { px[f.key] = await usdPerUnit(f); if (!px[f.key]) throw new Error(`no Yahoo closes for ${f.yahoo}`); } }
   const legs = FX.filter((f) => fxSeries[f.key]);
   if (legs.length < 7) throw new Error(`only ${legs.length} of 7 legs`);
-  const dates = fxSeries.EUR.map((s) => s.date).filter((d) => legs.every((f) => fxSeries[f.key].some((s) => s.date === d)));
-  const usd = dates.map((date) => {
-    const o = { date, oi: 0 };
-    for (const g of ['assetMgr', 'levFunds']) {
-      o[g] = -legs.reduce((sum, f) => { const row = fxSeries[f.key].find((s) => s.date === date); return sum + row[g] * f.size * priceOn(px[f.key], date); }, 0) / 1e9;
-    }
-    return o;
-  });
+  const usdOf = (series) => {
+    const dates = series.EUR.map((s) => s.date).filter((d) => legs.every((f) => series[f.key].some((s) => s.date === d)));
+    return dates.map((date) => {
+      const o = { date, oi: 0 };
+      for (const g of ['assetMgr', 'levFunds']) {
+        o[g] = -legs.reduce((sum, f) => { const row = series[f.key].find((s) => s.date === date); return sum + row[g] * f.size * priceOn(px[f.key], date); }, 0) / 1e9;
+      }
+      return o;
+    });
+  };
+  const usd = usdOf(fxSeries);
   const groups = GROUPS.tff.slice(0, 2).map((g) => ({ ...groupStats(usd, g.key, g), shareOfOi: null, net: round(usd[usd.length - 1][g.key], 2), chg1w: round(usd[usd.length - 1][g.key] - usd[usd.length - 2][g.key], 2) }));
-  out.currencies.USD = { key: 'USD', derived: true, unit: 'USD bn', market: 'Derived: dollar side of the seven CME currency futures, converted at each week\'s close', date: usd[usd.length - 1].date, groups, squeeze: squeeze(groups) };
+  const options = legs.every((f) => fxComb[f.key]) ? optionsBlock(usd, usdOf(fxComb), GROUPS.tff, 2) : null;
+  out.currencies.USD = { key: 'USD', derived: true, unit: 'USD bn', market: 'Derived: dollar side of the seven CME currency futures, converted at each week\'s close', date: usd[usd.length - 1].date, groups, squeeze: squeeze(groups), options };
 } catch (e) { warns.push(`USD derived line: ${e.message}`); }
 
 for (const m of MARKETS) {
@@ -233,7 +266,9 @@ for (const m of MARKETS) {
     const s = await cot(m.report, m.name);
     if (!s) continue;
     const groups = GROUPS[m.report].map((g) => groupStats(s, g.key, g));
-    out.markets.push({ key: m.key, label: m.label, group: m.group, report: m.report, market: m.name, date: s[s.length - 1].date, oi: s[s.length - 1].oi, groups, squeeze: squeeze(groups) });
+    let options = null;
+    try { options = optionsBlock(s, await cot(m.report, m.name, true), GROUPS[m.report]); } catch (e) { warns.push(`CFTC ${m.key} combined: ${e.message}`); }
+    out.markets.push({ key: m.key, label: m.label, group: m.group, report: m.report, market: m.name, date: s[s.length - 1].date, oi: s[s.length - 1].oi, groups, squeeze: squeeze(groups), options });
   } catch (e) { warns.push(`CFTC ${m.key}: ${e.message}`); }
 }
 
@@ -250,6 +285,7 @@ writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 const line = (k, x) => `${k.padEnd(9)} ${x.groups.map((g) => `${g.name.split(' ')[0]} ${String(g.index).padStart(3)} ${(g.tag || '-').padEnd(15)}`).join(' ')}${x.squeeze ? '  SQUEEZE: ' + x.squeeze : ''}`;
 console.log(`COT report of ${out.cotDate}, index over ${YEARS}y`);
 for (const [k, c] of Object.entries(out.currencies)) console.log(line(k, c));
+for (const [k, c] of Object.entries(out.currencies)) if (c.options) console.log(`${k.padEnd(9)} options gap ${c.options.groups.map((g) => `${g.name.split(' ')[0]} fut ${g.fut} comb ${g.comb} gap ${g.gap}`).join(' | ')}`);
 for (const m of out.markets) console.log(line(m.key, m));
 if (out.jpyFlows) for (const l of out.jpyFlows.lines) console.log(`MoF ${l.label.padEnd(36)} week ${l.week} 4w ${l.sum4w} idx ${l.index}`);
 if (warns.length) console.log('Warnings:\n  ' + warns.join('\n  '));

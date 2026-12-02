@@ -1836,6 +1836,40 @@ function posTrend(x) {
 }
 const posLegend = (x) => posPair(x).map((g) => `<span class="pos-key"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">${posMarker(g.role, 6, 6, 4.5, `fill="${POS_ROLE[g.role].color}"`)}</svg>${esc(g.name)} <b class="num">${g.index}</b> ${posTagPill(g.tag, g.net)}</span>`).join('');
 const posSqueeze = (x) => (x?.squeeze ? `<div class="small warn-t">Squeeze risk: ${esc(x.squeeze)}</div>` : '');
+// Futures only vs futures + options (CFTC combined report, options delta-adjusted), per conviction group.
+// Outline bar = futures-only net, solid bar = combined net, both from the zero line. Right: options gap (combined
+// minus futures) as a number and its last 12 weeks. Scale is per card, so compare bar lengths within one card only.
+function posOptions(x) {
+  const o = x?.options, gs = (o?.groups || []).filter((g) => POS_ROLE[g.role]);
+  if (!gs.length) return '';
+  const bn = x.unit === 'USD bn';
+  const fmt = (v) => { const a = Math.abs(v), s = v > 0 ? '+' : v < 0 ? '−' : ''; return bn ? `${s}$${a.toFixed(1)}bn` : `${s}${a >= 1000 ? (a / 1000).toFixed(a >= 1e5 ? 0 : 1) + 'k' : a}`; };
+  const W = 300, L = 14, R = 214, M = (L + R) / 2, rh = 22;
+  const max = Math.max(...gs.flatMap((g) => [Math.abs(g.fut), Math.abs(g.comb)]), 1e-9);
+  const X = (v) => M + (v / max) * (M - L);
+  const rows = gs.map((g, i) => {
+    const c = POS_ROLE[g.role].color, y = 4 + i * rh;
+    const bar = (v, yy, solid) => `<rect x="${Math.min(M, X(v))}" y="${yy}" width="${Math.max(Math.abs(X(v) - M), 1.5)}" height="6" rx="1.5" ${solid ? `fill="${c}"` : `fill="none" stroke="${c}" stroke-width="1.2"`}/>`;
+    const sp = g.gapSpark || [], sm = Math.max(...sp.map(Math.abs), 1e-9), sx = (k) => 262 + (36 * k) / Math.max(sp.length - 1, 1), sy = (v) => y + 13 - (v / sm) * 6;
+    const spark = sp.length > 1 ? `<line x1="262" x2="298" y1="${y + 13}" y2="${y + 13}" stroke="var(--line)"/><polyline fill="none" stroke="${c}" stroke-width="1.3" points="${sp.map((v, k) => `${sx(k).toFixed(1)},${sy(v).toFixed(1)}`).join(' ')}"/>` : '';
+    return `${posMarker(g.role, 6, y + 7, 4, `fill="${c}"`)}${bar(g.fut, y, false)}${bar(g.comb, y + 8, true)}
+      <text x="258" y="${y + 11}" text-anchor="end" class="g-num" fill="${c}">${fmt(g.gap)}</text>${spark}`;
+  }).join('');
+  const H = 4 + gs.length * rh + 10;
+  const title = gs.map((g) => `${g.name}: futures ${fmt(g.fut)}, with options ${fmt(g.comb)}, options ${fmt(g.gap)}`).join('; ');
+  // Plain-words read of what options do to each group's position.
+  const read = gs.map((g) => {
+    const w = !g.gap ? 'no options exposure' : Math.sign(g.comb) !== Math.sign(g.fut) && g.fut ? 'options flip the side' : Math.abs(g.comb) > Math.abs(g.fut) ? 'options add to the position' : 'options trim the position';
+    return `${g.name}: ${w}`;
+  }).join(' · ');
+  return `<div class="pos-opt"><div class="small faint">Futures vs futures + options · ${bn ? 'USD bn' : 'contracts'} · ${esc(fmtDate(o.date))}</div>
+    <svg class="pos-gauge" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>
+    <line x1="${M}" x2="${M}" y1="2" y2="${H - 10}" stroke="var(--faint)"/>${rows}
+    <text x="${L}" y="${H - 1}" class="g-axis">short</text><text x="${M}" y="${H - 1}" text-anchor="middle" class="g-axis">0</text><text x="${R}" y="${H - 1}" text-anchor="end" class="g-axis">long</text>
+    <text x="280" y="${H - 1}" text-anchor="middle" class="g-axis">gap, 12 wk</text></svg>
+    <div class="small faint">${esc(read)}</div></div>`;
+}
+
 // One card per currency or market: name, gauge, trend, legend.
 const posCard = (title, x, sub = '') => `<div class="pos-card"><div class="pos-card-head"><b>${title}</b>${sub ? ` <span class="small faint">${sub}</span>` : ''}</div>
   ${posGauge(x)}${posTrend(x)}<div class="pos-legend">${posLegend(x)}</div>${posSqueeze(x)}</div>`;
@@ -1929,8 +1963,8 @@ render.positioning = async (main) => {
   // ---- currencies: one card each, longest asset-manager positioning first ----
   const ccyRows = CCYS.filter((c) => C[c]).sort((a, b) => (grp(C[b], 'slow')?.index ?? 0) - (grp(C[a], 'slow')?.index ?? 0));
   const dealerLine = (x) => { const d = grp(x, 'hedging'); return d ? `<div class="small faint">Dealers ${d.index} (hedging, not a view)</div>` : ''; };
-  const ccyPanel = panel('Currencies', `<div class="pos-grid">${ccyRows.map((c) => posCard(`<span class="ccy">${c}</span>`, C[c], C[c].derived ? 'derived from the seven' : '').replace(/<\/div>$/, `${dealerLine(C[c])}</div>`)).join('')}</div>
-    <p class="small faint">● asset managers (slow, real money) · ◆ leveraged funds (fast money). Hollow marker: 4 weeks ago. Shaded ends: crowded. USD has no futures contract of its own in the COT data: its line is the dollar side of the seven currency futures, converted to dollars at each week's close.</p>`, null, '', pos.cotDate);
+  const ccyPanel = panel('Currencies', `<div class="pos-grid">${ccyRows.map((c) => posCard(`<span class="ccy">${c}</span>`, C[c], C[c].derived ? 'derived from the seven' : '').replace(/<\/div>$/, `${dealerLine(C[c])}${posOptions(C[c])}</div>`)).join('')}</div>
+    <p class="small faint">● asset managers (slow, real money) · ◆ leveraged funds (fast money). Hollow marker: 4 weeks ago. Shaded ends: crowded. Futures vs futures + options: outline bar is the futures-only net, solid bar adds options (CFTC combined report, delta-adjusted); the number is the gap, i.e. the options book. USD has no futures contract of its own in the COT data: its line is the dollar side of the seven currency futures, converted to dollars at each week's close.</p>`, null, '', pos.cotDate);
 
   // ---- JPY flows: diverging bars, last 4 weeks, coloured by what they do to the yen ----
   const jf = pos.jpyFlows;
@@ -1962,7 +1996,7 @@ render.positioning = async (main) => {
 
   // ---- all markets: cards grouped by kind ----
   const kinds = [...new Set((pos.markets || []).map((m) => m.group))];
-  const marketsPanel = panel('Markets', kinds.map((k) => `<div class="small muted pos-kind">${esc(k)}</div><div class="pos-grid">${(pos.markets || []).filter((m) => m.group === k).map((m) => posCard(esc(m.label), m, m.report === 'disagg' ? 'managed money only: commodities have no asset-manager split' : '')).join('')}</div>`).join(''), null, '', (pos.markets || []).map((m) => sd(m.date, 'cftc')));
+  const marketsPanel = panel('Markets', kinds.map((k) => `<div class="small muted pos-kind">${esc(k)}</div><div class="pos-grid">${(pos.markets || []).filter((m) => m.group === k).map((m) => posCard(esc(m.label), m, m.report === 'disagg' ? 'managed money only: commodities have no asset-manager split' : '').replace(/<\/div>$/, `${posOptions(m)}</div>`)).join('')}</div>`).join(''), null, '', (pos.markets || []).map((m) => sd(m.date, 'cftc')));
 
   main.innerHTML = head('Positioning', `How capital is positioned in my currencies, my pairs and the markets my ideas touch. CFTC report of ${esc(fmtDate(pos.cotDate))} (Tuesday snapshot, released the Friday after). Each number is where that group's net position sits in its own ${pos.lookbackYears}-year range: 0 is the shortest it has been, 100 the longest.`,
       `<span class="pill ${ageDays > 11 ? 'warn' : 'flat'}">COT ${ageDays} days old</span>`) +
@@ -1975,6 +2009,7 @@ render.positioning = async (main) => {
       <li><b>Squeeze risk</b>: fast money at one extreme (25 or lower, or 75 or higher) while real money sits at the other.</li>
       <li><b>Hedging groups</b> (dealers, producers, swap dealers) take the other side of flow by obligation. Their extremes mark size, not a crowd, so they carry no tag.</li>
       <li>For commodities the disaggregated report is used; for currencies and financials the TFF report. Legacy "commercials" are never used for currencies: they mix dealer hedging with real money.</li>
+      <li><b>Futures vs futures + options</b>: the CFTC combined report adds options, delta-adjusted, to the same groups. The gap is how much of a group's view sits in options. Indexes, tags and squeeze flags stay on futures only.</li>
       <li>Not here: CME daily open interest (CME blocks automated access) and retail sentiment (no open source found).</li>
     </ul></section>`;
 };

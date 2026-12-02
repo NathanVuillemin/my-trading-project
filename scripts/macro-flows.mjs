@@ -36,8 +36,15 @@ const OUT_DIR = join(__dir, '..', 'data', 'macro-flows');
 //                       dealers (hedging flow, not opinion) with real money, so reading it
 //                       as conviction is misleading. Asset managers vs leveraged funds is
 //                       the meaningful split there.
+// Each also has a Combined twin (futures + options, options delta-adjusted), same columns:
+//   legacy combined (jun7-fc8e), TFF combined (yw9f-hn96). Disaggregated futures-only is 72hh-3qpy,
+//   combined kh3c-gbw2; this script uses neither (desk-positioning.mjs does).
+// Combined is attached as `combined` beside each market (net, gap vs futures-only = options exposure).
+// Roles, indexes, conviction extremes and hedging zones stay on futures-only, so the reads do not change.
 const COT_LEGACY = 'https://publicreporting.cftc.gov/resource/6dca-aqww.json';
 const COT_TFF = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json';
+const COT_LEGACY_COMB = 'https://publicreporting.cftc.gov/resource/jun7-fc8e.json';
+const COT_TFF_COMB = 'https://publicreporting.cftc.gov/resource/yw9f-hn96.json';
 const CM = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); if (i === -1) return d; const v = process.argv[i + 1]; return v && !v.startsWith('--') ? v : true; };
@@ -85,7 +92,9 @@ function percentile(arr, v) {
 
 // FX and index futures read from TFF; everything else from the legacy report.
 const reportFor = (cls) => (cls === 'FX' || cls === 'INDEX') ? 'tff' : 'legacy';
-const urlFor = (report) => report === 'tff' ? COT_TFF : COT_LEGACY;
+const urlFor = (report, combined = false) => report === 'tff'
+  ? (combined ? COT_TFF_COMB : COT_TFF)
+  : (combined ? COT_LEGACY_COMB : COT_LEGACY);
 
 async function resolveMarkets() {
   const since = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
@@ -112,10 +121,13 @@ async function fetchCot(mkt, years) {
   // ampersand, "COPPER- #1" a hash. encodeURI leaves both intact and the query silently
   // truncates, so the parameter value must be encodeURIComponent'd individually.
   const where = `market_and_exchange_names='${mkt.name.replace(/'/g, "''")}' AND report_date_as_yyyy_mm_dd>'${since}'`;
-  const url = `${urlFor(mkt.report)}?$where=${encodeURIComponent(where)}`
+  const q = `?$where=${encodeURIComponent(where)}`
     + `&$order=${encodeURIComponent('report_date_as_yyyy_mm_dd DESC')}&$limit=400`;
-  const rows = await jget(url);
+  const rows = await jget(urlFor(mkt.report) + q);
   if (!rows.length) return null;
+  // Combined twin; a market with no listed options simply has no rows there.
+  let combRows = [];
+  try { combRows = await jget(urlFor(mkt.report, true) + q); } catch { /* reported as combined: null */ }
 
   // Every trader category is tagged by what its flow MEANS, because the two kinds of
   // information are read completely differently:
@@ -145,11 +157,13 @@ async function fetchCot(mkt, years) {
       { key: 'small', name: 'small traders', role: 'noise', long: 'nonrept_positions_long_all', short: 'nonrept_positions_short_all' },
     ];
 
-  const series = rows.map(r => {
+  const toSeries = (rs) => rs.map(r => {
     const o = { date: String(r.report_date_as_yyyy_mm_dd).slice(0, 10), oi: num(r.open_interest_all) };
     for (const g of GROUPS) o[g.key] = num(r[g.long]) - num(r[g.short]);
     return o;
   });
+  const series = toSeries(rows);
+  const comb = toSeries(combRows);
 
   const latest = series[0], prev = series[1] || null;
   const groups = GROUPS.map(g => ({
@@ -167,12 +181,24 @@ async function fetchCot(mkt, years) {
   const slow = pick('conviction-slow') || pick('hedging-informed');
   const fast = pick('conviction-fast');
 
+  // Futures + options for the same week. gap = combined − futures-only = delta-adjusted options exposure.
+  const cLatest = comb.find(s => s.date === latest.date) || null;
+  const combined = !cLatest ? null : {
+    date: cLatest.date, oi: cLatest.oi,
+    groups: GROUPS.map(g => ({
+      key: g.key, name: g.name, role: g.role,
+      net: cLatest[g.key], gap: cLatest[g.key] - latest[g.key],
+      index: percentile(comb.map(s => s[g.key]), cLatest[g.key]),
+    })),
+  };
+
   return {
     label: mkt.label, cls: mkt.cls, market: mkt.name, report: mkt.report,
     date: latest.date, weeks: series.length, oi: latest.oi,
     groups,
     // Convenience handles for the two readings.
     hedging: hedger, conviction: slow, fast,
+    combined,
     history: series.slice(0, 52).reverse().map(s => [s.date, s[GROUPS[0].key], s[GROUPS[1].key]]),
   };
 }
@@ -325,6 +351,16 @@ async function fetchExchangeFlows(assets = ['btc', 'eth']) {
       `${h.label.padEnd(13)} ${h.cls.padEnd(7)}${fmtK(h.net).padStart(12)}`
       + `${h.shareOfOi.toFixed(0).padStart(6)}%${String(h.index).padStart(6)}`
       + `${(h.change == null ? 'n/a' : fmtK(h.change)).padStart(11)}   ${h.building ? 'YES — adding fast' : ''}`);
+  }
+
+  // ---- 3. OPTIONS: combined (futures + delta-adjusted options) vs futures-only ----
+  console.log(`\n${line}\n3. OPTIONS — futures + options (delta-adjusted) vs futures-only net, gap = options\n${line}`);
+  console.log('market        cls        slow fut    slow comb       gap     fast fut    fast comb       gap');
+  for (const c of cot) {
+    if (!c.combined) { console.log(`${c.label.padEnd(13)} ${c.cls.padEnd(7)}  no combined report`); continue; }
+    const cg = (g) => g && c.combined.groups.find(x => x.key === g.key);
+    const cell = (g) => { const x = cg(g); return x ? `${fmtK(g.net).padStart(12)}${fmtK(x.net).padStart(13)}${fmtK(x.gap).padStart(10)}` : ''; };
+    console.log(`${c.label.padEnd(13)} ${c.cls.padEnd(7)}${cell(c.conviction)}${cell(c.fast)}`);
   }
 
   console.log(`\n${line}\nCRYPTO EXCHANGE FLOWS  (positive = coins LEAVING exchanges = accumulation)\n${line}`);
