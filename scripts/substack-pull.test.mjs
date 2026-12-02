@@ -1,7 +1,7 @@
 // Run: node --test scripts/substack-pull.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFeed, htmlToText } from './substack-pull.mjs';
+import { parseFeed, htmlToText, parseChatFeed } from './substack-pull.mjs';
 
 const item = ({ title, link, date, content, description = 'Sub' }) => `<item><title><![CDATA[${title}]]></title>` +
   `<description><![CDATA[${description}]]></description><link>${link}</link><guid isPermaLink="false">${link}</guid>` +
@@ -49,4 +49,28 @@ test('htmlToText drops attachment and subscribe boilerplate', () => {
   const html = '<p>Keep this.</p><div>Tearsheet FX</div><div>11.6MB ∙ PDF file</div><div>Download</div><div>Download</div>' +
     '<p>Thanks for reading! Subscribe for free to receive new posts and support my work.</p><p>And this.</p>';
   assert.equal(htmlToText(html), 'Keep this.\n\nTearsheet FX\n\nAnd this.');
+});
+
+const chatFeed = {
+  items: [
+    { type: 'chat', community_post: { id: 'aaa', created_at: '2026-12-02T15:19:14.067Z', publication_id: 1204819,
+      user_id: 131513700, user: { id: 131513700, name: 'Alfie Kerswell' },
+      body: 'a couple of things as we move into friday. equities are rallying with hike bets right now and the 2y is leading.' } },
+    { type: 'chat', community_post: { id: 'bbb', created_at: '2026-11-26T15:46:29.471Z', publication_id: 1204819,
+      user_id: 131513700, user: { id: 131513700, name: 'Alfie Kerswell' }, body: 'Happy thanksgiving to all who celebrate!' } },
+    { type: 'chat', community_post: { id: 'ccc', created_at: '2026-12-01T10:00:00.000Z', publication_id: 1204819,
+      user_id: 999, user: { id: 999, name: 'Someone Else' }, body: 'x'.repeat(300) } },
+    { type: 'note', comment: { id: 1, body: 'a note' } },
+  ],
+};
+
+test('parseChatFeed keeps the author\'s substantive chat threads only', () => {
+  const threads = parseChatFeed(chatFeed, { userId: 131513700, minChars: 80 });
+  assert.equal(threads.length, 1);
+  assert.deepEqual(
+    { id: threads[0].id, date: threads[0].date, url: threads[0].url },
+    { id: 'aaa', date: '2026-12-02', url: 'https://substack.com/chat/1204819/post/aaa' },
+  );
+  assert.match(threads[0].text, /^a couple of things/);
+  assert.equal(threads[0].time, '15:19');
 });

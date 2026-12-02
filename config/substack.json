@@ -1,19 +1,21 @@
 {
-  "_comment": "Substack authors tracked into the brain. Add one entry per author. slug = folder name under inbox/substack/ and the vault note folder.",
+  "_comment": "Substack authors tracked into the brain. Add one entry per author. slug = folder name under inbox/substack/ and the vault note folder. substackUserId (from <pub>/api/v1/archive publishedBylines) also pulls their Substack Chat threads.",
   "authors": [
     {
       "name": "Alfie Kerswell",
       "slug": "alfie-kerswell",
       "publication": "Market Macro Hub",
       "feed": "https://www.marketmacrohub.com/feed",
-      "focus": "Systematic macro models: rates (front end, curve, Fed path vs policy rules), equities, FX, commodities, positioning"
+      "focus": "Systematic macro models: rates (front end, curve, Fed path vs policy rules), equities, FX, commodities, positioning",
+      "substackUserId": 131513700
     },
     {
       "name": "Ozkar Meyssen",
       "slug": "ozkar-meyssen",
       "publication": "Ozkar Meyssen",
       "feed": "https://ozkarmeyssen.substack.com/feed",
-      "focus": "Cross-asset macro, Fed and central banks, market stress, FX majors"
+      "focus": "Cross-asset macro, Fed and central banks, market stress, FX majors",
+      "substackUserId": 419468567
     }
   ]
 }
