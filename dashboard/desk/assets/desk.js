@@ -1333,6 +1333,14 @@ const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commo
 const BIAS_FORM_GROUPS = [['currency', 'Currency'], ...BIAS_GROUPS];
 // The reasoning sections of a currency bias, in checklist order (keys of data/bias-checklist.json steps); 'week' is the watch field.
 const BIAS_SECTIONS = ['economy', 'bank', 'priced', 'drivers', 'positioning'];
+// The economy section is written under sub-headings (Nathan, 2026-12-02). Stored as entry.econ; sections.economy
+// keeps them joined into one text, so the rest of the desk reads it as before. 'other' = anything about the economy
+// the later sections do not cover (housing, trade, China...).
+const ECON_PARTS = [['growth', 'Growth'], ['labour', 'Labour'], ['inflation', 'Inflation'], ['other', 'Other']];
+const econText = (p) => ECON_PARTS.filter(([k]) => p?.[k]).map(([k, l]) => `${l}: ${p[k]}`).join('\n');
+// An entry written before the sub-headings has its economy text under Other, so nothing is lost.
+const econOf = (h) => h?.econ || (h?.sections?.economy ? { other: h.sections.economy } : {});
+const readEcon = (f) => Object.fromEntries(ECON_PARTS.map(([k]) => [k, f.querySelector(`[name="econ-${k}"]`)?.value.trim() || '']).filter(([, v]) => v));
 const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
 const BIAS_GAP = 4;                                    // suggest a pair when its two currencies' scores differ by this much
 const TIMEFRAMES = ['days', 'weeks', 'months'];
@@ -1430,8 +1438,13 @@ render.bias = async (main) => {
   const form = (b) => {
     const h = draft || b.history?.[0] || {}, group = draft?.group || b.group || 'currency', instrument = draft?.instrument ?? b.instrument ?? '';
     const ccy = CCYS.includes(instrument) ? instrument : '', secs = h.sections || {};
+    // Market Context's latest print for each economy sub-heading, as a prompt next to its box.
+    const mc = ccy ? card?.currencies?.[ccy]?.auto : null, econ = econOf(h);
+    const mcHint = (k) => { const e = mc?.[k]; return e ? `<span class="small faint">Market Context: ${esc(e.name)} <b>${esc(e.value)}</b> · ${esc(e.level)} · ${esc(e.dir)}</span>` : ''; };
+    const econBoxes = () => `<div class="bias-econ">${ECON_PARTS.map(([k, l]) => `<label class="bias-econ-part"><span class="bias-econ-h">${l} ${mcHint(k)}</span>
+      <textarea name="econ-${k}" rows="2" placeholder="${k === 'other' ? 'Anything else about this economy not covered below: housing, trade, China, fiscal...' : `${l}: level and direction, each number with its date.`}">${esc(econ[k] || '')}</textarea></label>`).join('')}</div>`;
     const sections = group !== 'currency' ? '' : BIAS_SECTIONS.map((k) => { const s = stepOf(k);
-      return `<div class="full bias-sec"><span class="bias-sec-q">${esc(s?.title || k)} · ${esc(s?.question || '')}</span><textarea name="sec-${k}" rows="2">${esc(secs[k] || '')}</textarea>${whereHtml(k, ccy)}</div>`; }).join('');
+      return `<div class="full bias-sec"><span class="bias-sec-q">${esc(s?.title || k)} · ${esc(s?.question || '')}</span>${k === 'economy' ? econBoxes() : `<textarea name="sec-${k}" rows="2">${esc(secs[k] || '')}</textarea>`}${whereHtml(k, ccy)}</div>`; }).join('');
     const legacy = group === 'currency' && h.text && !h.sections;
     return `<section class="panel ks-form" id="bias-form"><div class="panel-head"><h2>${b.id ? `Update bias · ${esc(b.instrument)}` : 'New bias'}</h2></div>
     <div class="form-grid">
@@ -1464,7 +1477,9 @@ render.bias = async (main) => {
         <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
         ${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}
         ${h.legs ? `<div class="small muted">Confirmed from ${legTxt(h.legs.base)} vs ${legTxt(h.legs.quote)}</div>` : ''}
-        ${h.sections ? `<dl class="bias-secs">${BIAS_SECTIONS.filter((k) => h.sections[k]).map((k) => `<dt>${esc(stepOf(k)?.title || k)}</dt><dd class="sc-view-text">${esc(h.sections[k])}</dd>`).join('')}${h.notes ? `<dt>Also</dt><dd class="sc-view-text">${esc(h.notes)}</dd>` : ''}</dl>` : `<p class="sc-view-text">${esc(h.text)}</p>`}
+        ${h.sections ? `<dl class="bias-secs">${BIAS_SECTIONS.filter((k) => h.sections[k]).map((k) => `<dt>${esc(stepOf(k)?.title || k)}</dt>${k === 'economy' && h.econ
+          ? `<dd class="bias-econ-view">${ECON_PARTS.filter(([p]) => h.econ[p]).map(([p, l]) => `<div><b>${l}</b><div class="sc-view-text">${esc(h.econ[p])}</div></div>`).join('')}</dd>`
+          : `<dd class="sc-view-text">${esc(h.sections[k])}</dd>`}`).join('')}${h.notes ? `<dt>Also</dt><dd class="sc-view-text">${esc(h.notes)}</dd>` : ''}</dl>` : `<p class="sc-view-text">${esc(h.text)}</p>`}
         ${h.watch ? `<p class="small bias-watch"><b>Watch:</b> ${esc(h.watch)}</p>` : ''}
         ${legs.some((l) => l.cb) ? `<details class="small"><summary class="muted">${legs.map((l) => l.c).join(' and ')} views now</summary><ul class="list">${legs.map(({ c, cb }) => { const x = cb?.history[0];
           return `<li><span class="ccy">${c}</span> ${x ? `<span class="pill ${BIAS_DIR[x.direction] || 'flat'}">${esc(x.direction)} ${convNum(x.conviction)}/5</span> <span class="grow">${esc(x.text)}${x.watch ? `<div class="faint">Watch: ${esc(x.watch)}</div>` : ''}</span>` : '<span class="faint">no bias yet</span>'}</li>`; }).join('')}</ul></details>` : ''}
@@ -1547,7 +1562,8 @@ render.bias = async (main) => {
     } else if (act === 'save') {
       const f = $('#bias-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
       const instrument = val('instrument').toUpperCase().replace(/[\s/]/g, ''), group = val('group'), notes = val('text');
-      const sections = group === 'currency' ? Object.fromEntries(BIAS_SECTIONS.map((k) => [k, f.querySelector(`[name="sec-${k}"]`)?.value.trim() || '']).filter(([, v]) => v)) : {};
+      const econ = group === 'currency' ? readEcon(f) : {};
+      const sections = group === 'currency' ? Object.fromEntries(BIAS_SECTIONS.map((k) => [k, k === 'economy' ? econText(econ) : f.querySelector(`[name="sec-${k}"]`)?.value.trim() || '']).filter(([, v]) => v)) : {};
       const hasSecs = Object.keys(sections).length > 0;
       // text stays the whole reasoning in one string, so every page that reads it keeps working.
       const text = hasSecs ? [...BIAS_SECTIONS.filter((k) => sections[k]).map((k) => `${stepOf(k)?.title || k}: ${sections[k]}`), notes].filter(Boolean).join('\n\n') : notes;
@@ -1555,6 +1571,7 @@ render.bias = async (main) => {
       if (group === 'currency' && !CCYS.includes(instrument)) { msg = `<span class="error">A currency bias is for one of ${CCYS.join(', ')}.</span>`; draw(); return; }
       const entry = { date: ymd(), direction: val('direction'), conviction: Number(val('conviction')), timeframe: val('timeframe'), text, watch: val('watch') };
       if (hasSecs) { entry.sections = sections; if (notes) entry.notes = notes; }
+      if (Object.keys(econ).length) entry.econ = econ;
       draft = null;
       // Updating a pair by hand counts as reviewing it: its legs are refreshed to today's currency views.
       if (group === 'pair' && isMajorPair(instrument)) entry.legs = { base: legOf(data.biases, instrument.slice(0, 3)), quote: legOf(data.biases, instrument.slice(3)) };
@@ -1568,8 +1585,9 @@ render.bias = async (main) => {
     // Sections hidden for a non-currency group keep what was typed, so switching back restores it.
     const cur = editing === 'new' ? preset : data.biases.find((x) => x.id === editing);
     const prev = draft?.sections || cur?.history?.[0]?.sections || {};
-    const sections = Object.fromEntries(BIAS_SECTIONS.map((k) => { const el = f.querySelector(`[name="sec-${k}"]`); return [k, el ? el.value : prev[k] || '']; }));
-    draft = { group: val('group'), instrument: val('instrument').toUpperCase().replace(/[\s/]/g, ''), direction: val('direction'), conviction: val('conviction'), timeframe: val('timeframe'), sections, notes: val('text'), text: '', watch: val('watch') };
+    const econ = f.querySelector('[name="econ-growth"]') ? readEcon(f) : econOf(draft || cur?.history?.[0]);
+    const sections = Object.fromEntries(BIAS_SECTIONS.map((k) => { const el = f.querySelector(`[name="sec-${k}"]`); return [k, k === 'economy' ? econText(econ) : el ? el.value : prev[k] || '']; }));
+    draft = { group: val('group'), instrument: val('instrument').toUpperCase().replace(/[\s/]/g, ''), direction: val('direction'), conviction: val('conviction'), timeframe: val('timeframe'), sections, econ, notes: val('text'), text: '', watch: val('watch') };
     draw();
   });
   // Ticking a line saves it for today and updates the count without redrawing the page.
