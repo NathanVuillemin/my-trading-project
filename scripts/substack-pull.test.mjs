@@ -44,3 +44,9 @@ test('htmlToText decodes entities and keeps paragraphs', () => {
   assert.equal(htmlToText('<p>x&#183;y &#8217;s&nbsp;z</p>'), 'x·y ’s z');
   assert.equal(htmlToText('<h2>Head</h2><ul><li><p>one</p></li><li><p>two</p></li></ul>'), '## Head\n\n- one\n\n- two');
 });
+
+test('htmlToText drops attachment and subscribe boilerplate', () => {
+  const html = '<p>Keep this.</p><div>Tearsheet FX</div><div>11.6MB ∙ PDF file</div><div>Download</div><div>Download</div>' +
+    '<p>Thanks for reading! Subscribe for free to receive new posts and support my work.</p><p>And this.</p>';
+  assert.equal(htmlToText(html), 'Keep this.\n\nTearsheet FX\n\nAnd this.');
+});

@@ -28,6 +28,9 @@ function decodeEntities(s) {
 // Substack's closing "Read more" link: present only when the feed truncated a paid post.
 const READ_MORE = /<p>\s*<a [^>]*href="[^"]*\/p\/[^"]*"[^>]*>\s*Read more\s*<\/a>\s*<\/p>\s*$/i;
 
+// Lines Substack adds around attachments and sign-up boxes: no content.
+const BOILERPLATE = [/^Download$/, /^[\d.]+\s?[KMG]B ∙ PDF file$/, /^Thanks for reading!.*Subscribe/i];
+
 export function htmlToText(html) {
   const s = html
     .replace(READ_MORE, '')
@@ -40,7 +43,9 @@ export function htmlToText(html) {
     .replace(/<\/t[dh]>/gi, ' | ')
     .replace(/<[^>]+>/g, '');
   return decodeEntities(s)
-    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n')
+    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim())
+    .filter((l) => !BOILERPLATE.some((re) => re.test(l)))
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
