@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BiasPage } from './bias/BiasPage';
 import { Placeholder } from './shell/Placeholder';
 import { Shell } from './shell/Shell';
 import { SECTIONS } from './shell/nav';
@@ -10,23 +11,13 @@ function PlaceholderRoute() {
   return <Shell>{p ? <Placeholder v1={p.v1} /> : <Navigate to="/book/bias/USD" replace />}</Shell>;
 }
 
-// Task 5 replaces this with the real Bias page.
-function BiasStub() {
-  const { item } = useParams();
-  return (
-    <Shell>
-      <section className="pane pane-wide">Bias: {item}</section>
-    </Shell>
-  );
-}
-
 export function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/book/bias/USD" replace />} />
       
       <Route path="/book/bias" element={<Navigate to="/book/bias/USD" replace />} />
-      <Route path="/book/bias/:item" element={<BiasStub />} />
+      <Route path="/book/bias/:item" element={<BiasPage />} />
       <Route path="/markets" element={<Navigate to="/markets/regime" replace />} />
       <Route path="/knowledge" element={<Navigate to="/knowledge/playbook" replace />} />
       <Route path="/book" element={<Navigate to="/book/bias/USD" replace />} />

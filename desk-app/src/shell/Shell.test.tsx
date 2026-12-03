@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
+import { vi } from 'vitest';
 import { Shell } from './Shell';
+
+vi.mock('../lib/store', async (orig) => ({ ...(await orig<typeof import('../lib/store')>()), loadLive: vi.fn(async () => null) }));
 
 const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 const at = (path: string) =>
@@ -30,16 +33,17 @@ test('clicking Markets opens regime', () => {
   expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('root redirects to the USD bias', () => {
+test('root redirects to the USD bias', async () => {
   at('/');
   expect(screen.getByRole('link', { name: 'Bias' })).toHaveAttribute('aria-current', 'page');
-  expect(screen.getByText('Bias: USD')).toBeInTheDocument();
+  expect(await screen.findByText('Could not load biases')).toBeInTheDocument();
 });
 
-test('book left nav lists seven pages in order', () => {
+test('book left nav lists seven pages in order', async () => {
   at('/book/bias/USD');
+  await screen.findByText('Could not load biases');
   const nav = screen.getByRole('navigation', { name: 'Pages' });
-  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual([
+  expect(Array.from(nav.querySelectorAll('a.page-link')).map((a) => a.textContent)).toEqual([
     'Bias', 'Trades', 'Kill Switches', 'Key Levels', 'Ideas', 'Review', 'Scorecard',
   ]);
 });
