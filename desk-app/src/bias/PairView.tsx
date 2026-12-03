@@ -61,7 +61,9 @@ export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdat
   const [error, setError] = useState('');
   const base = pair.slice(0, 3);
   const quote = pair.slice(3);
-  const gap = Math.abs(ccyScore(biases, base) - ccyScore(biases, quote));
+  const diff = ccyScore(biases, base) - ccyScore(biases, quote);
+  const gap = Math.abs(diff);
+  const gapLabel = diff > 0 ? `+${diff}` : diff < 0 ? `−${gap}` : '0';
   const suggestion = pairBias ? undefined : pairSuggestions(biases).find((s) => s.pair === pair);
   const drift = pairBias ? pairDrift(biases, pairBias) : [];
 
@@ -79,7 +81,7 @@ export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdat
   return (
     <div className="pair-view">
       <p>
-        <span className="pill">{`gap ${gap}`}</span> <span className="muted">{`${base} score minus ${quote} score`}</span>
+        <span className="pill">{`gap ${gapLabel}`}</span> <span className="muted">{`${base} score minus ${quote} score`}</span>
       </p>
       <div className="pair-cols">
         <Column ccy={base} biases={biases} checklist={checklist} />

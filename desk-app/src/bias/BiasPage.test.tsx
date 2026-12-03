@@ -137,6 +137,26 @@ test('picks the newest week on or before today even when the index is oldest fir
   await screen.findByRole('link', { name: 'USD +3' });
 });
 
+describe('current week on a weekend (as v1: Sat/Sun roll forward to the coming Monday)', () => {
+  afterEach(() => vi.useRealTimers());
+  const saturday = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 5, 12, 0, 0) });
+
+  test('uses the coming Monday week when the index has it', async () => {
+    saturday();
+    serve({ 'scorecard-index': { weeks: [{ monday: '2026-12-07', pairs: [], scores: {} }, ...scIndex.weeks] } });
+    at('/book/bias/USD');
+    await waitFor(() => expect(loadLive).toHaveBeenCalledWith('scorecard-2026-12-07', true));
+  });
+
+  test('falls back to the newest week on or before it when the coming Monday is not indexed', async () => {
+    saturday();
+    serve();
+    at('/book/bias/USD');
+    await waitFor(() => expect(loadLive).toHaveBeenCalledWith('scorecard-2026-11-30', true));
+    expect(loadLive).not.toHaveBeenCalledWith('scorecard-2026-12-07', true);
+  });
+});
+
 test('middle pane is the reading view with the This week strip from the scorecard', async () => {
   serve();
   at('/book/bias/USD');
@@ -321,7 +341,7 @@ describe('pairs and other markets', () => {
     at('/book/bias/USDCHF');
     expect(await screen.findByRole('region', { name: 'USD view' })).toHaveTextContent('Growth slows.');
     expect(screen.getByRole('region', { name: 'CHF view' })).toHaveTextContent('Franc weak.');
-    expect(screen.getByText('gap 5')).toBeInTheDocument();
+    expect(screen.getByText('gap +5')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'USDCHF suggested' })).toHaveAttribute('aria-current', 'page');
   });
 

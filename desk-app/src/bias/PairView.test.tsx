@@ -31,7 +31,7 @@ test('shows both currencies side by side with section summaries and the gap', ()
   const c = screen.getByRole('region', { name: 'CHF view' });
   expect(within(c).getByText('Bearish')).toBeInTheDocument();
   expect(within(c).getByText('Franc weak, SNB at zero.')).toBeInTheDocument(); // text-only entry still reads
-  expect(screen.getByText('gap 5')).toBeInTheDocument();
+  expect(screen.getByText('gap +5')).toBeInTheDocument();
 });
 
 test('a suggestion offers Confirm as pair bias and calls onConfirm with the pair', async () => {
@@ -57,13 +57,13 @@ test('a confirm failure shows the message and the button comes back', async () =
 
 test('a gap of exactly 4 still suggests', () => {
   setup([usd, ccy('CHF', { direction: 'bearish', conviction: 1 })]);
-  expect(screen.getByText('gap 4')).toBeInTheDocument();
+  expect(screen.getByText('gap +4')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Confirm as pair bias' })).toBeInTheDocument();
 });
 
 test('a small gap offers no confirm', () => {
   setup([usd, ccy('CHF', { direction: 'bullish', conviction: 1 })]);
-  expect(screen.getByText('gap 2')).toBeInTheDocument();
+  expect(screen.getByText('gap +2')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirm as pair bias' })).toBeNull();
 });
 
@@ -103,4 +103,9 @@ test('a confirmed pair whose currencies now point the other way says so', () => 
   const flipped = ccy('CHF', { direction: 'bullish', conviction: 4, date: '2026-12-02' });
   setup([usd, flipped], confirmed());
   expect(screen.getByText('currencies now say bearish')).toBeInTheDocument();
+});
+
+test('a negative gap shows a real minus so "base minus quote" is true', () => {
+  setup([ccy('USD', { direction: 'bearish', conviction: 3 }), ccy('CHF', { direction: 'bullish', conviction: 1 })]);
+  expect(screen.getByText('gap −4')).toBeInTheDocument();
 });

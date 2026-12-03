@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
-import { ymd } from '../lib/dates';
+import { mondayOf, ymd } from '../lib/dates';
 import { clearDraft, hasDraft } from '../lib/draft';
 import { useData } from '../lib/useData';
 import { CCYS, confirmEntry, isMajorPair, legOf, pairSuggestions, upsertBias, type Bias, type BiasFile, type Checklist } from '../lib/bias';
@@ -29,9 +29,11 @@ export type BiasData = {
   scorecard: unknown | null;
 };
 
-/** Newest week whose Monday is on or before today. */
-const currentMonday = (idx: ScorecardIndex | null, today = ymd()) =>
-  idx?.weeks?.map((w) => w.monday).filter((m) => m <= today).sort().pop();
+/** As v1: the week of today, weekends rolling forward to the coming Monday; else the newest week on or before it. */
+const currentMonday = (idx: ScorecardIndex | null, today = ymd()) => {
+  const target = mondayOf(today);
+  return idx?.weeks?.map((w) => w.monday).filter((m) => m <= target).sort().pop();
+};
 
 const savedText = (commit?: string) => (commit === 'local' ? 'Saved in this browser (local test mode)' : commit ? `Saved, commit ${commit}` : 'Saved');
 
