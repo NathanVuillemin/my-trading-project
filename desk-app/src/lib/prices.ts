@@ -11,6 +11,8 @@ export type Prices = {
   refAsOf: string;
   quoteTime: number | null;
   closed: boolean;
+  /** The close for the day change's base session is not final yet (file written that same day). */
+  refStale: boolean;
   lastClose: string;
 };
 
@@ -32,8 +34,16 @@ export function fxClosed(now: Date): boolean {
 
 const pct = (a: number, b: number) => (a / b - 1) * 100;
 
-/** Pure. `quotes` is USD per unit of each currency (USD = 1), or null to fall back to the newest reference close. */
-export function derivePrices(ref: RefFile, quotes: Record<string, number> | null, now: Date): Prices | null {
+/**
+ * Pure. `quotes` is USD per unit of each currency (USD = 1), or null to fall back to the newest reference close.
+ * `quotedAt` is when the quotes were fetched (defaults to `now`).
+ */
+export function derivePrices(
+  ref: RefFile,
+  quotes: Record<string, number> | null,
+  now: Date,
+  quotedAt: number = now.getTime(),
+): Prices | null {
   const H = ref.history, dates = H.dates, N = dates.length;
   if (N < MIN_DATES) return null;
   const hv = (c: string, i: number) => (c === 'USD' ? 1 : H.usd[c][i]);
@@ -54,8 +64,9 @@ export function derivePrices(ref: RefFile, quotes: Record<string, number> | null
   return {
     pairs: Object.fromEntries(ALL_PAIRS.map((p) => [p, stat(p.slice(0, 3), p.slice(3))])),
     refAsOf: ref.asOf,
-    quoteTime: !closed && quotes ? now.getTime() : null,
+    quoteTime: quotes ? quotedAt : null,
     closed,
+    refStale: !closed && ref.asOf.slice(0, 10) <= dates[prev],
     lastClose: dates[N - 1],
   };
 }
@@ -86,25 +97,27 @@ async function loadRef(): Promise<void> {
 }
 
 // Coinbase rates are units of each currency per USD; the desk works in USD per unit.
-async function loadQuotes(): Promise<Record<string, number> | null> {
+// A failed fetch keeps the last good quotes (and their fetch time).
+let quotes: { t: number; usd: Record<string, number> } | null = null;
+async function loadQuotes(): Promise<void> {
   try {
     const r = await fetch(QUOTES_URL, { cache: 'no-store' });
-    if (!r.ok) return null;
+    if (!r.ok) return;
     const rates = (await r.json())?.data?.rates || {};
     const usd: Record<string, number> = { USD: 1 };
     for (const c of CCYS) {
       if (c === 'USD') continue;
       const v = Number(rates[c]);
-      if (!(v > 0)) return null;
+      if (!(v > 0)) return;
       usd[c] = 1 / v;
     }
-    return usd;
+    quotes = { t: Date.now(), usd };
   } catch {
-    return null;
+    /* keep the last quotes */
   }
 }
 
 export async function loadPrices(): Promise<Prices | null> {
-  const [, quotes] = await Promise.all([Date.now() - refLoadedAt > REF_TTL ? loadRef() : null, loadQuotes()]);
-  return refData ? derivePrices(refData, quotes, new Date()) : null;
+  await Promise.all([Date.now() - refLoadedAt > REF_TTL ? loadRef() : null, loadQuotes()]);
+  return refData ? derivePrices(refData, quotes?.usd ?? null, new Date(), quotes?.t) : null;
 }
