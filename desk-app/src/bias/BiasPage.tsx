@@ -17,11 +17,12 @@ export type BiasData = {
 };
 
 /** Newest week whose Monday is on or before today. */
-const currentMonday = (idx: ScorecardIndex | null, today = ymd()) => idx?.weeks?.find((w) => w.monday <= today)?.monday;
+const currentMonday = (idx: ScorecardIndex | null, today = ymd()) =>
+  idx?.weeks?.map((w) => w.monday).filter((m) => m <= today).sort().pop();
 
 export function BiasPage() {
   const { item = '' } = useParams();
-  const main = useData(['biases', 'bias-checklist', 'correlations', 'country-reads', 'scorecard-index']);
+  const main = useData(['biases', 'bias-checklist', 'correlations', 'country-reads', 'scorecard-index'], ['scorecard-index']);
   const monday = currentMonday(main.data['scorecard-index'] as ScorecardIndex | null);
   const week = monday ? `scorecard-${monday}` : '';
   const sc = useData(week ? [week] : [], week ? [week] : []);
@@ -43,7 +44,7 @@ export function BiasPage() {
   else middle = <p className="bias-text">{entry.text}</p>;
 
   return (
-    <Shell navItems={<BiasNavItems biases={list} selected={item} />}>
+    <Shell navItems={<BiasNavItems biases={list} loaded={!main.loading && !!data.biases} selected={item} />}>
       <section className="pane" aria-label="Bias">
         <h2>{item}</h2>
         {middle}

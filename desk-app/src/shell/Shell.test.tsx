@@ -37,6 +37,8 @@ test('root redirects to the USD bias', async () => {
   at('/');
   expect(screen.getByRole('link', { name: 'Bias' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByText('Could not load biases')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'USD' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'USD' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('book left nav lists seven pages in order', async () => {

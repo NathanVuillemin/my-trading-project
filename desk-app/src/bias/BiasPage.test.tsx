@@ -106,3 +106,17 @@ test('loads the current week scorecard named by the index', async () => {
   await waitFor(() => expect(loadLive).toHaveBeenCalledWith('scorecard-2026-11-30', true));
   await screen.findByRole('link', { name: 'USD +3' });
 });
+
+test('no dots while loading: a dot means no bias', () => {
+  serve(Object.fromEntries(Object.keys(files).map((k) => [k, 'hang'])));
+  at('/book/bias/USD');
+  expect(screen.getByRole('link', { name: 'USD' })).toBeInTheDocument();
+  expect(screen.queryByText('·')).toBeNull();
+});
+
+test('picks the newest week on or before today even when the index is oldest first', async () => {
+  serve({ 'scorecard-index': { weeks: [...scIndex.weeks].reverse() } });
+  at('/book/bias/USD');
+  await waitFor(() => expect(loadLive).toHaveBeenCalledWith('scorecard-2026-11-30', true));
+  await screen.findByRole('link', { name: 'USD +3' });
+});

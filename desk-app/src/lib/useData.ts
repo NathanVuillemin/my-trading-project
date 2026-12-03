@@ -34,6 +34,7 @@ export function useData<T = unknown>(names: string[], optional: string[] = []): 
     };
   }, [key, optKey, run]);
 
+  // reload() refetches failed files only: successful loads stay cached in store.ts (saves refresh it via update()).
   const reload = useCallback(() => setRun((n) => n + 1), []);
   return { ...state, loading: names.length > 0 && state.loading, reload };
 }

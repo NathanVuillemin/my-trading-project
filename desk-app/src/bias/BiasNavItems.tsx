@@ -8,12 +8,13 @@ function Row({ to, label, on, score, tag }: { to: string; label: string; on: boo
   return (
     <Link to={to} className={on ? 'item-row on' : 'item-row'} aria-current={on ? 'page' : undefined}>
       <span>{label}</span>{' '}
-      {tag ? <span className="tag">{tag}</span> : <span className={`score ${cls}`}>{score == null ? '·' : signed(score)}</span>}
+      {tag ? <span className="tag">{tag}</span> : score === undefined ? null : <span className={`score ${cls}`}>{score === null ? '·' : signed(score)}</span>}
     </Link>
   );
 }
 
-export function BiasNavItems({ biases, selected }: { biases: Bias[]; selected: string }) {
+// loaded=false (loading or failed): no scores, since a dot would wrongly say "no bias".
+export function BiasNavItems({ biases, loaded, selected }: { biases: Bias[]; loaded: boolean; selected: string }) {
   const to = (id: string) => `/book/bias/${id}`;
   const confirmed = biases.filter((b) => b.group === 'pair' && b.history?.length);
   const suggested = pairSuggestions(biases).filter((s) => !confirmed.some((b) => b.instrument === s.pair));
@@ -22,7 +23,7 @@ export function BiasNavItems({ biases, selected }: { biases: Bias[]; selected: s
     <div className="bias-nav">
       <div className="group-title">Currencies</div>
       {CCYS.map((c) => (
-        <Row key={c} to={to(c)} label={c} on={selected === c} score={ccyBias(biases, c) ? ccyScore(biases, c) : null} />
+        <Row key={c} to={to(c)} label={c} on={selected === c} score={!loaded ? undefined : ccyBias(biases, c) ? ccyScore(biases, c) : null} />
       ))}
       <div className="group-title">Pairs</div>
       {confirmed.map((b) => (
