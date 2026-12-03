@@ -411,8 +411,10 @@ describe('pairs and other markets', () => {
     const group = await screen.findByLabelText('Group');
     expect(within(group).getAllByRole('option').map((o) => o.textContent)).toEqual(['Equity', 'Commodity']);
     expect(screen.queryByRole('form', { name: /Write bias/ })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'gold' } });
+    for (const v of ['g', 'go', 'gol', 'gold']) fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: v } });
     fireEvent.change(group, { target: { value: 'commodity' } });
+    expect(screen.queryByLabelText('My reasoning')).toBeNull(); // no form until the name is committed
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.change(await screen.findByLabelText('My reasoning'), { target: { value: 'Safe haven bid.' } });
     const gold = { id: 'b-gold1', instrument: 'GOLD', group: 'commodity', history: [entry({ text: 'Safe haven bid.' })] };
     update.mockImplementation((async (_n: string, fn: (d: unknown) => unknown, msg: string) => {
@@ -427,5 +429,83 @@ describe('pairs and other markets', () => {
     expect(await screen.findByText('Safe haven bid.')).toBeInTheDocument();
     expect(screen.queryByLabelText('My reasoning')).toBeNull();
     expect(screen.getByText('Saved, commit c2')).toBeInTheDocument();
+  });
+
+  test('+ New: the name and group are locked once started; Change asks first when text was typed', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/new');
+    fireEvent.change(await screen.findByLabelText('Instrument'), { target: { value: 'spx' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const box = await screen.findByLabelText('My reasoning');
+    expect(screen.getByLabelText('Instrument')).toBeDisabled();
+    expect(screen.getByLabelText('Group')).toBeDisabled();
+    fireEvent.change(box, { target: { value: 'typed text' } });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(ask).toHaveBeenCalled();
+    expect(screen.getByLabelText('My reasoning')).toHaveValue('typed text');
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(screen.queryByLabelText('My reasoning')).toBeNull();
+    expect(screen.getByLabelText('Instrument')).toBeEnabled();
+    expect(localStorage.getItem('desk.v2.draft.SPX')).toBeNull(); // no orphan draft
+    ask.mockRestore();
+  });
+
+  test('+ New rejects currency codes and pair names, which have their own pages', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/new');
+    for (const name of ['usd', 'AUD/JPY']) {
+      fireEvent.change(await screen.findByLabelText('Instrument'), { target: { value: name } });
+      expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+      expect(screen.getByText(/has its own page/)).toBeInTheDocument();
+    }
+  });
+
+  test('+ New with a name that already exists links to it by id instead of writing a duplicate', async () => {
+    const spx = { id: 'b-spx1', instrument: 'SPX', group: 'equity', history: [entry({ text: 'Index view.' })] };
+    serve({ biases: { biases: [...pairState.biases, spx] } });
+    at('/book/bias/new');
+    fireEvent.change(await screen.findByLabelText('Instrument'), { target: { value: 'spx' } });
+    expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/book/bias/b-spx1');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+  });
+
+  test('an unknown id says so, with a way back and no Write button', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/b-nope');
+    expect(await screen.findByText('No market with that name')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to USD' })).toHaveAttribute('href', '/book/bias/USD');
+    expect(screen.queryByRole('button', { name: 'Write a bias' })).toBeNull();
+    expect(screen.queryByText('No bias yet')).toBeNull();
+  });
+
+  test('equity items have no Checklist button and no scorecard strip', async () => {
+    const spx = { id: 'b-spx1', instrument: 'SPX', group: 'equity', history: [entry({ text: 'Index view.' })] };
+    serve({ biases: { biases: [...pairState.biases, spx] } });
+    at('/book/bias/b-spx1');
+    expect(await screen.findByText('Index view.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Checklist' })).toBeNull();
+    expect(screen.queryByText('No scorecard this week')).toBeNull();
+    expect(screen.queryByRole('link', { name: /This week/ })).toBeNull();
+    expect(screen.getByText('No linked markets for SPX')).toBeInTheDocument();
+  });
+
+  test('a link id both currencies share shows once on the pair page', async () => {
+    const shared = { ...checklist, links: { ...checklist.links, CHF: [...checklist.links.CHF, 'dxy-us2y'] } };
+    serve({ biases: pairState, 'bias-checklist': shared });
+    at('/book/bias/USDCHF');
+    await screen.findByRole('listitem', { name: /Dollar index vs US 2Y yield/ });
+    expect(screen.getAllByRole('listitem', { name: /Dollar index vs US 2Y yield/ })).toHaveLength(1);
+    expect(screen.getAllByRole('listitem').filter((li) => li.classList.contains('link-row'))).toHaveLength(5);
+  });
+
+  test('Confirm without a token or local mode shows the connect prompt and does not save', async () => {
+    canSave.mockReturnValue(false);
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    expect(await screen.findByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm as pair bias' })).toBeDisabled();
+    expect(update).not.toHaveBeenCalled();
   });
 });

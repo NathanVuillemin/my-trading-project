@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
 import { ymd } from '../lib/dates';
 import { clearDraft, hasDraft } from '../lib/draft';
 import { useData } from '../lib/useData';
 import { CCYS, confirmEntry, isMajorPair, legOf, pairSuggestions, upsertBias, type Bias, type BiasFile, type Checklist } from '../lib/bias';
-import { update } from '../lib/store';
+import { canSave, update } from '../lib/store';
 import { weekStrip } from '../lib/week';
-import type { CountryReads, Link } from '../lib/links';
+import type { CountryReads, Link as CorrLink } from '../lib/links';
 import { BiasNavItems } from './BiasNavItems';
 import { BiasForm } from './BiasForm';
 import { BiasView } from './BiasView';
@@ -24,7 +24,7 @@ type ScorecardIndex = { weeks: { monday: string }[] };
 export type BiasData = {
   biases: BiasFile | null;
   checklist: Checklist | null;
-  correlations: { links: Link[] } | null;
+  correlations: { links: CorrLink[] } | null;
   countryReads: CountryReads | null;
   scorecard: unknown | null;
 };
@@ -68,6 +68,9 @@ export function BiasPage() {
   const mode: BiasMode = picked.item === item ? picked.mode : 'read';
   const setMode = (m: BiasMode) => setPicked({ item, mode: m });
   const ready = !main.loading && !!data.biases;
+  // An id that is no currency, no pair and no saved market: say so, never offer to write it.
+  const unknown = ready && !bias && !isNew && !CCYS.includes(item) && !isMajorPair(item);
+  const isCcy = CCYS.includes(item);
 
   const confirmPair = async (pair: string) => {
     const s = pairSuggestions(list).find((x) => x.pair === pair);
@@ -81,6 +84,12 @@ export function BiasPage() {
   let middle;
   if (main.loading) middle = <p>Loading…</p>;
   else if (!data.biases) middle = <p>Could not load biases{main.error ? `: ${main.error}` : ''}</p>;
+  else if (unknown)
+    middle = (
+      <p>
+        <span>No market with that name</span> <Link to="/book/bias/USD">Back to USD</Link>
+      </p>
+    );
   else if (isNew)
     middle = (
       <NewBias
@@ -153,6 +162,8 @@ export function BiasPage() {
             pairBias={bias}
             checklist={data.checklist ?? emptyChecklist}
             onConfirm={confirmPair}
+            canSave={canSave()}
+            onConnected={() => redraw((n) => n + 1)}
             onUpdate={() => setMode('write')}
           />
         ) : (
@@ -160,9 +171,10 @@ export function BiasPage() {
             bias={bias}
             ccy={instrument}
             checklist={data.checklist ?? emptyChecklist}
-            week={weekStrip(data.scorecard, item)}
+            // The scorecard and the checklist are about the eight currencies only.
+            week={isCcy ? weekStrip(data.scorecard, item) : undefined}
             onUpdate={() => setMode('write')}
-            onChecklist={() => setMode('checklist')}
+            onChecklist={isCcy ? () => setMode('checklist') : undefined}
           />
         )}
       </>
@@ -181,9 +193,9 @@ export function BiasPage() {
           <p className="muted">Linked markets show once the market is saved.</p>
         ) : data.correlations?.links ? (
           <LinkedMarkets
-            ccy={isPair ? [item.slice(0, 3), item.slice(3)] : item}
+            ccy={isPair ? [item.slice(0, 3), item.slice(3)] : instrument}
             links={data.correlations.links}
-            ids={isPair ? [...new Set([...(data.checklist?.links?.[item.slice(0, 3)] ?? []), ...(data.checklist?.links?.[item.slice(3)] ?? [])])] : data.checklist?.links?.[item] ?? []}
+            ids={isPair ? [...new Set([...(data.checklist?.links?.[item.slice(0, 3)] ?? []), ...(data.checklist?.links?.[item.slice(3)] ?? [])])] : data.checklist?.links?.[instrument] ?? []}
             reads={data.countryReads}
           />
         ) : (

@@ -12,10 +12,10 @@ const ccy = (instrument: string, o: Partial<BiasEntry>): Bias => ({ id: 'x' + in
 const usd = ccy('USD', { econ: { growth: 'Growth is slowing. Second.' }, sections: { bank: 'Hawkish hold. More.' } });
 const chf = ccy('CHF', { direction: 'bearish', conviction: 2, text: 'Franc weak, SNB at zero.' });
 
-const setup = (biases: Bias[], pairBias: Bias | null = null, onConfirm = vi.fn().mockResolvedValue(undefined)) => {
+const setup = (biases: Bias[], pairBias: Bias | null = null, onConfirm = vi.fn().mockResolvedValue(undefined), canSave = true) => {
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <PairView pair="USDCHF" biases={biases} pairBias={pairBias} checklist={checklist as unknown as Checklist} onConfirm={onConfirm} onUpdate={() => {}} />
+      <PairView pair="USDCHF" biases={biases} pairBias={pairBias} checklist={checklist as unknown as Checklist} onConfirm={onConfirm} canSave={canSave} onConnected={() => {}} onUpdate={() => {}} />
     </MemoryRouter>,
   );
   return onConfirm;
@@ -39,6 +39,13 @@ test('a suggestion offers Confirm as pair bias and calls onConfirm with the pair
   fireEvent.click(screen.getByRole('button', { name: 'Confirm as pair bias' }));
   expect(onConfirm).toHaveBeenCalledWith('USDCHF');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm as pair bias' })).toBeEnabled());
+});
+
+test('without a way to save, Confirm is off and the connect prompt shows instead', () => {
+  const onConfirm = setup([usd, chf], null, undefined, false);
+  expect(screen.getByRole('button', { name: 'Confirm as pair bias' })).toBeDisabled();
+  expect(screen.getByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
+  expect(onConfirm).not.toHaveBeenCalled();
 });
 
 test('a confirm failure shows the message and the button comes back', async () => {

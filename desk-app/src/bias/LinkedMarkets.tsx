@@ -78,7 +78,7 @@ function Prints({ ccy, label, reads }: { ccy: string; label: string; reads: Coun
 export function LinkedMarkets({ ccy, links, ids, reads }: Props) {
   const ccys = Array.isArray(ccy) ? ccy : [ccy];
   const byId = new Map(links.map((l) => [l.id, l]));
-  const shown = ids.map((id) => byId.get(id)).filter((l): l is Link => !!l);
+  const shown = [...new Set(ids)].map((id) => byId.get(id)).filter((l): l is Link => !!l);
   const newest = newestDate(shown);
 
   return (

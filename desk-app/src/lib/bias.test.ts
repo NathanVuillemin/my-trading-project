@@ -145,7 +145,7 @@ describe('confirming a pair', () => {
   const chf = ccy('CHF', { direction: 'bearish', conviction: 2, timeframe: 'days', date: '2026-12-02' });
   it('legOf reads the newest entry, or neutral 0 with no view', () => {
     expect(legOf([usd], 'USD')).toEqual({ ccy: 'USD', direction: 'bullish', conviction: 3, date: '2026-12-01', timeframe: 'months' });
-    expect(legOf([usd], 'CHF')).toEqual({ ccy: 'CHF', direction: 'neutral', conviction: 0 });
+    expect(legOf([usd], 'CHF')).toEqual({ ccy: 'CHF', direction: 'neutral', conviction: 0, date: null });
   });
   it('shorterTimeframe orders days < weeks < months, defaults to weeks', () => {
     expect(shorterTimeframe(['months', 'days'])).toBe('days');

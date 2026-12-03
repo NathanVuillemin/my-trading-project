@@ -5,6 +5,7 @@ import {
 } from '../lib/bias';
 import { fmtDate } from '../lib/dates';
 import { BiasView } from './BiasView';
+import { ConnectGitHub } from './ConnectGitHub';
 
 type Props = {
   pair: string;
@@ -13,6 +14,9 @@ type Props = {
   pairBias: Bias | null;
   checklist: Checklist;
   onConfirm(pair: string): Promise<void>;
+  /** False when there is no token and not local mode: Confirm is off and the connect prompt shows. Default true. */
+  canSave?: boolean;
+  onConnected?(): void;
   onUpdate(): void;
 };
 
@@ -52,7 +56,7 @@ function Column({ ccy, biases, checklist }: { ccy: string; biases: Bias[]; check
   );
 }
 
-export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdate }: Props) {
+export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdate, canSave = true, onConnected = () => {} }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const base = pair.slice(0, 3);
@@ -91,7 +95,8 @@ export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdat
       {suggestion && (
         <div className="pair-suggest">
           <p>{`Suggested: ${suggestion.dir}, conviction ${suggestion.conviction}/5 (the two views are ${gap} apart).`}</p>
-          <button type="button" disabled={busy} onClick={confirm}>Confirm as pair bias</button>
+          <button type="button" disabled={busy || !canSave} onClick={confirm}>Confirm as pair bias</button>
+          {!canSave && <ConnectGitHub onConnected={onConnected} />}
           {error && <p className="error" role="alert">{error}</p>}
         </div>
       )}

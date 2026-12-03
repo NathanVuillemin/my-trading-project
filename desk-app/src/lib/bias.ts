@@ -3,7 +3,7 @@ export type Timeframe = 'days' | 'weeks' | 'months';
 export type Group = 'currency' | 'pair' | 'equity' | 'commodity';
 export type Econ = Partial<Record<'growth' | 'labour' | 'inflation' | 'other', string>>;
 export type Sections = Partial<Record<'economy' | 'bank' | 'priced' | 'drivers' | 'positioning', string>>;
-export type Leg = { ccy: string; direction?: Direction; conviction?: number; timeframe?: Timeframe; date?: string };
+export type Leg = { ccy: string; direction?: Direction; conviction?: number; timeframe?: Timeframe; date?: string | null };
 export type BiasEntry = {
   date: string;
   direction: Direction;
@@ -116,7 +116,7 @@ export const upsertBias = (file: BiasFile | null, instrument: string, group: Gro
 /** A currency's newest view as a pair leg; no bias reads as neutral 0 (as v1). */
 export const legOf = (biases: Bias[] | undefined, ccy: string): Leg => {
   const h = ccyBias(biases, ccy)?.history[0];
-  return h ? { ccy, direction: h.direction, conviction: convNum(h.conviction), date: h.date, timeframe: h.timeframe } : { ccy, direction: 'neutral', conviction: 0 };
+  return h ? { ccy, direction: h.direction, conviction: convNum(h.conviction), date: h.date, timeframe: h.timeframe } : { ccy, direction: 'neutral', conviction: 0, date: null };
 };
 
 const TIMEFRAMES: Timeframe[] = ['days', 'weeks', 'months'];

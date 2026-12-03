@@ -74,6 +74,12 @@ test('a pair shows the latest prints of both economies', () => {
   expect(screen.queryByRole('region', { name: "This economy's latest prints" })).toBeNull();
 });
 
+test('an id shared by two currencies shows once', () => {
+  setup('USD', { ccy: ['USD', 'CHF'], ids: [...ids('USD'), 'dxy-us2y', ...ids('CHF')] });
+  expect(rows()).toHaveLength(5);
+  expect(screen.getAllByRole('listitem', { name: /Dollar index vs US 2Y yield/ })).toHaveLength(1);
+});
+
 test('missing reads still render the markets', () => {
   setup('USD', { reads: null });
   expect(rows()).toHaveLength(3);
