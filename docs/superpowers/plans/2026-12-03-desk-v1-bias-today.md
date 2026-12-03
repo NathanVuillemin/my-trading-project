@@ -19,7 +19,7 @@
 - Dark palette only (`desk.css :root` tokens). Green/red only for direction, amber only for "look at this".
 - Saving goes through the existing `ghUpdate` / `loadLive` / `canSave` / `localMode` / `connectPanel` in `desk.js`. Same browser keys (`desk.gh.token`, `desk.store`, `desk.local.<name>`). `?store=local` keeps working.
 - Saved bias entries keep the existing shape: `{ date, direction, conviction:Number, timeframe, text, sections?, econ?, notes?, watch?, legs? }`.
-  - `text` is the section titles plus content, joined with blank lines, as v1 `desk.js` did before the stage-1 read-only change. That code is in git history: `git show 1ea757a~5:dashboard/desk/assets/desk.js`; check with `git log` for the commit before "read-only".
+  - `text` is the section titles plus content, joined with blank lines, as v1 `desk.js` did before the stage-1 read-only change. Last editable version: `git show f7278e0:dashboard/desk/assets/desk.js` (the commit before c04888e made Bias read-only).
   - Schema changes are additive only.
 - One rule for "holding": `linkStatus` (state in, breaking, out). No second rule.
 - The desk never forms a view. Pairs to look at ranks Nathan's own scores only.
