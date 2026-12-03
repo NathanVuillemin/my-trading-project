@@ -63,7 +63,9 @@ export const econText = (p?: Econ): string =>
   ECON_PARTS.filter(([k]) => p?.[k]).map(([k, l]) => `${l}: ${p![k]}`).join('\n');
 
 export const summaryLine = (text: string, max = 140): string => {
-  const first = text.trim().split(/(?<=[.!?])\s|\n/)[0].trim();
+  const t = text.trim();
+  const m = /[.!?](\s|$)|\n/.exec(t);
+  const first = (m ? t.slice(0, m.index + (m[0] === '\n' ? 0 : 1)) : t).trim();
   return first.length > max ? first.slice(0, max - 1) + '…' : first;
 };
 

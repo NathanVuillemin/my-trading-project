@@ -121,6 +121,10 @@ describe('pairs', () => {
     ];
     expect(pairDrift(biases, pair)).toEqual(['USD and CHF view changed since', 'currencies now say bearish']);
   });
+  it('pairDrift returns [] for a pair bias with empty history', () => {
+    const p: Bias = { id: 'p', instrument: 'USDCHF', group: 'pair', history: [] };
+    expect(pairDrift([p], p)).toEqual([]);
+  });
   it('pairDrift is quiet for a non-major pair', () => {
     const p: Bias = { id: 'p', instrument: 'XAUUSD', group: 'pair', history: [e()] };
     expect(pairDrift([p], p)).toEqual([]);
