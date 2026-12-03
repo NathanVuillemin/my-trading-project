@@ -3,12 +3,13 @@ import { useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
 import { ymd } from '../lib/dates';
 import { useData } from '../lib/useData';
-import type { Bias, BiasFile, Checklist } from '../lib/bias';
+import { CCYS, type Bias, type BiasFile, type Checklist } from '../lib/bias';
 import { weekStrip } from '../lib/week';
 import { BiasNavItems } from './BiasNavItems';
+import { BiasForm } from './BiasForm';
 import { BiasView } from './BiasView';
 
-/** What the middle pane shows. Task 7 replaces the 'write' placeholder with the entry form. */
+/** What the middle pane shows. */
 export type BiasMode = 'read' | 'write' | 'checklist';
 
 type ScorecardIndex = { weeks: { monday: string }[] };
@@ -28,13 +29,16 @@ const currentMonday = (idx: ScorecardIndex | null, today = ymd()) =>
 
 export function BiasPage() {
   const { item = '' } = useParams();
+  // The file as last saved here: useData.reload() only refetches failed files, so a save replaces the data itself.
+  const [saved, setSaved] = useState<BiasFile | null>(null);
+  const [notice, setNotice] = useState<{ item: string; text: string } | null>(null);
   const main = useData(['biases', 'bias-checklist', 'correlations', 'country-reads', 'scorecard-index'], ['scorecard-index']);
   const monday = currentMonday(main.data['scorecard-index'] as ScorecardIndex | null);
   const week = monday ? `scorecard-${monday}` : '';
   const sc = useData(week ? [week] : [], week ? [week] : []);
 
   const data: BiasData = {
-    biases: main.data.biases as BiasFile | null,
+    biases: saved ?? (main.data.biases as BiasFile | null),
     checklist: main.data['bias-checklist'] as Checklist | null,
     correlations: main.data.correlations ?? null,
     countryReads: main.data['country-reads'] ?? null,
@@ -44,6 +48,8 @@ export function BiasPage() {
   const bias = list.find((b) => b.instrument === item) ?? null;
   // Mode belongs to one item: another item always starts in read mode, with no extra render.
   const [picked, setPicked] = useState<{ item: string; mode: BiasMode }>({ item, mode: 'read' });
+  // Any item change lands in read mode, and coming back to an item never reopens its old form.
+  if (picked.item !== item) setPicked({ item, mode: 'read' });
   const mode: BiasMode = picked.item === item ? picked.mode : 'read';
   const setMode = (m: BiasMode) => setPicked({ item, mode: m });
   const ready = !main.loading && !!data.biases;
@@ -66,21 +72,33 @@ export function BiasPage() {
     );
   else if (mode === 'write')
     middle = (
-      <div>
-        <button type="button" onClick={() => setMode('read')}>Back</button>
-        <p className="muted">Entry form comes next.</p>
-      </div>
+      <BiasForm
+        key={item}
+        instrument={item}
+        group={bias?.group ?? (CCYS.includes(item) ? 'currency' : 'pair')}
+        current={bias?.history?.[0] ?? null}
+        checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
+        onSaved={(file, commit) => {
+          setSaved(file);
+          setNotice({ item, text: commit === 'local' ? 'Saved in this browser (local test mode)' : `Saved, commit ${commit}` });
+          setMode('read');
+        }}
+        onCancel={() => setMode('read')}
+      />
     );
   else
     middle = (
-      <BiasView
-        bias={bias}
-        ccy={item}
-        checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
-        week={weekStrip(data.scorecard, item)}
-        onUpdate={() => setMode('write')}
-        onChecklist={() => setMode('checklist')}
-      />
+      <>
+        {notice?.item === item && <p className="note" role="status">{notice.text}</p>}
+        <BiasView
+          bias={bias}
+          ccy={item}
+          checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
+          week={weekStrip(data.scorecard, item)}
+          onUpdate={() => setMode('write')}
+          onChecklist={() => setMode('checklist')}
+        />
+      </>
     );
 
   return (

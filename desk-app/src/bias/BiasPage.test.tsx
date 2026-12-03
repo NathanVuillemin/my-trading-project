@@ -10,8 +10,10 @@ import countryReads from '../../test/fixtures/country-reads.json';
 import scIndex from '../../test/fixtures/scorecard-index.json';
 import scorecard from '../../test/fixtures/scorecard-2026-11-30.json';
 
-vi.mock('../lib/store', async (orig) => ({ ...(await orig<typeof store>()), loadLive: vi.fn() }));
+vi.mock('../lib/store', async (orig) => ({ ...(await orig<typeof store>()), loadLive: vi.fn(), update: vi.fn(), canSave: vi.fn() }));
 const loadLive = vi.mocked(store.loadLive);
+const update = vi.mocked(store.update);
+const canSave = vi.mocked(store.canSave);
 
 // The fixture is today's real file. The page tests use the earlier state the task was written against:
 // USD and AUD at +3 (previous entry), EUR with no bias.
@@ -44,7 +46,12 @@ const at = (path: string) =>
     </MemoryRouter>,
   );
 
-beforeEach(() => loadLive.mockReset());
+beforeEach(() => {
+  loadLive.mockReset();
+  update.mockReset();
+  canSave.mockReset();
+  canSave.mockReturnValue(true);
+});
 // Let the second-stage scorecard load settle inside act before the test ends.
 afterEach(async () => {
   await act(async () => {});
@@ -165,4 +172,73 @@ test('switching item returns to read mode', async () => {
   fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
   expect(await screen.findByRole('button', { name: 'Checklist' })).toBeInTheDocument();
   expect(screen.queryByText('What is the economy saying?')).toBeNull();
+});
+
+describe('writing', () => {
+  const openForm = async () => {
+    serve();
+    at('/book/bias/USD');
+    fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    return screen.findByLabelText('Growth');
+  };
+
+  test('Update opens the form on the current entry', async () => {
+    await openForm();
+    expect(screen.getByRole('form', { name: 'Write bias for USD' })).toBeInTheDocument();
+  });
+
+  test('moving to another currency with edits asks, and stays on cancel', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'typed' } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+    expect(confirm).toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'USD +3' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Growth')).toHaveValue('typed');
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+    expect(await screen.findByRole('button', { name: 'Checklist' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Growth')).toBeNull();
+    confirm.mockRestore();
+  });
+
+  test('moving on with no edits does not ask', async () => {
+    await openForm();
+    const confirm = vi.spyOn(window, 'confirm');
+    fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Checklist' })).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  test('coming back to a currency never reopens its form', async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'USD +3' }));
+    expect(await screen.findByRole('button', { name: 'Update' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Growth')).toBeNull();
+  });
+
+  test('a GitHub save shows the new entry, confirms with the commit and returns to reading', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'fresh' } });
+    const saved = {
+      biases: biases.biases.map((b) =>
+        b.instrument === 'USD' ? { ...b, history: [{ ...b.history[0], date: '2026-12-03', conviction: 5, text: 'Brand new view' }, ...b.history] } : b,
+      ),
+    };
+    update.mockResolvedValue({ data: saved, commit: 'abc1234' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('conviction 5/5 · weeks')).toBeInTheDocument();
+    expect(screen.getByText('Saved, commit abc1234')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Growth')).toBeNull();
+  });
+
+  test('a local save says it stayed in this browser', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'fresh' } });
+    update.mockResolvedValue({ data: biases, commit: 'local' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved in this browser (local test mode)')).toBeInTheDocument();
+  });
 });

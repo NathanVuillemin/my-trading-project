@@ -286,3 +286,116 @@ a {
     flex: none;
   }
 }
+
+/* Writing pane */
+.bias-form,
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bias-form .form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.bias-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.bias-form textarea,
+.bias-form select,
+.connect input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.bias-form textarea {
+  field-sizing: content;
+  min-height: 3em;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  overflow: hidden;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.form-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.bias-help summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.bias-help ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.bias-econ {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-actions button {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.form-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.connect input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.error {
+  color: var(--bear);
+  margin: 0;
+}
+
+.note {
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+@media (max-width: 899px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

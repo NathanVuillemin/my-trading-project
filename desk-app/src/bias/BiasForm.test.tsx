@@ -1,0 +1,150 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
+import * as store from '../lib/store';
+import { ymd } from '../lib/dates';
+import type { BiasFile, Checklist } from '../lib/bias';
+import { BiasForm } from './BiasForm';
+import biases from '../../test/fixtures/biases.json';
+import checklistRaw from '../../test/fixtures/bias-checklist.json';
+
+vi.mock('../lib/store', async (orig) => ({ ...(await orig<typeof store>()), update: vi.fn(), canSave: vi.fn() }));
+const update = vi.mocked(store.update);
+const canSave = vi.mocked(store.canSave);
+const checklist = checklistRaw as unknown as Checklist;
+const file = biases as unknown as BiasFile;
+
+const usdCurrent = file.biases.find((b) => b.instrument === 'USD')!.history[0];
+
+function mount(over: Partial<React.ComponentProps<typeof BiasForm>> = {}) {
+  const props = { instrument: 'EUR', group: 'currency' as const, current: null, checklist, onSaved: vi.fn(), onCancel: vi.fn(), ...over };
+  render(<BiasForm {...props} />);
+  return props;
+}
+
+beforeEach(() => {
+  update.mockReset();
+  canSave.mockReset();
+  canSave.mockReturnValue(true);
+  localStorage.clear();
+});
+
+test('saving writes the v1 entry shape and commits with the desk v2 message', async () => {
+  const p = mount({ instrument: 'USD', current: null });
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  fireEvent.change(screen.getByLabelText('Other'), { target: { value: 'b' } });
+  fireEvent.change(screen.getByLabelText('Central bank'), { target: { value: 'hawkish' } });
+  fireEvent.change(screen.getByLabelText('Conviction'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'bullish' } });
+  fireEvent.change(screen.getByLabelText('Watch'), { target: { value: 'NFP' } });
+  update.mockResolvedValue({ data: { biases: [] }, commit: 'abc1234' });
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  await waitFor(() => expect(p.onSaved).toHaveBeenCalledWith({ biases: [] }, 'abc1234'));
+  expect(update).toHaveBeenCalledWith('biases', expect.any(Function), 'Bias: USD (desk v2)');
+  const fn = update.mock.calls[0][1] as (d: BiasFile | null) => BiasFile;
+  const h = fn(file).biases.find((b) => b.instrument === 'USD')!.history[0];
+  expect(h.date).toBe(ymd());
+  expect(h.sections?.economy).toBe('Growth: a\nOther: b');
+  expect(h.sections?.bank).toBe('hawkish');
+  expect(h.econ).toEqual({ growth: 'a', other: 'b' });
+  expect(h.conviction).toBe(4);
+  expect(h.direction).toBe('bullish');
+  expect(h.watch).toBe('NFP');
+  expect(h.timeframe).toBe('weeks');
+  expect(h.notes).toBe('');
+  // v1 keeps text as the whole reasoning in one string; its history and pair views read it.
+  expect(h.text).toBe('Economy: Growth: a\nOther: b\n\nCentral bank: hawkish');
+});
+
+test('a failed save shows the message and keeps what was typed', async () => {
+  const p = mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  update.mockRejectedValue(new Error('GitHub save: HTTP 409'));
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(await screen.findByText('GitHub save: HTTP 409')).toBeInTheDocument();
+  expect(screen.getByLabelText('Growth')).toHaveValue('a');
+  expect(p.onSaved).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+});
+
+test('with no token and not local mode the connect panel shows and Save is disabled', () => {
+  canSave.mockReturnValue(false);
+  mount({ instrument: 'USD' });
+  expect(screen.getByText('Connect GitHub to save')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+  expect(screen.getByText(/\?store=local/)).toBeInTheDocument();
+});
+
+test('pasting a token stores it and enables Save', () => {
+  canSave.mockImplementation(() => !!store.token.get());
+  mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByPlaceholderText('github_pat_…'), { target: { value: ' github_pat_x ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  expect(store.token.get()).toBe('github_pat_x');
+  expect(screen.queryByText('Connect GitHub to save')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+});
+
+test('an empty form is not saved', () => {
+  mount({ instrument: 'USD' });
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(update).not.toHaveBeenCalled();
+  expect(screen.getByText(/write something/i)).toBeInTheDocument();
+});
+
+test('fields start from the current entry and each section shows its question and data points', () => {
+  mount({ instrument: 'USD', current: usdCurrent });
+  expect(screen.getByLabelText('Direction')).toHaveValue(usdCurrent.direction);
+  expect(screen.getByLabelText('Other')).toHaveValue(usdCurrent.econ!.other);
+  expect(screen.getAllByText('What to put in').length).toBeGreaterThanOrEqual(5);
+  expect(screen.getByText(checklist.steps[1].ask)).toBeInTheDocument();
+  expect(screen.getByText(checklist.currencies.USD.bank[0])).toBeInTheDocument();
+});
+
+test('equity form is one text box plus Watch and saves text with no sections', async () => {
+  mount({ instrument: 'NVDA', group: 'equity' });
+  expect(screen.queryByLabelText('Growth')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('My reasoning'), { target: { value: 'AI capex' } });
+  fireEvent.change(screen.getByLabelText('Watch'), { target: { value: 'earnings' } });
+  update.mockResolvedValue({ data: { biases: [] }, commit: 'local' });
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  await waitFor(() => expect(update).toHaveBeenCalled());
+  expect(update.mock.calls[0][2]).toBe('Bias: NVDA (desk v2)');
+  const fn = update.mock.calls[0][1] as (d: BiasFile | null) => BiasFile;
+  const b = fn(null).biases[0];
+  expect(b).toMatchObject({ instrument: 'NVDA', group: 'equity' });
+  expect(b.history[0]).toMatchObject({ text: 'AI capex', watch: 'earnings' });
+  expect(b.history[0].sections).toBeUndefined();
+});
+
+test('cancel with edits asks first and stays when declined', () => {
+  const p = mount({ instrument: 'USD' });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(confirm).toHaveBeenCalled();
+  expect(p.onCancel).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(p.onCancel).toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+test('cancel with no edits does not ask', () => {
+  const p = mount({ instrument: 'USD', current: usdCurrent });
+  const confirm = vi.spyOn(window, 'confirm');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(p.onCancel).toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+test('beforeunload is blocked only while there are edits', () => {
+  mount({ instrument: 'USD' });
+  const ev1 = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(ev1);
+  expect(ev1.defaultPrevented).toBe(false);
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  const ev2 = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(ev2);
+  expect(ev2.defaultPrevented).toBe(true);
+});
