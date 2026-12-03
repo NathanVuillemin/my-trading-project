@@ -62,8 +62,8 @@ export function BiasPage() {
   // Any item change drops the pick, and coming back to an item never reopens its old form.
   if (picked.item !== item) setPicked({ item, mode: null });
   const ready = !main.loading && !!data.biases;
-  // Default: a currency with no bias opens onto the form, anything else onto the reading view.
-  const defaultMode: BiasMode = ready && !bias && CCYS.includes(item) ? 'write' : 'read';
+  // Default: a currency with no bias opens onto the form (the checklist when nothing can be saved), anything else onto the reading view.
+  const defaultMode: BiasMode = ready && !bias && CCYS.includes(item) ? (canSave() ? 'write' : 'checklist') : 'read';
   const mode: BiasMode = (picked.item === item ? picked.mode : null) ?? defaultMode;
   const setMode = (m: BiasMode) => setPicked({ item, mode: m });
   // An id that is no currency, no pair and no saved market: say so, never offer to write it.

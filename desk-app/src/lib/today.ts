@@ -18,12 +18,11 @@ const str = (x: unknown): string | null => (typeof x === 'string' && x ? x : nul
 const dayDiff = (from: string, to: string): number => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 864e5);
 const latestOf = (biases: Bias[], ccy: string) => ccyBias(biases, ccy)?.history[0];
 
-/** Prints released on or after `since`, newest first; touchesBias when the currency has a non-neutral currency bias. */
+/** Prints released on or after `since`, newest first; touchesBias when the currency has a currency bias at all (any direction, neutral included). */
 export function overnight(reads: CountryReads | null, biases: Bias[], since: string) {
   const rows: { ccy: string; kind: Kind; print: Print; touchesBias: boolean }[] = [];
   for (const [ccy, prints] of Object.entries(reads?.currencies ?? {})) {
-    const d = latestOf(biases, ccy)?.direction;
-    const touchesBias = !!d && d !== 'neutral';
+    const touchesBias = !!latestOf(biases, ccy);
     for (const kind of KINDS) {
       const print = prints?.[kind];
       if (print && print.released >= since) rows.push({ ccy, kind, print, touchesBias });
@@ -60,7 +59,10 @@ export function biasRows(
       const st = linkStatus(l);
       if (st.tone === 'warn') return { ...base, flag: 'not holding', detail: `${l.labelT}–${l.labelD}: ${st.word}` };
     }
-    const fresh = KINDS.map((k) => reads?.currencies?.[ccy]?.[k]).find((p) => p && p.released >= since);
+    // New data = a print released after the bias was last written (strictly), and since the last session.
+    const fresh = KINDS.map((k) => reads?.currencies?.[ccy]?.[k])
+      .filter((p): p is Print => !!p && p.released >= since && p.released > latest.date)
+      .sort((a, b) => (a.released < b.released ? 1 : a.released > b.released ? -1 : 0))[0];
     if (fresh) return { ...base, flag: 'new data', detail: fresh.series };
     return { ...base, flag: 'fine', detail: '' };
   });

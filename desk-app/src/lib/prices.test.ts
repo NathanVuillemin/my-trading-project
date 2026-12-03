@@ -99,4 +99,30 @@ describe('loadPrices', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('retries the reference file on the next poll when every source failed', async () => {
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let refOk = false;
+    const f = vi.fn(async (u: string) => {
+      if (u.includes('coinbase')) return new Response('', { status: 500 });
+      return refOk ? new Response(JSON.stringify(ref)) : new Response('', { status: 503 });
+    });
+    vi.stubGlobal('fetch', f);
+    const refCalls = () => f.mock.calls.filter(([u]) => !String(u).includes('coinbase')).length;
+    try {
+      const { loadPrices } = await import('./prices');
+      vi.setSystemTime(new Date('2026-12-03T15:00:00Z'));
+      expect(await loadPrices()).toBeNull();
+      const failed = refCalls();
+      expect(failed).toBeGreaterThan(0);
+      refOk = true;
+      vi.setSystemTime(new Date('2026-12-03T15:01:00Z')); // well inside the 10 minute TTL
+      expect(await loadPrices()).not.toBeNull();
+      expect(refCalls()).toBeGreaterThan(failed);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
 });

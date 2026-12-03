@@ -92,7 +92,8 @@ async function loadRef(): Promise<void> {
     localhost ? getJson(`../data/live.json?t=${t}`) : null,
   ]);
   const best = got.filter((j): j is RefFile => !!j?.history?.dates?.length).sort((a, b) => (a.asOf < b.asOf ? 1 : -1))[0];
-  if (best && (!refData || best.asOf >= refData.asOf)) refData = best;
+  if (!best) return; // every source failed: leave refLoadedAt alone so the next poll retries
+  if (!refData || best.asOf >= refData.asOf) refData = best;
   refLoadedAt = t;
 }
 

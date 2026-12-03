@@ -83,6 +83,15 @@ test('currency without a bias opens straight onto the form with its checklist it
   expect(screen.getByText('CPI (quarterly)')).toBeInTheDocument();
 });
 
+test('a viewer who cannot save opens a currency with no bias in checklist mode, not the form', async () => {
+  canSave.mockReturnValue(false);
+  serve();
+  at('/book/bias/NZD');
+  expect(await screen.findByText('CPI (quarterly)')).toBeInTheDocument();
+  expect(screen.queryByRole('form', { name: 'Write bias for NZD' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+});
+
 test('cancelling the form on a currency without a bias says so', async () => {
   serve();
   at('/book/bias/EUR');

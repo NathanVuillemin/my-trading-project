@@ -42,11 +42,11 @@ describe('overnight', () => {
   it('takes prints since date, newest first, and flags bias touch', () => {
     const o = overnight(r, biases, '2026-12-02');
     expect(o.rows.map((x) => [x.ccy, x.kind, x.touchesBias])).toEqual([
-      ['EUR', 'labour', false],
+      ['EUR', 'labour', true],
       ['USD', 'inflation', true],
       ['GBP', 'growth', false],
     ]);
-    expect(o.touching).toBe(1);
+    expect(o.touching).toBe(2);
   });
   it('null reads gives nothing', () => expect(overnight(null, biases, '2026-12-02')).toEqual({ rows: [], touching: 0 }));
 });
@@ -81,6 +81,26 @@ describe('biasRows', () => {
   it('new data names the series', () => {
     const rows = biasRows([ccyB('USD')], null, [], reads({ USD: { growth: print({ series: 'GDP QoQ' }) } }), today, since);
     expect(rows[0]).toMatchObject({ flag: 'new data', detail: 'GDP QoQ' });
+  });
+  it('a print not newer than the bias date is not new data', () => {
+    const r = biasRows([ccyB('USD', { date: '2026-12-03' })], null, [], reads({ USD: { inflation: print({ released: '2026-12-02' }) } }), today, since);
+    expect(r[0].flag).toBe('fine');
+    const same = biasRows([ccyB('USD', { date: '2026-12-03' })], null, [], reads({ USD: { inflation: print({ released: '2026-12-03' }) } }), today, since);
+    expect(same[0].flag).toBe('fine');
+  });
+  it('a print released after the bias date is new data', () => {
+    const r = biasRows([ccyB('USD', { date: '2026-12-02' })], null, [], reads({ USD: { inflation: print({ released: '2026-12-03' }) } }), today, since);
+    expect(r[0].flag).toBe('new data');
+  });
+  it('with several fresh prints the detail names the newest', () => {
+    const rd = reads({ USD: { inflation: print({ series: 'CPI', released: '2026-12-02' }), growth: print({ series: 'GDP', released: '2026-12-03' }) } });
+    const r = biasRows([ccyB('USD', { date: '2026-12-01' })], null, [], rd, today, since);
+    expect(r[0]).toMatchObject({ flag: 'new data', detail: 'GDP' });
+  });
+  it('a neutral latest entry behaves like any bias', () => {
+    const rd = reads({ USD: { inflation: print({ released: '2026-12-02' }) } });
+    expect(biasRows([ccyB('USD', { direction: 'neutral', date: '2026-12-01' })], null, [], rd, today, since)[0].flag).toBe('new data');
+    expect(biasRows([ccyB('USD', { direction: 'neutral', date: '2026-12-03' })], null, [], rd, today, since)[0].flag).toBe('fine');
   });
   it('old print is fine', () => {
     const rows = biasRows([ccyB('USD')], null, [], reads({ USD: { growth: print({ released: '2026-11-01' }) } }), today, since);
