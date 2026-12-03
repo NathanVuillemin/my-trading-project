@@ -224,6 +224,15 @@ jobs:
             commit -q -m "reference closes $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" desk-live
 
+      # Desk v2 (desk-app) builds into dashboard/desk/v2/. Runs after "Commit snapshots" so the
+      # output is never staged; a failed build must not block the Pages deploy of the current desk.
+      - name: Build desk v2
+        continue-on-error: true
+        run: |
+          corepack enable
+          pnpm --dir desk-app install --frozen-lockfile
+          pnpm --dir desk-app build
+
       - name: Upload dashboard for Pages
         uses: actions/upload-pages-artifact@v5
         with:

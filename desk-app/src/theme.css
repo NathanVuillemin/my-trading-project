@@ -1,0 +1,30 @@
+:root {
+  --bg: #0b0f14;
+  --panel: #121820;
+  --line: #243040;
+  --text: #e4eaf1;
+  --muted: #8a97a8;
+  --accent: #6aa8ff;
+  --bull: #34c37a;
+  --bear: #f0606a;
+  --warn: #e7b04a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 Inter, system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  gap: 24px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
