@@ -1,5 +1,15 @@
 # Status — 2026-07-25
 
+> **Update 2026-12-03: desk v2 stage 2 (Today) built.** `/desk/v2/#/today` (now where `/desk/v2/` opens): one
+> line of overnight releases (from `country-reads.json`, with its date) that opens the news brief; my biases, one
+> row per currency with one flag (a linked market not holding, new data since the bias was written, fine, no bias
+> yet); pairs to look at (widest score gaps and this week's scorecard pairs, live prices); daily numbers (pair
+> prices, DXY, US 2Y/10Y, VIX and VIX/VIX3M, priced per bank, gold, oil, COT or "COT due Fri", a stress word from
+> VIX/VIX3M and the HY spread). Read-only; the daily note stays on the old Today. Also on Bias: a currency with no
+> bias opens on the form (on the checklist for viewers), pairs show both currencies' week lines, checklist mode shows
+> where to look. Plan: `docs/superpowers/plans/2026-12-03-desk-v2-stage2-today.md`. CCC spread, breadth and the full
+> releases feed come with the Stress page (stage 4).
+
 > **Update 2026-12-03: desk v2 stage 1 live.** New app in `desk-app/` (Vite + React + TypeScript), built by the
 > "Daily desk" workflow into `dashboard/desk/v2/` (not committed; a failed build warns and does not block the
 > deploy) and served at `/desk/v2/`. Stage 1 = navigation (Today, My Book, Markets, Knowledge) and the full Bias
