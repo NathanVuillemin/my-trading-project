@@ -271,6 +271,20 @@ describe('writing', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
+  test('clicking the link to the item being edited is a no-op: no confirm, text and draft kept', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'typed' } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: 'USD +3' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Growth')).toHaveValue('typed');
+    expect(localStorage.getItem('desk.v2.draft.USD')).not.toBeNull();
+    // still dirty: leaving elsewhere still asks
+    fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+  });
+
   test('a confirmed leave drops the draft: no banner on return', async () => {
     const growth = await openForm();
     fireEvent.change(growth, { target: { value: 'typed' } });

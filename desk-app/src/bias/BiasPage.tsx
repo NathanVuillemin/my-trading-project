@@ -124,6 +124,7 @@ export function BiasPage() {
     middle = (
       <BiasForm
         key={item}
+        itemPath={`/book/bias/${item}`}
         instrument={instrument}
         group={bias?.group ?? (CCYS.includes(item) ? 'currency' : 'pair')}
         current={bias?.history?.[0] ?? null}

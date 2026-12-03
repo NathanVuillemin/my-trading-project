@@ -30,6 +30,8 @@ type Props = {
   onCancel(): void;
   /** Extra fields merged into the saved entry (a pair form passes `legs`). */
   extra?: Partial<BiasEntry>;
+  /** Route path of the item being edited (e.g. /book/bias/USD): a link to it is not a leave. */
+  itemPath?: string;
 };
 
 type Values = {
@@ -92,7 +94,7 @@ function withDraft(base: Values, d: Record<string, unknown> | null): Values {
 const snap = (v: Values) =>
   JSON.stringify([v.direction, v.conviction, v.timeframe, ECON_PARTS.map(([k]) => v.econ[k] ?? ''), BIAS_SECTIONS.map((k) => v.sections[k] ?? ''), v.notes, v.watch]);
 
-export function BiasForm({ instrument, group, current, checklist, onSaved, onCancel, extra }: Props) {
+export function BiasForm({ instrument, group, current, checklist, onSaved, onCancel, extra, itemPath }: Props) {
   const isCcy = group === 'currency';
   const [base] = useState(() => start(current, isCcy));
   // A stored draft wins over the current entry, but base stays the current entry so a restored draft is dirty.
@@ -113,11 +115,15 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
   // sees them; closing the tab uses beforeunload. Back/forward cannot be held back: the draft covers those.
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const itemPathRef = useRef(itemPath);
+  itemPathRef.current = itemPath;
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (!dirtyRef.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.('a[href]');
       if (!a || (a.getAttribute('target') ?? '_self') !== '_self') return;
+      // A link to the item being edited goes nowhere: leave the form and its draft alone.
+      if (itemPathRef.current && (a.getAttribute('href') ?? '').replace(/^#/, '') === itemPathRef.current) return;
       if (!window.confirm(CONFIRM)) {
         e.preventDefault();
         e.stopPropagation();
