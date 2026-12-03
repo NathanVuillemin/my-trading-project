@@ -56,7 +56,19 @@ export const token = {
       /* storage blocked */
     }
   },
+  clear(): void {
+    token.set('');
+  },
 };
+
+/** A failed GitHub call; status lets the UI tell a bad token from other failures. */
+export class HttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+/** 401 or 403 from GitHub: the saved token is missing, expired or lacks Contents write. */
+export const isAuthError = (e: unknown): boolean => e instanceof HttpError && (e.status === 401 || e.status === 403);
 
 export const canSave = (): boolean => isLocalMode() || !!token.get();
 
@@ -99,7 +111,7 @@ async function ghRead<T>(name: string): Promise<{ data: T | null; sha: string | 
   const r = await fetch(`${ghUrl(name)}?ref=${GH.branch}&t=${Date.now()}`, { headers: ghHeaders(), cache: 'no-store' });
   if (!r.ok) {
     if (r.status === 404) return { data: null, sha: null };
-    throw new Error(`GitHub read ${name}: HTTP ${r.status}`);
+    throw new HttpError(`GitHub read ${name}: HTTP ${r.status}`, r.status);
   }
   const j = await r.json();
   return { data: JSON.parse(b64decode(j.content)) as T, sha: j.sha as string };
@@ -139,8 +151,9 @@ export async function update<T>(
       return { data: next, commit: j.commit?.sha?.slice(0, 7) };
     }
     if (r.status !== 409 && r.status !== 422) {
-      throw new Error(
+      throw new HttpError(
         `GitHub save: HTTP ${r.status}${r.status === 401 || r.status === 403 ? ' (token missing or lacks Contents write on this repo)' : ''}`,
+        r.status,
       );
     }
   }

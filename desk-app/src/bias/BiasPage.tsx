@@ -5,7 +5,7 @@ import { mondayOf, ymd } from '../lib/dates';
 import { clearDraft, hasDraft } from '../lib/draft';
 import { useData } from '../lib/useData';
 import { CCYS, confirmEntry, isMajorPair, legOf, pairSuggestions, upsertBias, type Bias, type BiasFile, type Checklist } from '../lib/bias';
-import { canSave, update } from '../lib/store';
+import { canSave, token, update } from '../lib/store';
 import { weekStrip } from '../lib/week';
 import type { CountryReads, Link as CorrLink } from '../lib/links';
 import { BiasNavItems } from './BiasNavItems';
@@ -128,6 +128,7 @@ export function BiasPage() {
         instrument={instrument}
         group={bias?.group ?? (CCYS.includes(item) ? 'currency' : 'pair')}
         current={bias?.history?.[0] ?? null}
+        biasId={bias?.id}
         checklist={data.checklist ?? emptyChecklist}
         // v1 refreshes the legs whenever a pair is saved by hand.
         extra={isPair ? { legs: { base: legOf(list, item.slice(0, 3)), quote: legOf(list, item.slice(3)) } } : undefined}
@@ -135,6 +136,12 @@ export function BiasPage() {
           setSaved(file);
           setNotice({ item, text: savedText(commit) });
           setMode('read');
+        }}
+        onDeleted={(file) => {
+          setSaved(file);
+          setNotice({ item: 'USD', text: `Deleted ${instrument}` });
+          setMode('read');
+          navigate('/book/bias/USD');
         }}
         onCancel={() => setMode('read')}
       />
@@ -188,6 +195,19 @@ export function BiasPage() {
       <section className="pane" aria-label="Bias">
         {!ready || mode !== 'read' || isNew ? <h2>{isNew ? 'New bias' : instrument}</h2> : null}
         {middle}
+        {token.get() && (
+          <p className="muted">
+            <button
+              type="button"
+              onClick={() => {
+                token.clear();
+                redraw((n) => n + 1);
+              }}
+            >
+              Forget token on this device
+            </button>
+          </p>
+        )}
       </section>
       <aside className="pane" aria-label="Linked markets">
         {main.loading ? (

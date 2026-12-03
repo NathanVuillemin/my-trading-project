@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { HashRouter, MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
@@ -285,6 +285,40 @@ describe('writing', () => {
     confirm.mockRestore();
   });
 
+  test('Delete removes the bias, returns to reading and says so', async () => {
+    await openForm();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    update.mockResolvedValue({ data: { biases: biases.biases.filter((b) => b.instrument !== 'USD') }, commit: 'abc1234' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('No bias yet')).toBeInTheDocument();
+    expect(update.mock.calls[0][2]).toBe('Bias: delete USD (desk v2)');
+    expect(screen.queryByLabelText('Growth')).toBeNull();
+    expect(screen.getByRole('link', { name: 'USD ·' })).toBeInTheDocument();
+    expect(screen.getByText('Deleted USD')).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  test('Delete on another market lands on USD', async () => {
+    serve();
+    at('/book/bias/JPY');
+    fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    await screen.findByLabelText('Growth');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    update.mockResolvedValue({ data: { biases: biases.biases.filter((b) => b.instrument !== 'JPY') }, commit: 'abc1234' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'USD +3' })).toHaveAttribute('aria-current', 'page'));
+    expect(screen.getByRole('link', { name: 'JPY ·' })).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  test('a refused token on save shows the connect panel to paste a new one', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'fresh' } });
+    update.mockRejectedValue(new store.HttpError('GitHub save: HTTP 401', 401));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
+  });
+
   test('a confirmed leave drops the draft: no banner on return', async () => {
     const growth = await openForm();
     fireEvent.change(growth, { target: { value: 'typed' } });
@@ -399,6 +433,15 @@ describe('pairs and other markets', () => {
     update.mockRejectedValue(new Error('HTTP 409'));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm as pair bias' }));
     expect(await screen.findByText('HTTP 409')).toBeInTheDocument();
+  });
+
+  test('a refused token on confirm shows the connect panel under the error', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    update.mockRejectedValue(new store.HttpError('GitHub save: HTTP 403', 403));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm as pair bias' }));
+    expect(await screen.findByText('GitHub save: HTTP 403')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
   });
 
   test('a confirmed pair whose leg moved shows the drift text', async () => {
@@ -541,5 +584,20 @@ describe('pairs and other markets', () => {
     expect(await screen.findByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm as pair bias' })).toBeDisabled();
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('forget token', () => {
+  test('shows only while a token is set and clears it on this device', async () => {
+    serve();
+    at('/book/bias/USD');
+    await screen.findByRole('button', { name: 'Update' });
+    expect(screen.queryByRole('button', { name: 'Forget token on this device' })).toBeNull();
+    cleanup();
+    store.token.set('github_pat_x');
+    at('/book/bias/USD');
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget token on this device' }));
+    expect(store.token.get()).toBe('');
+    expect(screen.queryByRole('button', { name: 'Forget token on this device' })).toBeNull();
   });
 });

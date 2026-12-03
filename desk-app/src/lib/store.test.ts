@@ -49,6 +49,27 @@ describe('token / canSave', () => {
     store.token.set('');
     expect(localStorage.getItem('desk.gh.token')).toBeNull();
   });
+
+  it('clear() forgets the token on this device', () => {
+    store.token.set('abc');
+    store.token.clear();
+    expect(localStorage.getItem('desk.gh.token')).toBeNull();
+    expect(store.canSave()).toBe(false);
+  });
+});
+
+describe('isAuthError', () => {
+  it('is true for a 401 or 403 from the save, false for anything else', async () => {
+    store.token.set('tok');
+    fetchMock.mockResolvedValueOnce(ghFile({})).mockResolvedValueOnce(res(401));
+    const e401 = await store.update('biases', (d) => d, 'm').catch((e) => e);
+    expect(store.isAuthError(e401)).toBe(true);
+    fetchMock.mockResolvedValueOnce(ghFile({})).mockResolvedValueOnce(res(403));
+    expect(store.isAuthError(await store.update('biases', (d) => d, 'm').catch((e) => e))).toBe(true);
+    fetchMock.mockResolvedValueOnce(ghFile({})).mockResolvedValueOnce(res(500));
+    expect(store.isAuthError(await store.update('biases', (d) => d, 'm').catch((e) => e))).toBe(false);
+    expect(store.isAuthError(new Error('HTTP 401'))).toBe(false);
+  });
 });
 
 describe('update (GitHub)', () => {

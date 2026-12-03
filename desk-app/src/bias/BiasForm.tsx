@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import { ymd } from '../lib/dates';
 import { clearDraft, loadDraft, saveDraft } from '../lib/draft';
-import { canSave, update } from '../lib/store';
+import { canSave, isAuthError, update } from '../lib/store';
 import {
   BIAS_SECTIONS,
   ECON_PARTS,
@@ -27,6 +27,10 @@ type Props = {
   current: BiasEntry | null;
   checklist: Checklist;
   onSaved(file: BiasFile, commit: string): void;
+  /** After the bias was deleted; gets the file as saved. */
+  onDeleted?(file: BiasFile, commit: string): void;
+  /** Id of the existing bias item; Delete shows only when there is one. */
+  biasId?: string;
   onCancel(): void;
   /** Extra fields merged into the saved entry (a pair form passes `legs`). */
   extra?: Partial<BiasEntry>;
@@ -94,13 +98,14 @@ function withDraft(base: Values, d: Record<string, unknown> | null): Values {
 const snap = (v: Values) =>
   JSON.stringify([v.direction, v.conviction, v.timeframe, ECON_PARTS.map(([k]) => v.econ[k] ?? ''), BIAS_SECTIONS.map((k) => v.sections[k] ?? ''), v.notes, v.watch]);
 
-export function BiasForm({ instrument, group, current, checklist, onSaved, onCancel, extra, itemPath }: Props) {
+export function BiasForm({ instrument, group, current, checklist, onSaved, onDeleted, biasId, onCancel, extra, itemPath }: Props) {
   const isCcy = group === 'currency';
   const [base] = useState(() => start(current, isCcy));
   // A stored draft wins over the current entry, but base stays the current entry so a restored draft is dirty.
   const [v, setV] = useState<Values>(() => withDraft(base, loadDraft(instrument)));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [authFail, setAuthFail] = useState(false); // the last save or delete was refused: the token is bad
   const [, setTick] = useState(0); // re-render after a token is pasted
   const dirty = snap(v) !== snap(base);
 
@@ -179,6 +184,7 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
       ...extra,
     };
     setError('');
+    setAuthFail(false);
     setBusy(true);
     try {
       const { data, commit } = await update<BiasFile>('biases', (d) => upsertBias(d, instrument, group, entry), `Bias: ${instrument} (desk v2)`);
@@ -186,6 +192,29 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
       onSaved(data, commit);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setAuthFail(isAuthError(e));
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!biasId || busy) return;
+    if (!window.confirm(`Delete the ${instrument} bias and its history? This can't be undone from the desk.`)) return;
+    setError('');
+    setAuthFail(false);
+    setBusy(true);
+    try {
+      const { data, commit } = await update<BiasFile>(
+        'biases',
+        (d) => ({ ...d, biases: (d?.biases ?? []).filter((x) => x.id !== biasId) }),
+        `Bias: delete ${instrument} (desk v2)`,
+      );
+      clearDraft(instrument);
+      dirtyRef.current = false;
+      onDeleted?.(data, commit);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setAuthFail(isAuthError(e));
       setBusy(false);
     }
   };
@@ -330,9 +359,22 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
       <div className="form-actions">
         <button type="submit" disabled={!allowed || busy}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" onClick={cancel}>Cancel</button>
+        {current && biasId && (
+          <button type="button" disabled={busy} onClick={() => void remove()}>Delete</button>
+        )}
         <span className="muted">Saving replaces today's entry if there is one; earlier days are kept.</span>
       </div>
       </form>
+      {/* A refused token: paste a new one (token.set overwrites the old). */}
+      {authFail && allowed && (
+        <ConnectGitHub
+          onConnected={() => {
+            setAuthFail(false);
+            setError('');
+            setTick((n) => n + 1);
+          }}
+        />
+      )}
     </div>
   );
 }

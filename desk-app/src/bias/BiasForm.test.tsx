@@ -246,3 +246,92 @@ test('a legacy text-only entry loads into a box labelled as v1 did', () => {
   mount({ instrument: 'CHF', current: legacy });
   expect(screen.getByLabelText('My reasoning (written before the sections; move it into them, or keep it here)')).toHaveValue('Old view.');
 });
+
+describe('delete', () => {
+  const usd = file.biases.find((b) => b.instrument === 'USD')!;
+  const withExtra = { ...file, note: 'keep me' } as BiasFile;
+  const mountExisting = () => {
+    const onDeleted = vi.fn();
+    mount({ instrument: 'USD', current: usdCurrent, biasId: usd.id, onDeleted });
+    return { onDeleted };
+  };
+
+  test('no Delete for a currency with no bias', () => {
+    mount({ instrument: 'EUR', current: null });
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  test('confirming removes only that item, keeps other file fields, clears the draft and reports the file', async () => {
+    const p = mountExisting();
+    fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'typed' } });
+    expect(localStorage.getItem('desk.v2.draft.USD')).not.toBeNull();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    update.mockResolvedValue({ data: { biases: [] }, commit: 'abc1234' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(confirm).toHaveBeenCalledWith("Delete the USD bias and its history? This can't be undone from the desk.");
+    await waitFor(() => expect(p.onDeleted).toHaveBeenCalledWith({ biases: [] }, 'abc1234'));
+    expect(update).toHaveBeenCalledWith('biases', expect.any(Function), 'Bias: delete USD (desk v2)');
+    const fn = update.mock.calls[0][1] as (d: BiasFile | null) => BiasFile;
+    const out = fn(withExtra) as BiasFile & { note?: string };
+    expect(out.biases.map((b) => b.id)).toEqual(file.biases.filter((b) => b.id !== usd.id).map((b) => b.id));
+    expect(out.note).toBe('keep me');
+    expect(fn(null).biases).toEqual([]);
+    expect(localStorage.getItem('desk.v2.draft.USD')).toBeNull();
+    confirm.mockRestore();
+  });
+
+  test('cancelling the confirm does nothing', () => {
+    const p = mountExisting();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(update).not.toHaveBeenCalled();
+    expect(p.onDeleted).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  test('a failed delete shows the message and stays', async () => {
+    const p = mountExisting();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    update.mockRejectedValue(new Error('GitHub save: HTTP 409'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('GitHub save: HTTP 409')).toBeInTheDocument();
+    expect(p.onDeleted).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
+    confirm.mockRestore();
+  });
+});
+
+describe('bad token recovery', () => {
+  test('a 401 on save shows the connect panel under the error so a new token can be pasted', async () => {
+    mount({ instrument: 'USD' });
+    fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+    update.mockRejectedValue(new store.HttpError('GitHub save: HTTP 401 (token missing or lacks Contents write on this repo)', 401));
+    expect(screen.queryByRole('region', { name: 'Connect GitHub' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(await screen.findByText(/HTTP 401/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
+    store.token.set('old');
+    fireEvent.change(screen.getByPlaceholderText('github_pat_…'), { target: { value: 'github_pat_new' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(store.token.get()).toBe('github_pat_new');
+    expect(screen.queryByRole('region', { name: 'Connect GitHub' })).toBeNull();
+  });
+
+  test('a non-auth failure does not show the connect panel', async () => {
+    mount({ instrument: 'USD' });
+    fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+    update.mockRejectedValue(new store.HttpError('GitHub save: HTTP 500', 500));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    await screen.findByText(/HTTP 500/);
+    expect(screen.queryByRole('region', { name: 'Connect GitHub' })).toBeNull();
+  });
+
+  test('a 403 on delete shows the connect panel', async () => {
+    mount({ instrument: 'USD', current: usdCurrent, biasId: 'x' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    update.mockRejectedValue(new store.HttpError('GitHub save: HTTP 403', 403));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByRole('region', { name: 'Connect GitHub' })).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+});

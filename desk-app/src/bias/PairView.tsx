@@ -3,6 +3,7 @@ import {
   BIAS_SECTIONS, ECON_PARTS, ccyBias, ccyScore, convNum, econOf, pairDrift, pairSuggestions, summaryLine,
   type Bias, type Checklist,
 } from '../lib/bias';
+import { isAuthError } from '../lib/store';
 import { fmtDate } from '../lib/dates';
 import { BiasView } from './BiasView';
 import { ConnectGitHub } from './ConnectGitHub';
@@ -59,6 +60,7 @@ function Column({ ccy, biases, checklist }: { ccy: string; biases: Bias[]; check
 export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdate, canSave = true, onConnected = () => {} }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [authFail, setAuthFail] = useState(false);
   const base = pair.slice(0, 3);
   const quote = pair.slice(3);
   const diff = ccyScore(biases, base) - ccyScore(biases, quote);
@@ -70,10 +72,12 @@ export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdat
   const confirm = async () => {
     setBusy(true);
     setError('');
+    setAuthFail(false);
     try {
       await onConfirm(pair);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setAuthFail(isAuthError(e));
     }
     setBusy(false);
   };
@@ -98,8 +102,16 @@ export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdat
         <div className="pair-suggest">
           <p>{`Suggested: ${suggestion.dir}, conviction ${suggestion.conviction}/5 (the two views are ${gap} apart).`}</p>
           <button type="button" disabled={busy || !canSave} onClick={confirm}>Confirm as pair bias</button>
-          {!canSave && <ConnectGitHub onConnected={onConnected} />}
           {error && <p className="error" role="alert">{error}</p>}
+          {(!canSave || authFail) && (
+            <ConnectGitHub
+              onConnected={() => {
+                setAuthFail(false);
+                setError('');
+                onConnected();
+              }}
+            />
+          )}
         </div>
       )}
       <BiasView bias={pairBias} ccy={pair} checklist={checklist} onUpdate={onUpdate} />
