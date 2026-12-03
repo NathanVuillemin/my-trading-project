@@ -163,6 +163,114 @@ a {
   white-space: pre-wrap;
 }
 
+.muted {
+  color: var(--muted);
+}
+
+.bias-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.bias-head h2 {
+  margin: 0;
+}
+
+.pill {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pill.bullish {
+  color: var(--bull);
+}
+
+.pill.bearish {
+  color: var(--bear);
+}
+
+.pill.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.bias-section h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.bias-row-head {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font: inherit;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.bias-row-title {
+  flex: none;
+  width: 90px;
+  color: var(--muted);
+}
+
+.bias-watch {
+  margin: 12px 0;
+}
+
+.bias-actions {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.bias-actions button,
+.bias-checklist > button {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bias-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bias-history li {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.bias-week {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
 @media (max-width: 899px) {
   .bias-nav {
     flex-direction: row;

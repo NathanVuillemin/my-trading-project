@@ -1,9 +1,15 @@
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
 import { ymd } from '../lib/dates';
 import { useData } from '../lib/useData';
 import type { Bias, BiasFile, Checklist } from '../lib/bias';
+import { weekStrip } from '../lib/week';
 import { BiasNavItems } from './BiasNavItems';
+import { BiasView } from './BiasView';
+
+/** What the middle pane shows. Task 7 replaces the 'write' placeholder with the entry form. */
+export type BiasMode = 'read' | 'write' | 'checklist';
 
 type ScorecardIndex = { weeks: { monday: string }[] };
 
@@ -35,18 +41,48 @@ export function BiasPage() {
     scorecard: (week && sc.data[week]) || null,
   };
   const list: Bias[] = data.biases?.biases ?? [];
-  const entry = list.find((b) => b.instrument === item)?.history?.[0];
+  const bias = list.find((b) => b.instrument === item) ?? null;
+  const [mode, setMode] = useState<BiasMode>('read');
+  useEffect(() => setMode('read'), [item]);
 
   let middle;
   if (main.loading) middle = <p>Loading…</p>;
-  else if (!data.biases) middle = <p>Could not load biases{main.error ? `: ${main.error}` : ''}</p>;
-  else if (!entry) middle = <p>No bias yet</p>;
-  else middle = <p className="bias-text">{entry.text}</p>;
+  else if (!data.biases || !data.checklist) middle = <p>Could not load biases{main.error ? `: ${main.error}` : ''}</p>;
+  else if (mode === 'checklist')
+    middle = (
+      <div className="bias-checklist">
+        <button type="button" onClick={() => setMode('read')}>Back</button>
+        {data.checklist.steps.map((s) => (
+          <div key={s.key} className="bias-section">
+            <h3>{s.title}</h3>
+            <p>{s.question}</p>
+          </div>
+        ))}
+      </div>
+    );
+  else if (mode === 'write')
+    middle = (
+      <div>
+        <button type="button" onClick={() => setMode('read')}>Back</button>
+        <p className="muted">Entry form comes next.</p>
+      </div>
+    );
+  else
+    middle = (
+      <BiasView
+        bias={bias}
+        ccy={item}
+        checklist={data.checklist}
+        week={weekStrip(data.scorecard, item)}
+        onUpdate={() => setMode('write')}
+        onChecklist={() => setMode('checklist')}
+      />
+    );
 
   return (
     <Shell navItems={<BiasNavItems biases={list} loaded={!main.loading && !!data.biases} selected={item} />}>
       <section className="pane" aria-label="Bias">
-        <h2>{item}</h2>
+        {main.loading || !data.biases || !data.checklist ? <h2>{item}</h2> : null}
         {middle}
       </section>
       <aside className="pane" aria-label="Linked markets">

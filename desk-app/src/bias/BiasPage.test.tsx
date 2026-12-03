@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
@@ -119,4 +119,30 @@ test('picks the newest week on or before today even when the index is oldest fir
   at('/book/bias/USD');
   await waitFor(() => expect(loadLive).toHaveBeenCalledWith('scorecard-2026-11-30', true));
   await screen.findByRole('link', { name: 'USD +3' });
+});
+
+test('middle pane is the reading view with the This week strip from the scorecard', async () => {
+  serve();
+  at('/book/bias/USD');
+  expect(await screen.findByText(/^conviction \d\/5 · /)).toBeInTheDocument();
+  const strip = await screen.findByRole('link', { name: /This week/ });
+  expect(strip).toHaveTextContent('Hawkish. Growth normal, falling.');
+});
+
+test('currency with no bias can open the checklist', async () => {
+  serve();
+  at('/book/bias/EUR');
+  fireEvent.click(await screen.findByRole('button', { name: 'Checklist' }));
+  expect(await screen.findByText('What is the economy saying?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByText('No bias yet')).toBeInTheDocument();
+});
+
+test('legacy text-only entry renders and opens the checklist', async () => {
+  const legacy = { biases: [{ id: 'l', instrument: 'CHF', group: 'currency', history: [{ date: '2026-11-01', direction: 'bearish', conviction: 'medium', timeframe: 'weeks', text: 'Old view.', watch: '' }] }] };
+  serve({ biases: legacy });
+  at('/book/bias/CHF');
+  expect(await screen.findByText('Old view.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Checklist' }));
+  expect(await screen.findByText('What is the economy saying?')).toBeInTheDocument();
 });
