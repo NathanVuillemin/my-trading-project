@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { HashRouter, MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
+import { ymd } from '../lib/dates';
 import * as store from '../lib/store';
 import biasesRaw from '../../test/fixtures/biases.json';
 import checklist from '../../test/fixtures/bias-checklist.json';
@@ -305,5 +306,126 @@ describe('writing', () => {
     update.mockResolvedValue({ data: biases, commit: 'local' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved in this browser (local test mode)')).toBeInTheDocument();
+  });
+});
+
+describe('pairs and other markets', () => {
+  const base = biasesRaw.biases.find((b) => b.instrument === 'USD')!;
+  const entry = (o: Record<string, unknown>) => ({ date: '2026-12-02', direction: 'bullish', conviction: 3, timeframe: 'weeks', text: 'Plain.', watch: '', ...o });
+  const usd = { ...base, history: [entry({ timeframe: 'months', econ: { growth: 'Growth slows.' } })] };
+  const chf = { id: 'b-chf', instrument: 'CHF', group: 'currency', history: [entry({ direction: 'bearish', conviction: 2, timeframe: 'days', text: 'Franc weak.' })] };
+  const pairState = { biases: [...biases.biases.filter((b) => b.instrument !== 'USD'), usd, chf] };
+
+  test('a pair route shows both views side by side and the gap', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    expect(await screen.findByRole('region', { name: 'USD view' })).toHaveTextContent('Growth slows.');
+    expect(screen.getByRole('region', { name: 'CHF view' })).toHaveTextContent('Franc weak.');
+    expect(screen.getByText('gap 5')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'USDCHF suggested' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('the right pane of a pair shows the links and the latest prints of both currencies', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    expect(await screen.findByRole('listitem', { name: /Dollar index vs US 2Y yield/ })).toBeInTheDocument(); // USD
+    expect(screen.getAllByRole('listitem').some((li) => /VIX/i.test(li.getAttribute('aria-label') ?? ''))).toBe(true); // CHF
+    expect(screen.getAllByRole('listitem').filter((li) => li.classList.contains('link-row'))).toHaveLength(5);
+    expect(within(screen.getByRole('region', { name: 'USD latest prints' })).getByText('PCE price index YoY')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'CHF latest prints' })).getByText('CPI YoY')).toBeInTheDocument();
+  });
+
+  test('Confirm saves the v1 entry as a pair bias and the page shows it from the returned file', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    update.mockImplementation((async (_n: string, fn: (d: unknown) => unknown) => ({ data: fn(pairState), commit: 'abc1234' })) as never);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm as pair bias' }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    const [name, fn, msg] = update.mock.calls[0] as unknown as [string, (d: unknown) => { biases: { instrument: string; group: string; history: Record<string, any>[] }[] }, string];
+    expect(name).toBe('biases');
+    expect(msg).toBe('Bias: confirm USDCHF (desk v2)');
+    const item = fn(pairState).biases.find((b) => b.instrument === 'USDCHF')!;
+    expect(item.group).toBe('pair');
+    expect(item.history[0]).toMatchObject({
+      date: ymd(), direction: 'bullish', conviction: 3, timeframe: 'days', watch: '',
+      text: 'USD bullish 3/5 vs CHF bearish 2/5.',
+    });
+    expect(item.history[0].legs.base).toMatchObject({ ccy: 'USD', direction: 'bullish', conviction: 3, timeframe: 'months' });
+    expect(item.history[0].legs.quote).toMatchObject({ ccy: 'CHF', conviction: 2, timeframe: 'days' });
+    // Refreshed from the saved file: the confirmed bias replaces the button.
+    expect(await screen.findByText('USD bullish 3/5 vs CHF bearish 2/5.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm as pair bias' })).toBeNull();
+    expect(screen.getByText('Saved, commit abc1234')).toBeInTheDocument();
+    expect(loadLive.mock.calls.filter((c) => c[0] === 'biases')).toHaveLength(1); // no refetch
+  });
+
+  test('a failed confirm shows the message and keeps the button', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    update.mockRejectedValue(new Error('HTTP 409'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm as pair bias' }));
+    expect(await screen.findByText('HTTP 409')).toBeInTheDocument();
+  });
+
+  test('a confirmed pair whose leg moved shows the drift text', async () => {
+    const pair = {
+      id: 'b-p', instrument: 'USDCHF', group: 'pair',
+      history: [entry({ text: 'USD bullish 3/5 vs CHF bearish 2/5.', legs: {
+        base: { ccy: 'USD', direction: 'bullish', conviction: 3, date: '2026-12-02', timeframe: 'months' },
+        quote: { ccy: 'CHF', direction: 'bearish', conviction: 2, date: '2026-11-20', timeframe: 'days' },
+      } })],
+    };
+    serve({ biases: { biases: [...pairState.biases, pair] } });
+    at('/book/bias/USDCHF');
+    expect(await screen.findByText('CHF view changed since')).toBeInTheDocument();
+  });
+
+  test('Update on a pair opens the form and saves the legs with the entry', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a bias' }));
+    fireEvent.change(await screen.findByLabelText('My reasoning'), { target: { value: 'my own view' } });
+    update.mockImplementation((async (_n: string, fn: (d: unknown) => unknown) => ({ data: fn(pairState), commit: 'c1' })) as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    const fn = update.mock.calls[0][1] as unknown as (d: unknown) => { biases: { instrument: string; history: Record<string, any>[] }[] };
+    const e = fn(pairState).biases.find((b) => b.instrument === 'USDCHF')!.history[0];
+    expect(e.legs.base.ccy).toBe('USD');
+    expect(e.legs.quote.ccy).toBe('CHF');
+  });
+
+  const spx = { id: 'b-spx1', instrument: 'SPX', group: 'equity', history: [entry({ text: 'Index view.' })] };
+
+  test('other markets list under Other and route by bias id', async () => {
+    serve({ biases: { biases: [...pairState.biases, spx] } });
+    at('/book/bias/b-spx1');
+    expect(await screen.findByText('Index view.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^SPX/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^SPX/ })).toHaveAttribute('href', '/book/bias/b-spx1');
+    expect(screen.getByRole('heading', { name: 'SPX' })).toBeInTheDocument();
+  });
+
+  test('+ New asks for a group and an instrument, then writes and opens the new item by id', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/new');
+    const group = await screen.findByLabelText('Group');
+    expect(within(group).getAllByRole('option').map((o) => o.textContent)).toEqual(['Equity', 'Commodity']);
+    expect(screen.queryByRole('form', { name: /Write bias/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'gold' } });
+    fireEvent.change(group, { target: { value: 'commodity' } });
+    fireEvent.change(await screen.findByLabelText('My reasoning'), { target: { value: 'Safe haven bid.' } });
+    const gold = { id: 'b-gold1', instrument: 'GOLD', group: 'commodity', history: [entry({ text: 'Safe haven bid.' })] };
+    update.mockImplementation((async (_n: string, fn: (d: unknown) => unknown, msg: string) => {
+      const d = fn(pairState) as { biases: { instrument: string; group: string }[] };
+      expect(d.biases.find((b) => b.instrument === 'GOLD')?.group).toBe('commodity');
+      expect(msg).toBe('Bias: GOLD (desk v2)');
+      return { data: { biases: [...pairState.biases, gold] }, commit: 'c2' };
+    }) as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: /^GOLD/ })).toHaveAttribute('aria-current', 'page'));
+    expect(screen.getByRole('link', { name: /^GOLD/ })).toHaveAttribute('href', '/book/bias/b-gold1');
+    expect(await screen.findByText('Safe haven bid.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('My reasoning')).toBeNull();
+    expect(screen.getByText('Saved, commit c2')).toBeInTheDocument();
   });
 });

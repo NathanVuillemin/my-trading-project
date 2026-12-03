@@ -475,7 +475,40 @@ a {
   font-size: 12px;
 }
 
+.pair-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.pair-col {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.pair-line {
+  margin: 6px 0;
+}
+
+.pair-drift {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.pair-suggest,
+.bias-new-pick {
+  margin: 12px 0;
+}
+
 @media (max-width: 899px) {
+  .pair-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .form-row {
     grid-template-columns: minmax(0, 1fr);
   }

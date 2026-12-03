@@ -8,9 +8,11 @@ type Props = {
   bias: Bias | null;
   ccy: string;
   checklist: Checklist;
-  week: WeekStrip | null;
+  /** undefined: no week strip at all (a pair has no scorecard line). */
+  week?: WeekStrip | null;
   onUpdate(): void;
-  onChecklist(): void;
+  /** Omitted: no Checklist button (a pair has no checklist). */
+  onChecklist?(): void;
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -74,9 +76,9 @@ export function BiasView({ bias, ccy, checklist, week, onUpdate, onChecklist }: 
         <p>No bias yet</p>
         <div className="bias-actions">
           <button type="button" onClick={onUpdate}>Write a bias</button>
-          <button type="button" onClick={onChecklist}>Checklist</button>
+          {onChecklist && <button type="button" onClick={onChecklist}>Checklist</button>}
         </div>
-        <Week week={week} />
+        {week !== undefined && <Week week={week} />}
       </div>
     );
   }
@@ -125,7 +127,7 @@ export function BiasView({ bias, ccy, checklist, week, onUpdate, onChecklist }: 
       )}
       <div className="bias-actions">
         <button type="button" onClick={onUpdate}>Update</button>
-        <button type="button" onClick={onChecklist}>Checklist</button>
+        {onChecklist && <button type="button" onClick={onChecklist}>Checklist</button>}
         <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
           {`History (${earlier.length})`}
         </button>
@@ -140,7 +142,7 @@ export function BiasView({ bias, ccy, checklist, week, onUpdate, onChecklist }: 
           ))}
         </ul>
       )}
-      <Week week={week} />
+      {week !== undefined && <Week week={week} />}
     </div>
   );
 }

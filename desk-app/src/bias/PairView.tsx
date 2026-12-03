@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import {
+  BIAS_SECTIONS, ECON_PARTS, ccyBias, ccyScore, convNum, econOf, pairDrift, pairSuggestions, summaryLine,
+  type Bias, type Checklist,
+} from '../lib/bias';
+import { fmtDate } from '../lib/dates';
+import { BiasView } from './BiasView';
+
+type Props = {
+  pair: string;
+  biases: Bias[];
+  /** The confirmed pair bias, if there is one. */
+  pairBias: Bias | null;
+  checklist: Checklist;
+  onConfirm(pair: string): Promise<void>;
+  onUpdate(): void;
+};
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** One currency's view, read only: header, then one summary line per filled section. */
+function Column({ ccy, biases, checklist }: { ccy: string; biases: Bias[]; checklist: Checklist }) {
+  const e = ccyBias(biases, ccy)?.history[0];
+  const title = (key: string) => checklist.steps.find((s) => s.key === key)?.title ?? cap(key);
+  const econ = econOf(e);
+  const lines: [string, string][] = [
+    ...ECON_PARTS.filter(([k]) => econ[k]).map(([k, label]) => [label, econ[k]!] as [string, string]),
+    ...BIAS_SECTIONS.filter((k) => k !== 'economy' && e?.sections?.[k]).map((k) => [title(k), e!.sections![k]!] as [string, string]),
+  ];
+  // An entry written before sections existed has only its text.
+  if (!lines.length && e?.text) lines.push(['', e.text]);
+  return (
+    <section className="pair-col" aria-label={`${ccy} view`}>
+      <header className="bias-head">
+        <h3>{ccy}</h3>
+        {e && (
+          <>
+            <span className={`pill ${e.direction}`}>{cap(e.direction)}</span>
+            <span className="muted">{`conviction ${convNum(e.conviction)}/5 · ${e.timeframe}`}</span>
+            <span className="muted">{`written ${fmtDate(e.date)}`}</span>
+          </>
+        )}
+      </header>
+      {!e && <p>No bias yet</p>}
+      {lines.map(([label, text]) => (
+        <p key={label + text} className="pair-line">
+          {label && <strong>{label} </strong>}
+          {summaryLine(text)}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdate }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const base = pair.slice(0, 3);
+  const quote = pair.slice(3);
+  const gap = Math.abs(ccyScore(biases, base) - ccyScore(biases, quote));
+  const suggestion = pairBias ? undefined : pairSuggestions(biases).find((s) => s.pair === pair);
+  const drift = pairBias ? pairDrift(biases, pairBias) : [];
+
+  const confirm = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm(pair);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="pair-view">
+      <p>
+        <span className="pill">{`gap ${gap}`}</span> <span className="muted">{`${base} score minus ${quote} score`}</span>
+      </p>
+      <div className="pair-cols">
+        <Column ccy={base} biases={biases} checklist={checklist} />
+        <Column ccy={quote} biases={biases} checklist={checklist} />
+      </div>
+      {drift.length > 0 && (
+        <ul className="pair-drift">
+          {drift.map((d) => (
+            <li key={d} className="pill warn">{d}</li>
+          ))}
+        </ul>
+      )}
+      {suggestion && (
+        <div className="pair-suggest">
+          <p>{`Suggested: ${suggestion.dir}, conviction ${suggestion.conviction}/5 (the two views are ${gap} apart).`}</p>
+          <button type="button" disabled={busy} onClick={confirm}>Confirm as pair bias</button>
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+      )}
+      <BiasView bias={pairBias} ccy={pair} checklist={checklist} onUpdate={onUpdate} />
+    </div>
+  );
+}

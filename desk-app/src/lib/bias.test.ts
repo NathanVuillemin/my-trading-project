@@ -1,7 +1,7 @@
 import fixture from '../../test/fixtures/biases.json';
 import {
   BIAS_GAP, ECON_PARTS, PAIR_ORDER, ccyScore, convNum, econOf, econText, entryScore, pairDrift, pairOf,
-  pairSuggestions, summaryLine, upsertBias,
+  pairSuggestions, summaryLine, upsertBias, legOf, shorterTimeframe, confirmEntry,
   type Bias, type BiasEntry, type BiasFile,
 } from './bias';
 
@@ -137,5 +137,28 @@ describe('fixture', () => {
     expect(Number.isFinite(ccyScore(file.biases, 'USD'))).toBe(true);
     const out = upsertBias(file, 'ZZZ', 'equity', e());
     expect(out.biases.length).toBe(file.biases.length + 1);
+  });
+});
+
+describe('confirming a pair', () => {
+  const usd = ccy('USD', { conviction: 3, timeframe: 'months', date: '2026-12-01' });
+  const chf = ccy('CHF', { direction: 'bearish', conviction: 2, timeframe: 'days', date: '2026-12-02' });
+  it('legOf reads the newest entry, or neutral 0 with no view', () => {
+    expect(legOf([usd], 'USD')).toEqual({ ccy: 'USD', direction: 'bullish', conviction: 3, date: '2026-12-01', timeframe: 'months' });
+    expect(legOf([usd], 'CHF')).toEqual({ ccy: 'CHF', direction: 'neutral', conviction: 0 });
+  });
+  it('shorterTimeframe orders days < weeks < months, defaults to weeks', () => {
+    expect(shorterTimeframe(['months', 'days'])).toBe('days');
+    expect(shorterTimeframe(['months', 'weeks'])).toBe('weeks');
+    expect(shorterTimeframe([undefined, 'months'])).toBe('months');
+    expect(shorterTimeframe([])).toBe('weeks');
+  });
+  it('confirmEntry is the v1 entry', () => {
+    const s = pairSuggestions([usd, chf])[0];
+    expect(confirmEntry([usd, chf], s, '2026-12-03')).toEqual({
+      date: '2026-12-03', direction: 'bullish', conviction: 3, timeframe: 'days',
+      text: 'USD bullish 3/5 vs CHF bearish 2/5.', watch: '',
+      legs: { base: legOf([usd, chf], 'USD'), quote: legOf([usd, chf], 'CHF') },
+    });
   });
 });

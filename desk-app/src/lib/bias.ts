@@ -40,7 +40,7 @@ export const ECON_PARTS = [
 export const BIAS_GAP = 4;
 
 const ALL_PAIRS = PAIR_ORDER.flatMap((b, i) => PAIR_ORDER.slice(i + 1).map((q) => b + q));
-const isMajorPair = (p: string) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
+export const isMajorPair = (p: string) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
 
 /** Conviction 1-5. Old entries used low / medium / high: read as 2 / 3 / 4. */
 export const convNum = (c: unknown): number => {
@@ -111,4 +111,32 @@ export const upsertBias = (file: BiasFile | null, instrument: string, group: Gro
     ? { ...old, group, history: [entry, ...(old.history || []).filter((e) => e.date !== entry.date)] }
     : { id: `b-${Date.now().toString(36)}`, instrument, group, history: [entry] };
   return { ...(file || {}), biases: [...list.filter((x) => x.instrument !== instrument), item] };
+};
+
+/** A currency's newest view as a pair leg; no bias reads as neutral 0 (as v1). */
+export const legOf = (biases: Bias[] | undefined, ccy: string): Leg => {
+  const h = ccyBias(biases, ccy)?.history[0];
+  return h ? { ccy, direction: h.direction, conviction: convNum(h.conviction), date: h.date, timeframe: h.timeframe } : { ccy, direction: 'neutral', conviction: 0 };
+};
+
+const TIMEFRAMES: Timeframe[] = ['days', 'weeks', 'months'];
+
+/** A pair lasts only while both views hold: the shorter timeframe (days < weeks < months), weeks when none is known. */
+export const shorterTimeframe = (tfs: (Timeframe | undefined)[]): Timeframe => {
+  const idx = tfs.map((t) => TIMEFRAMES.indexOf(t as Timeframe)).filter((i) => i >= 0);
+  return idx.length ? TIMEFRAMES[Math.min(...idx)] : 'weeks';
+};
+
+/** The entry saved when a suggested pair is confirmed: exactly v1's. */
+export const confirmEntry = (biases: Bias[], s: PairSuggestion, date: string): BiasEntry => {
+  const legs = { base: legOf(biases, s.base), quote: legOf(biases, s.quote) };
+  return {
+    date,
+    direction: s.dir,
+    conviction: s.conviction,
+    timeframe: shorterTimeframe([legs.base.timeframe, legs.quote.timeframe]),
+    text: `${s.base} ${legs.base.direction} ${legs.base.conviction}/5 vs ${s.quote} ${legs.quote.direction} ${legs.quote.conviction}/5.`,
+    watch: '',
+    legs,
+  };
 };

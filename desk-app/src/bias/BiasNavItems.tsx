@@ -34,7 +34,7 @@ export function BiasNavItems({ biases, loaded, selected }: { biases: Bias[]; loa
       ))}
       <div className="group-title">Other</div>
       {other.map((b) => (
-        <Row key={b.instrument} to={to(b.instrument)} label={b.instrument} on={selected === b.instrument} score={entryScore(b.history[0])} />
+        <Row key={b.id} to={to(b.id)} label={b.instrument} on={selected === b.id} score={entryScore(b.history[0])} />
       ))}
       <Link to={to('new')} className={selected === 'new' ? 'item-row on' : 'item-row'}>
         + New

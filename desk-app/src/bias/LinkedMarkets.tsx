@@ -2,7 +2,8 @@ import { fmtDate } from '../lib/dates';
 import { linkStatus, newestDate, type CountryReads, type Latest, type Link } from '../lib/links';
 
 type Props = {
-  ccy: string;
+  /** The economy whose prints show; a pair passes both. */
+  ccy: string | string[];
   links: Link[];
   /** Link ids to show (a pair passes the union of both currencies' ids). */
   ids: string[];
@@ -46,12 +47,39 @@ function Meter({ r, normal, warn }: { r: number; normal: { p10: number; p90: num
   );
 }
 
+function Prints({ ccy, label, reads }: { ccy: string; label: string; reads: CountryReads | null }) {
+  const prints = reads?.currencies?.[ccy];
+  const printRows = PRINTS.filter(([k]) => prints?.[k]);
+  if (!printRows.length) return null;
+  return (
+    <section aria-label={label} className="prints">
+      <h3>{label}</h3>
+      <ul className="print-list">
+        {printRows.map(([k, name]) => {
+          const p = prints![k]!;
+          return (
+            <li key={k}>
+              <strong>{p.series}</strong> <span className="muted">{p.period}</span>
+              <div>
+                {p.actual} vs {p.consensus ?? 'no consensus'}
+                {p.consensus != null && ' expected'} · previous {p.previous}
+              </div>
+              <div className="print-meta muted">
+                {name} · released {fmtDate(p.released)}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function LinkedMarkets({ ccy, links, ids, reads }: Props) {
+  const ccys = Array.isArray(ccy) ? ccy : [ccy];
   const byId = new Map(links.map((l) => [l.id, l]));
   const shown = ids.map((id) => byId.get(id)).filter((l): l is Link => !!l);
   const newest = newestDate(shown);
-  const prints = reads?.currencies?.[ccy];
-  const printRows = PRINTS.filter(([k]) => prints?.[k]);
 
   return (
     <div className="linked-markets">
@@ -59,7 +87,7 @@ export function LinkedMarkets({ ccy, links, ids, reads }: Props) {
         <h3>Linked markets</h3>
         {newest && <span className="muted">newest data {fmtDate(newest)}</span>}
       </div>
-      {shown.length === 0 && <p className="muted">No linked markets for {ccy}</p>}
+      {shown.length === 0 && <p className="muted">No linked markets for {ccys.join(' and ')}</p>}
       <ul className="link-list">
         {shown.map((l) => {
           const st = linkStatus(l);
@@ -78,28 +106,9 @@ export function LinkedMarkets({ ccy, links, ids, reads }: Props) {
           );
         })}
       </ul>
-      {printRows.length > 0 && (
-        <section aria-label="This economy's latest prints" className="prints">
-          <h3>This economy's latest prints</h3>
-          <ul className="print-list">
-            {printRows.map(([k, name]) => {
-              const p = prints![k]!;
-              return (
-                <li key={k}>
-                  <strong>{p.series}</strong> <span className="muted">{p.period}</span>
-                  <div>
-                    {p.actual} vs {p.consensus ?? 'no consensus'}
-                    {p.consensus != null && ' expected'} · previous {p.previous}
-                  </div>
-                  <div className="print-meta muted">
-                    {name} · released {fmtDate(p.released)}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {ccys.map((c) => (
+        <Prints key={c} ccy={c} label={ccys.length > 1 ? `${c} latest prints` : "This economy's latest prints"} reads={reads} />
+      ))}
     </div>
   );
 }

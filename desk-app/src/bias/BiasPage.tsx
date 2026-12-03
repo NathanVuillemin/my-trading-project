@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
 import { ymd } from '../lib/dates';
 import { clearDraft, hasDraft } from '../lib/draft';
 import { useData } from '../lib/useData';
-import { CCYS, type Bias, type BiasFile, type Checklist } from '../lib/bias';
+import { CCYS, confirmEntry, isMajorPair, legOf, pairSuggestions, upsertBias, type Bias, type BiasFile, type Checklist } from '../lib/bias';
+import { update } from '../lib/store';
 import { weekStrip } from '../lib/week';
 import type { CountryReads, Link } from '../lib/links';
 import { BiasNavItems } from './BiasNavItems';
 import { BiasForm } from './BiasForm';
 import { BiasView } from './BiasView';
 import { LinkedMarkets } from './LinkedMarkets';
+import { NewBias } from './NewBias';
+import { PairView } from './PairView';
 
 /** What the middle pane shows. */
 export type BiasMode = 'read' | 'write' | 'checklist';
@@ -30,8 +33,11 @@ export type BiasData = {
 const currentMonday = (idx: ScorecardIndex | null, today = ymd()) =>
   idx?.weeks?.map((w) => w.monday).filter((m) => m <= today).sort().pop();
 
+const savedText = (commit?: string) => (commit === 'local' ? 'Saved in this browser (local test mode)' : commit ? `Saved, commit ${commit}` : 'Saved');
+
 export function BiasPage() {
   const { item = '' } = useParams();
+  const navigate = useNavigate();
   // The file as last saved here: useData.reload() only refetches failed files, so a save replaces the data itself.
   const [saved, setSaved] = useState<BiasFile | null>(null);
   const [, redraw] = useState(0); // after a draft is discarded
@@ -49,7 +55,12 @@ export function BiasPage() {
     scorecard: (week && sc.data[week]) || null,
   };
   const list: Bias[] = data.biases?.biases ?? [];
-  const bias = list.find((b) => b.instrument === item) ?? null;
+  // Currencies and pairs route by code; equities and commodities by bias id.
+  const bias = list.find((b) => b.instrument === item) ?? list.find((b) => b.id === item) ?? null;
+  const instrument = bias?.instrument ?? item;
+  const isNew = item === 'new';
+  const isPair = isMajorPair(item) && (!bias || bias.group === 'pair');
+  const emptyChecklist: Checklist = { note: '', sentence: '', steps: [], currencies: {} };
   // Mode belongs to one item: another item always starts in read mode, with no extra render.
   const [picked, setPicked] = useState<{ item: string; mode: BiasMode }>({ item, mode: 'read' });
   // Any item change lands in read mode, and coming back to an item never reopens its old form.
@@ -58,9 +69,33 @@ export function BiasPage() {
   const setMode = (m: BiasMode) => setPicked({ item, mode: m });
   const ready = !main.loading && !!data.biases;
 
+  const confirmPair = async (pair: string) => {
+    const s = pairSuggestions(list).find((x) => x.pair === pair);
+    if (!s) return;
+    const entry = confirmEntry(list, s, ymd());
+    const { data: file, commit } = await update<BiasFile>('biases', (d) => upsertBias(d, pair, 'pair', entry), `Bias: confirm ${pair} (desk v2)`);
+    setSaved(file);
+    setNotice({ item: pair, text: savedText(commit) });
+  };
+
   let middle;
   if (main.loading) middle = <p>Loading…</p>;
   else if (!data.biases) middle = <p>Could not load biases{main.error ? `: ${main.error}` : ''}</p>;
+  else if (isNew)
+    middle = (
+      <NewBias
+        biases={list}
+        checklist={data.checklist ?? emptyChecklist}
+        onSaved={(file, commit, name) => {
+          const id = file.biases.find((b) => b.instrument === name)?.id;
+          setSaved(file);
+          if (id) {
+            setNotice({ item: id, text: savedText(commit) });
+            navigate(`/book/bias/${id}`);
+          }
+        }}
+      />
+    );
   else if (mode === 'checklist')
     middle = (
       <div className="bias-checklist">
@@ -78,13 +113,15 @@ export function BiasPage() {
     middle = (
       <BiasForm
         key={item}
-        instrument={item}
+        instrument={instrument}
         group={bias?.group ?? (CCYS.includes(item) ? 'currency' : 'pair')}
         current={bias?.history?.[0] ?? null}
-        checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
+        checklist={data.checklist ?? emptyChecklist}
+        // v1 refreshes the legs whenever a pair is saved by hand.
+        extra={isPair ? { legs: { base: legOf(list, item.slice(0, 3)), quote: legOf(list, item.slice(3)) } } : undefined}
         onSaved={(file, commit) => {
           setSaved(file);
-          setNotice({ item, text: commit === 'local' ? 'Saved in this browser (local test mode)' : commit ? `Saved, commit ${commit}` : 'Saved' });
+          setNotice({ item, text: savedText(commit) });
           setMode('read');
         }}
         onCancel={() => setMode('read')}
@@ -94,14 +131,14 @@ export function BiasPage() {
     middle = (
       <>
         {notice?.item === item && <p className="note" role="status">{notice.text}</p>}
-        {hasDraft(item) && (
+        {hasDraft(instrument) && (
           <p className="note" role="status">
             Unsaved draft: text you typed here was not saved.{' '}
             <button type="button" onClick={() => setMode('write')}>Resume</button>{' '}
             <button
               type="button"
               onClick={() => {
-                clearDraft(item);
+                clearDraft(instrument);
                 redraw((n) => n + 1);
               }}
             >
@@ -109,28 +146,46 @@ export function BiasPage() {
             </button>
           </p>
         )}
-        <BiasView
-          bias={bias}
-          ccy={item}
-          checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
-          week={weekStrip(data.scorecard, item)}
-          onUpdate={() => setMode('write')}
-          onChecklist={() => setMode('checklist')}
-        />
+        {isPair ? (
+          <PairView
+            pair={item}
+            biases={list}
+            pairBias={bias}
+            checklist={data.checklist ?? emptyChecklist}
+            onConfirm={confirmPair}
+            onUpdate={() => setMode('write')}
+          />
+        ) : (
+          <BiasView
+            bias={bias}
+            ccy={instrument}
+            checklist={data.checklist ?? emptyChecklist}
+            week={weekStrip(data.scorecard, item)}
+            onUpdate={() => setMode('write')}
+            onChecklist={() => setMode('checklist')}
+          />
+        )}
       </>
     );
 
   return (
     <Shell navItems={<BiasNavItems biases={list} loaded={ready} selected={item} />}>
       <section className="pane" aria-label="Bias">
-        {!ready || mode !== 'read' ? <h2>{item}</h2> : null}
+        {!ready || mode !== 'read' || isNew ? <h2>{isNew ? 'New bias' : instrument}</h2> : null}
         {middle}
       </section>
       <aside className="pane" aria-label="Linked markets">
         {main.loading ? (
           <p>Loading…</p>
+        ) : isNew ? (
+          <p className="muted">Linked markets show once the market is saved.</p>
         ) : data.correlations?.links ? (
-          <LinkedMarkets ccy={item} links={data.correlations.links} ids={data.checklist?.links?.[item] ?? []} reads={data.countryReads} />
+          <LinkedMarkets
+            ccy={isPair ? [item.slice(0, 3), item.slice(3)] : item}
+            links={data.correlations.links}
+            ids={isPair ? [...new Set([...(data.checklist?.links?.[item.slice(0, 3)] ?? []), ...(data.checklist?.links?.[item.slice(3)] ?? [])])] : data.checklist?.links?.[item] ?? []}
+            reads={data.countryReads}
+          />
         ) : (
           <p>Linked markets unavailable</p>
         )}

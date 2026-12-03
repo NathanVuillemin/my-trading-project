@@ -65,6 +65,15 @@ test('prints block shows series, actual vs consensus, previous and released date
   expect(within(row).getByText(`Inflation · released ${fmtDate('2026-11-25')}`)).toBeInTheDocument();
 });
 
+test('a pair shows the latest prints of both economies', () => {
+  setup('USD', { ccy: ['USD', 'CHF'], ids: [...ids('USD'), ...ids('CHF')] });
+  const usd = screen.getByRole('region', { name: 'USD latest prints' });
+  expect(within(usd).getByText('PCE price index YoY')).toBeInTheDocument();
+  const chf = screen.getByRole('region', { name: 'CHF latest prints' });
+  expect(within(chf).getByText('CPI YoY')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: "This economy's latest prints" })).toBeNull();
+});
+
 test('missing reads still render the markets', () => {
   setup('USD', { reads: null });
   expect(rows()).toHaveLength(3);
