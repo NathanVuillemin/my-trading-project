@@ -31,8 +31,8 @@ const files: Record<string, unknown> = {
   positioning,
   drivers,
 };
-const serve = (missing: string[] = []) =>
-  loadLive.mockImplementation(((name: string) => Promise.resolve(missing.includes(name) ? null : (files[name] ?? null))) as typeof store.loadLive);
+const serve = (missing: string[] = [], over: Record<string, unknown> = {}) =>
+  loadLive.mockImplementation(((name: string) => Promise.resolve(missing.includes(name) ? null : (over[name] ?? files[name] ?? null))) as typeof store.loadLive);
 
 const quotes = (over: Partial<prices.Prices> = {}): prices.Prices => ({
   pairs: Object.fromEntries(['EURUSD', 'USDJPY', 'GBPUSD', 'AUDUSD'].map((p) => [p, { last: 1.1, dayPct: 0.25, wtdPct: 0.5 }])),
@@ -74,7 +74,7 @@ test('renders the overnight bar, pairs, biases and daily numbers', async () => {
   expect(within(cell('VIX')).getByText('21.71')).toBeInTheDocument();
   expect(within(cell('Gold')).getByText(/3774/)).toBeInTheDocument();
   expect(within(cell('US 2Y')).getByText(/4\.84/)).toBeInTheDocument();
-  expect(within(cell('Priced per bank')).getByText('not filled')).toBeInTheDocument();
+  expect(await screen.findByText('not filled')).toBeInTheDocument();
   expect(cell('Priced per bank')).toHaveAttribute('href', '../scorecard.html');
   expect(cell('Stress')).toHaveAttribute('href', '/markets/stress');
   expect(within(cell('COT')).getByText('COT due Fri')).toBeInTheDocument();
@@ -131,4 +131,69 @@ test('slash lands on Today', async () => {
   serve();
   at('/');
   expect(await screen.findByText('Pairs to look at')).toBeInTheDocument();
+});
+
+test('a failed biases load does not blank the page', async () => {
+  serve(['biases']);
+  at();
+  expect(await screen.findByText('Daily numbers')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /releases? since/ })).toBeInTheDocument();
+  expect(screen.queryByText(/Could not load biases/)).not.toBeInTheDocument();
+  expect(within(screen.getByText('My biases').closest('section') as HTMLElement).getByText('No data yet')).toBeInTheDocument();
+  expect(within(screen.getByText('Pairs to look at').closest('section') as HTMLElement).getByText('No data yet')).toBeInTheDocument();
+  expect(within(cell('DXY')).getByText(/105\.04/)).toBeInTheDocument();
+});
+
+test('links to the current desk daily note', async () => {
+  serve();
+  at();
+  expect(await screen.findByRole('link', { name: 'Daily note (current desk)' })).toHaveAttribute('href', '../index.html');
+});
+
+test('My biases header shows the links and prints dates', async () => {
+  serve();
+  at();
+  await screen.findByText('My biases');
+  expect(screen.getByText(/^links /)).toBeInTheDocument();
+});
+
+const filled = {
+  ...scorecard,
+  updated: '2026-12-02T10:00:00Z',
+  currencies: { ...scorecard.currencies, USD: { ...scorecard.currencies.USD, priced12m: 25, weekChange: 5 } },
+};
+
+test('priced cell: a failed scorecard says No data yet, not not filled', async () => {
+  serve(['scorecard-2026-11-30']);
+  at();
+  await screen.findByText('Daily numbers');
+  expect(within(cell('Priced per bank')).getByText('No data yet')).toBeInTheDocument();
+  expect(within(cell('Priced per bank')).queryByText('not filled')).not.toBeInTheDocument();
+});
+
+test('priced cell: filled shows bp with the week change and the scorecard updated date', async () => {
+  serve([], { 'scorecard-2026-11-30': filled });
+  at();
+  await screen.findByText('Daily numbers');
+  const c = cell('Priced per bank');
+  expect(within(c).getByText(/USD \+25bp, wk \+5bp/)).toBeInTheDocument();
+  expect(within(c).getByText(fmtDate('2026-12-02'))).toBeInTheDocument();
+});
+
+test('stress cell: HY with percent and 4-week change; one date when both agree', async () => {
+  serve();
+  at();
+  await screen.findByText('Daily numbers');
+  const c = cell('Stress');
+  expect(within(c).getByText(/HY 3\.48% \(\+0\.16pp 4w\)/)).toBeInTheDocument();
+  expect(within(c).getByText(fmtDate('2026-12-02'))).toBeInTheDocument();
+});
+
+test('stress cell: both dates when ratio and HY differ', async () => {
+  const d = structuredClone(drivers) as typeof drivers;
+  d.gold.hySpread.asOf = '2026-12-01';
+  serve([], { drivers: d });
+  at();
+  await screen.findByText('Daily numbers');
+  expect(within(cell('Stress')).getByText(`ratio ${fmtDate('2026-12-02')} · HY ${fmtDate('2026-12-01')}`)).toBeInTheDocument();
 });

@@ -3,7 +3,6 @@ import { fmtDate } from '../lib/dates';
 import type { Prices } from '../lib/prices';
 import type { PairLook } from '../lib/today';
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 export const pxFmt = (pair: string, v: number) => v.toFixed(pair.endsWith('JPY') ? 3 : 5);
 export const pctText = (n: number) => `${n > 0.004 ? '+' : ''}${n.toFixed(2)}%`;
 export const pctTone = (n: number) => (n > 0.004 ? 'bull' : n < -0.004 ? 'bear' : 'muted');
@@ -48,7 +47,7 @@ export function PairsToLook({ pairs, prices }: { pairs: PairLook[]; prices: Pric
             <Link key={p.pair} to={`/book/bias/${p.pair}`} className="item-row pair-look">
               <strong>{p.pair}</strong>
               <span className={`pill ${p.dir === 'LONG' ? 'bullish' : 'bearish'}`}>{p.dir}</span>
-              <span>{`gap ${signed(p.gap)}`}</span>
+              <span>{`gap ${Math.abs(p.gap)}`}</span>
               <span className="small muted">{p.from.map((f) => FROM[f]).join(' + ')}</span>
               {st ? (
                 <span className="pair-px">

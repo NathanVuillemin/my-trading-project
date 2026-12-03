@@ -16,5 +16,5 @@ test('top bar shows the four sections', async () => {
   for (const label of ['Today', 'My Book', 'Markets', 'Knowledge']) {
     expect(bar.getByText(label)).toBeInTheDocument();
   }
-  await screen.findByText('Could not load biases');
+  await screen.findByText('Daily numbers');
 });

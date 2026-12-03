@@ -1,8 +1,28 @@
 import { Link } from 'react-router-dom';
+import { fmtDate } from '../lib/dates';
 import type { BiasRow } from '../lib/today';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const ageText = (n: number) => (n <= 0 ? 'today' : n === 1 ? '1 day old' : `${n} days old`);
+
+/** Small dated line for the box header: when the links and the prints behind the flags were last updated. */
+export function BiasFreshness({ links, prints, today }: { links?: string | null; prints?: string | null; today: string }) {
+  const part = (label: string, iso?: string | null) => {
+    if (!iso) return null;
+    const d = iso.slice(0, 10);
+    return <span className={d < today ? 'pill warn' : undefined}>{`${label} ${fmtDate(d)}`}</span>;
+  };
+  const l = part('links', links);
+  const p = part('prints', prints);
+  if (!l && !p) return null;
+  return (
+    <span className="small muted">
+      {l}
+      {l && p ? ' · ' : null}
+      {p}
+    </span>
+  );
+}
 
 export function MyBiases({ rows }: { rows: BiasRow[] }) {
   return (

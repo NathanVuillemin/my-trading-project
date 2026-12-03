@@ -37,7 +37,7 @@ test('clicking Markets opens regime', () => {
 test('root redirects to Today', async () => {
   at('/');
   expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-  expect(await screen.findByText('Could not load biases')).toBeInTheDocument();
+  expect(await screen.findByText('Daily numbers')).toBeInTheDocument();
 });
 
 test('book left nav lists seven pages in order', async () => {
@@ -74,5 +74,5 @@ test("today lives at /today: active in top bar and left nav", async () => {
   at("/today");
   expect(within(screen.getByRole("banner")).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
   expect(within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-  await screen.findByText("Could not load biases");
+  await screen.findByText("Daily numbers");
 });

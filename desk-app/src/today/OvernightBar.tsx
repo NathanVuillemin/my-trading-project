@@ -58,10 +58,18 @@ export function OvernightBar({
   const n = ov.rows.length;
   const b = news?.brief;
   const w = news?.week;
+  const readsDay = reads?.updated?.slice(0, 10);
   return (
     <section className="overnight">
       <button type="button" className="overnight-line" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {`${reads ? `${n} ${n === 1 ? 'release' : 'releases'} since ${weekday(since)}, ${ov.touching} touch my biases` : 'No data yet on releases'} · News brief`}
+        {reads ? `${n} ${n === 1 ? 'release' : 'releases'} since ${weekday(since)}, ${ov.touching} touch my biases` : 'No data yet on releases'}
+        {readsDay ? (
+          <>
+            {' · '}
+            <span className={readsDay < today ? 'pill warn' : 'small muted'}>{`reads ${fmtDate(readsDay)}`}</span>
+          </>
+        ) : null}
+        {' · News brief'}
       </button>
       {open ? (
         <div className="overnight-detail">
@@ -86,11 +94,11 @@ export function OvernightBar({
               ))}
             </ul>
           )}
-          {!b && !w ? (
+          {!b?.date && !w?.weekOf ? (
             NO_DATA
           ) : (
             <>
-              {b ? (
+              {b?.date ? (
                 <div className="news-brief">
                   <div className="pc-h">
                     Today <span className="small muted">{`· Brief written ${fmtDate(b.date)}`}</span>
@@ -103,7 +111,7 @@ export function OvernightBar({
                   <Sources items={b.sources} />
                 </div>
               ) : null}
-              {w ? (
+              {w?.weekOf ? (
                 <div className="news-brief">
                   <div className="pc-h">{`Week of ${fmtDate(w.weekOf)}`}</div>
                   <div className="nb-cols">

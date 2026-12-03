@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { HashRouter } from 'react-router-dom';
 import { OvernightBar } from './OvernightBar';
-import { MyBiases } from './MyBiases';
+import { BiasFreshness, MyBiases } from './MyBiases';
+import { PairsToLook } from './PairsToLook';
+import { fmtDate } from '../lib/dates';
 import { biasRows, overnight } from '../lib/today';
 import type { Bias, Checklist } from '../lib/bias';
 import type { CountryReads, Link } from '../lib/links';
@@ -83,4 +85,40 @@ test('missing reads: collapsed line says No data yet, not zero releases', () => 
   const line = screen.getByRole('button');
   expect(line).toHaveTextContent('No data yet');
   expect(line).not.toHaveTextContent('0 releases');
+});
+
+test('collapsed line shows the reads date, amber only when older than today', () => {
+  const { unmount } = bar();
+  const ok = screen.getByText(`reads ${fmtDate('2026-12-03')}`);
+  expect(ok).not.toHaveClass('warn');
+  unmount();
+  bar({ reads: { ...reads, updated: '2026-12-02' } });
+  expect(screen.getByText(`reads ${fmtDate('2026-12-02')}`)).toHaveClass('pill', 'warn');
+});
+
+test('a brief without a date is not rendered and does not throw', () => {
+  bar({ news: { brief: { summary: ['should not show'] } } as never });
+  fireEvent.click(screen.getByRole('button'));
+  expect(screen.queryByText('should not show')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Brief written/)).not.toBeInTheDocument();
+});
+
+test('My biases freshness line shows links and prints dates; older than today is amber', () => {
+  const { unmount } = render(<BiasFreshness links="2026-12-03" prints="2026-12-03" today="2026-12-03" />);
+  expect(screen.getByText(`links ${fmtDate('2026-12-03')}`)).toBeInTheDocument();
+  expect(screen.getByText(`prints ${fmtDate('2026-12-03')}`)).toBeInTheDocument();
+  expect(document.querySelector('.warn')).toBeNull();
+  unmount();
+  render(<BiasFreshness links="2026-12-03" prints="2026-12-02" today="2026-12-03" />);
+  expect(screen.getByText(`prints ${fmtDate('2026-12-02')}`)).toHaveClass('pill', 'warn');
+  expect(screen.getByText(`links ${fmtDate('2026-12-03')}`)).not.toHaveClass('warn');
+});
+
+test('a pair row shows the gap magnitude, not its sign', () => {
+  render(
+    <HashRouter future={router}>
+      <PairsToLook pairs={[{ pair: 'EURUSD', dir: 'SHORT', gap: -6, from: ['gap'] }]} prices={undefined} />
+    </HashRouter>,
+  );
+  expect(screen.getByText('gap 6')).toBeInTheDocument();
 });

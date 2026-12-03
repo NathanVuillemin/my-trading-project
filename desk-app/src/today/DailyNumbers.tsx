@@ -13,12 +13,12 @@ const date = (iso?: string | null) => (iso ? fmtDate(iso.slice(0, 10)) : '');
 type Corr = { links?: CorrLink[]; rates?: { nominal?: { y2?: Rate; y10?: Rate } }; vol?: { gauges?: { key: string; value?: number; asOf?: string }[]; term?: { vixOverVix3m?: { value?: number; asOf?: string } } } };
 type Rate = { value?: number; chg21bp?: number; asOf?: string };
 
-function Cell({ label, to, href, asOf, children }: { label: string; to?: string; href?: string; asOf?: string | null; children: ReactNode }) {
+function Cell({ label, to, href, asOf, dateText, children }: { label: string; to?: string; href?: string; asOf?: string | null; dateText?: string; children: ReactNode }) {
   const body = (
     <>
       <div className="small muted">{label}</div>
       <div>{children}</div>
-      <div className="small muted">{asOf ? date(asOf) : ''}</div>
+      <div className="small muted">{dateText ?? (asOf ? date(asOf) : '')}</div>
     </>
   );
   if (to)
@@ -36,13 +36,13 @@ function Cell({ label, to, href, asOf, children }: { label: string; to?: string;
   return <div className="dn-cell">{body}</div>;
 }
 
-const latestCell = (label: string, l: Latest | null | undefined, digits: number, absolute: boolean) => (
+const latestCell = (label: string, l: Latest | null | undefined, digits: number) => (
   <Cell key={label} label={label} asOf={l?.asOf}>
     {l ? (
       <>
         {l.value.toFixed(digits)}{' '}
         {l.chg1d == null ? null : (
-          <span className={pctTone(l.chg1d)}>{absolute ? `${l.chg1d > 0 ? '+' : ''}${l.chg1d.toFixed(2)}` : pctText(l.chg1d)}</span>
+          <span className={pctTone(l.chg1d)}>{pctText(l.chg1d)}</span>
         )}
       </>
     ) : (
@@ -88,7 +88,15 @@ export function DailyNumbers({
       )}
     </Cell>
   );
-  const sc = isObj(scorecard) && typeof scorecard.monday === 'string' ? scorecard.monday : null;
+  // Scorecard cell date: when the file was last written, else its Monday.
+  const scDate = isObj(scorecard) ? (typeof scorecard.updated === 'string' && scorecard.updated ? scorecard.updated.slice(0, 10) : typeof scorecard.monday === 'string' ? scorecard.monday : null) : null;
+  const bp = (n: number) => `${n > 0 ? '+' : ''}${n}bp`;
+  const stressDates = (() => {
+    const r = stress.ratio?.asOf;
+    const h = stress.hy?.asOf;
+    if (r && h && r.slice(0, 10) !== h.slice(0, 10)) return `ratio ${date(r)} · HY ${date(h)}`;
+    return undefined;
+  })();
 
   return (
     <section className="today-box">
@@ -108,7 +116,7 @@ export function DailyNumbers({
             </Cell>
           );
         })}
-        {latestCell('DXY', link('dxy-us2y')?.lastT, 2, false)}
+        {latestCell('DXY', link('dxy-us2y')?.lastT, 2)}
         {rate('US 2Y', y2)}
         {rate('US 10Y', y10)}
         <Cell label="VIX" asOf={vix?.asOf}>
@@ -117,10 +125,14 @@ export function DailyNumbers({
         <Cell label="VIX/VIX3M" asOf={ratio?.asOf}>
           {ratio?.value == null ? NO_DATA : ratio.value.toFixed(2)}
         </Cell>
-        {latestCell('Gold', link('gold-dxy')?.lastT, 1, false)}
-        {latestCell('Oil', link('usdcad-wti')?.lastD, 2, false)}
-        <Cell label="Priced per bank" href={priced.length ? undefined : '../scorecard.html'} asOf={priced.length ? sc : null}>
-          {priced.length ? priced.map((r) => `${r.ccy} ${r.priced12m}`).join(' · ') : 'not filled'}
+        {latestCell('Gold', link('gold-dxy')?.lastT, 1)}
+        {latestCell('Oil', link('usdcad-wti')?.lastD, 2)}
+        <Cell label="Priced per bank" href={scorecard && !priced.length ? '../scorecard.html' : undefined} asOf={scorecard && priced.length ? scDate : null}>
+          {!scorecard
+            ? NO_DATA
+            : priced.length
+              ? priced.map((r) => `${r.ccy} ${bp(r.priced12m as number)}${r.weekChange === null ? '' : `, wk ${bp(r.weekChange)}`}`).join(' · ')
+              : 'not filled'}
         </Cell>
         {cot.fresh ? (
           <Cell label="COT" href="../positioning.html" asOf={cot.date}>
@@ -131,14 +143,14 @@ export function DailyNumbers({
             {positioning ? cot.text : NO_DATA}
           </Cell>
         )}
-        <Cell label="Stress" to="/markets/stress" asOf={stress.ratio?.asOf || stress.hy?.asOf}>
+        <Cell label="Stress" to="/markets/stress" asOf={stress.ratio?.asOf || stress.hy?.asOf} dateText={stressDates}>
           {stress.word === 'no data yet' ? (
             NO_DATA
           ) : (
             <>
               {stress.word}
               {stress.ratio ? ` · ratio ${stress.ratio.value.toFixed(2)}` : ''}
-              {stress.hy ? ` · HY ${stress.hy.value.toFixed(2)}` : ''}
+              {stress.hy ? ` · HY ${stress.hy.value.toFixed(2)}% (${stress.hy.chg4w > 0 ? '+' : stress.hy.chg4w < 0 ? '−' : ''}${Math.abs(stress.hy.chg4w).toFixed(2)}pp 4w)` : ''}
             </>
           )}
         </Cell>
