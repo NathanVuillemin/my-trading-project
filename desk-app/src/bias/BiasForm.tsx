@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import { ymd } from '../lib/dates';
+import { clearDraft, loadDraft, saveDraft } from '../lib/draft';
 import { canSave, update } from '../lib/store';
 import {
   BIAS_SECTIONS,
@@ -71,20 +72,45 @@ function start(current: BiasEntry | null, isCcy: boolean): Values {
   };
 }
 
+const isStrMap = (x: unknown): x is Record<string, string> => !!x && typeof x === 'object' && !Array.isArray(x);
+
+/** A stored draft laid over the starting values; anything missing or of the wrong type falls back to them. */
+function withDraft(base: Values, d: Record<string, unknown> | null): Values {
+  if (!d) return base;
+  const str = <K extends 'direction' | 'conviction' | 'timeframe' | 'notes' | 'watch'>(k: K) => (typeof d[k] === 'string' ? (d[k] as Values[K]) : base[k]);
+  return {
+    direction: str('direction'),
+    conviction: str('conviction'),
+    timeframe: str('timeframe'),
+    notes: str('notes'),
+    watch: str('watch'),
+    econ: isStrMap(d.econ) ? d.econ : base.econ,
+    sections: isStrMap(d.sections) ? d.sections : base.sections,
+  };
+}
+
 const snap = (v: Values) =>
   JSON.stringify([v.direction, v.conviction, v.timeframe, ECON_PARTS.map(([k]) => v.econ[k] ?? ''), BIAS_SECTIONS.map((k) => v.sections[k] ?? ''), v.notes, v.watch]);
 
 export function BiasForm({ instrument, group, current, checklist, onSaved, onCancel, extra }: Props) {
   const isCcy = group === 'currency';
   const [base] = useState(() => start(current, isCcy));
-  const [v, setV] = useState<Values>(base);
+  // A stored draft wins over the current entry, but base stays the current entry so a restored draft is dirty.
+  const [v, setV] = useState<Values>(() => withDraft(base, loadDraft(instrument)));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0); // re-render after a token is pasted
   const dirty = snap(v) !== snap(base);
 
+  // Every edit is kept as a draft, so back/forward, a typed address or a closed iPad tab loses nothing.
+  // It is removed on a successful save, a confirmed Cancel and a confirmed link-leave.
+  useEffect(() => {
+    if (dirty) saveDraft(instrument, v);
+    else clearDraft(instrument);
+  }, [dirty, v, instrument]);
+
   // Unsaved-change guard. HashRouter has no useBlocker, so in-app link clicks are intercepted before the router
-  // sees them; closing the tab uses beforeunload. The browser's own back button cannot be held back from here.
+  // sees them; closing the tab uses beforeunload. Back/forward cannot be held back: the draft covers those.
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   useEffect(() => {
@@ -95,10 +121,16 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
       if (!window.confirm(CONFIRM)) {
         e.preventDefault();
         e.stopPropagation();
+      } else {
+        dirtyRef.current = false;
+        clearDraft(instrument);
       }
     };
     const onUnload = (e: BeforeUnloadEvent) => {
-      if (dirtyRef.current) e.preventDefault();
+      if (dirtyRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
     };
     document.addEventListener('click', onClick, true);
     window.addEventListener('beforeunload', onUnload);
@@ -135,13 +167,16 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
       timeframe: v.timeframe,
       text,
       watch: v.watch.trim(),
-      ...(isCcy ? { sections, econ, notes } : {}),
+      // As v1: sections (and notes) only once a section is filled, econ only when non-empty.
+      ...(keys.length ? { sections, ...(notes ? { notes } : {}) } : {}),
+      ...(Object.keys(econ).length ? { econ } : {}),
       ...extra,
     };
     setError('');
     setBusy(true);
     try {
       const { data, commit } = await update<BiasFile>('biases', (d) => upsertBias(d, instrument, group, entry), `Bias: ${instrument} (desk v2)`);
+      clearDraft(instrument);
       onSaved(data, commit);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -151,6 +186,7 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
 
   const cancel = () => {
     if (dirty && !window.confirm(CONFIRM)) return;
+    clearDraft(instrument);
     onCancel();
   };
 
@@ -188,8 +224,13 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
   );
 
   const allowed = canSave();
+  const legacy = isCcy && !!current?.text && !current.sections;
+  const notesLabel = !isCcy ? 'My reasoning' : legacy ? 'My reasoning (written before the sections; move it into them, or keep it here)' : 'Also';
   return (
-    <form
+    <div className="bias-write">
+      {/* Outside the form, so Enter in the token box connects instead of submitting the bias. */}
+      {!allowed && <ConnectGitHub onConnected={() => setTick((n) => n + 1)} />}
+      <form
       className="bias-form"
       aria-label={`Write bias for ${instrument}`}
       onSubmit={(e) => {
@@ -197,7 +238,6 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
         if (allowed && !busy) void save();
       }}
     >
-      {!allowed && <ConnectGitHub onConnected={() => setTick((n) => n + 1)} />}
       <h3>{current ? 'Update' : 'Write'} {instrument}</h3>
       <div className="form-grid">
         <label>
@@ -257,10 +297,10 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
 
       <div className="form-row">
         <div className="form-field">
-          <div className="form-title">{isCcy ? 'Also' : 'My reasoning'}</div>
+          <div className="form-title">{notesLabel}</div>
           <Grow
-            aria-label={isCcy ? 'Also' : 'My reasoning'}
-            rows={isCcy ? 2 : 4}
+            aria-label={notesLabel}
+            rows={legacy ? 6 : isCcy ? 2 : 4}
             placeholder={isCcy ? 'Optional: what the sections above add up to.' : 'Why I lean this way: the data, the central bank, what is priced in.'}
             value={v.notes}
             onChange={(e) => set('notes', e.target.value)}
@@ -284,9 +324,10 @@ export function BiasForm({ instrument, group, current, checklist, onSaved, onCan
       <div className="form-actions">
         <button type="submit" disabled={!allowed || busy}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" onClick={cancel}>Cancel</button>
-        <span className="muted">Saving adds today's entry; earlier ones are kept.</span>
+        <span className="muted">Saving replaces today's entry if there is one; earlier days are kept.</span>
       </div>
-    </form>
+      </form>
+    </div>
   );
 }
 

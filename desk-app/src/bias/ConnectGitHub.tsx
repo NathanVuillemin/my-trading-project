@@ -27,6 +27,9 @@ export function ConnectGitHub({ onConnected }: { onConnected(): void }) {
           type="password"
           value={value}
           onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') connect();
+          }}
           placeholder="github_pat_…"
           autoComplete="off"
           aria-label="GitHub token"

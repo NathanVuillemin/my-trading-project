@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
 import { ymd } from '../lib/dates';
+import { clearDraft, hasDraft } from '../lib/draft';
 import { useData } from '../lib/useData';
 import { CCYS, type Bias, type BiasFile, type Checklist } from '../lib/bias';
 import { weekStrip } from '../lib/week';
@@ -31,6 +32,7 @@ export function BiasPage() {
   const { item = '' } = useParams();
   // The file as last saved here: useData.reload() only refetches failed files, so a save replaces the data itself.
   const [saved, setSaved] = useState<BiasFile | null>(null);
+  const [, redraw] = useState(0); // after a draft is discarded
   const [notice, setNotice] = useState<{ item: string; text: string } | null>(null);
   const main = useData(['biases', 'bias-checklist', 'correlations', 'country-reads', 'scorecard-index'], ['scorecard-index']);
   const monday = currentMonday(main.data['scorecard-index'] as ScorecardIndex | null);
@@ -80,7 +82,7 @@ export function BiasPage() {
         checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
         onSaved={(file, commit) => {
           setSaved(file);
-          setNotice({ item, text: commit === 'local' ? 'Saved in this browser (local test mode)' : `Saved, commit ${commit}` });
+          setNotice({ item, text: commit === 'local' ? 'Saved in this browser (local test mode)' : commit ? `Saved, commit ${commit}` : 'Saved' });
           setMode('read');
         }}
         onCancel={() => setMode('read')}
@@ -90,6 +92,21 @@ export function BiasPage() {
     middle = (
       <>
         {notice?.item === item && <p className="note" role="status">{notice.text}</p>}
+        {hasDraft(item) && (
+          <p className="note" role="status">
+            Unsaved draft: text you typed here was not saved.{' '}
+            <button type="button" onClick={() => setMode('write')}>Resume</button>{' '}
+            <button
+              type="button"
+              onClick={() => {
+                clearDraft(item);
+                redraw((n) => n + 1);
+              }}
+            >
+              Discard
+            </button>
+          </p>
+        )}
         <BiasView
           bias={bias}
           ccy={item}

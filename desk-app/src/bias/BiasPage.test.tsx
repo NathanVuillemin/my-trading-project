@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { HashRouter, MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
 import * as store from '../lib/store';
@@ -51,6 +51,7 @@ beforeEach(() => {
   update.mockReset();
   canSave.mockReset();
   canSave.mockReturnValue(true);
+  localStorage.clear();
 });
 // Let the second-stage scorecard load settle inside act before the test ends.
 afterEach(async () => {
@@ -232,6 +233,63 @@ describe('writing', () => {
     expect(await screen.findByText('conviction 5/5 · weeks')).toBeInTheDocument();
     expect(screen.getByText('Saved, commit abc1234')).toBeInTheDocument();
     expect(screen.queryByLabelText('Growth')).toBeNull();
+  });
+
+  test('a save with no commit sha just says Saved', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'fresh' } });
+    update.mockResolvedValue({ data: biases, commit: undefined as unknown as string });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+  });
+
+  test('a confirmed leave drops the draft: no banner on return', async () => {
+    const growth = await openForm();
+    fireEvent.change(growth, { target: { value: 'typed' } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'USD +3' }));
+    expect(await screen.findByRole('button', { name: 'Update' })).toBeInTheDocument();
+    expect(screen.queryByText(/Unsaved draft/)).toBeNull();
+    confirm.mockRestore();
+  });
+
+  test('Discard removes the draft', async () => {
+    localStorage.setItem('desk.v2.draft.USD', JSON.stringify({ econ: { growth: 'old' } }));
+    serve();
+    at('/book/bias/USD');
+    expect(await screen.findByText(/Unsaved draft/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByText(/Unsaved draft/)).toBeNull();
+    expect(localStorage.getItem('desk.v2.draft.USD')).toBeNull();
+  });
+
+  test('changing the hash away and back keeps the typed text: draft banner, Resume restores it', async () => {
+    serve();
+    window.location.hash = '#/book/bias/USD';
+    render(
+      <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <App />
+      </HashRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    fireEvent.change(await screen.findByLabelText('Growth'), { target: { value: 'typed' } });
+    // Typed hash / browser back: no link click, so no confirm. The draft is what saves the text.
+    await act(async () => {
+      window.location.hash = '#/book/bias/JPY';
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(await screen.findByRole('link', { name: 'JPY +4' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByLabelText('Growth')).toBeNull();
+    await act(async () => {
+      window.location.hash = '#/book/bias/USD';
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(await screen.findByText(/Unsaved draft/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Growth')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(await screen.findByLabelText('Growth')).toHaveValue('typed');
+    window.location.hash = '';
   });
 
   test('a local save says it stayed in this browser', async () => {

@@ -50,7 +50,7 @@ test('saving writes the v1 entry shape and commits with the desk v2 message', as
   expect(h.direction).toBe('bullish');
   expect(h.watch).toBe('NFP');
   expect(h.timeframe).toBe('weeks');
-  expect(h.notes).toBe('');
+  expect(h.notes).toBeUndefined();
   // v1 keeps text as the whole reasoning in one string; its history and pair views read it.
   expect(h.text).toBe('Economy: Growth: a\nOther: b\n\nCentral bank: hawkish');
 });
@@ -147,4 +147,102 @@ test('beforeunload is blocked only while there are edits', () => {
   const ev2 = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(ev2);
   expect(ev2.defaultPrevented).toBe(true);
+});
+
+const DRAFT = 'desk.v2.draft.USD';
+
+test('typing autosaves a draft under a v2-only key, and clearing the edits removes it', () => {
+  mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  expect(JSON.parse(localStorage.getItem(DRAFT)!).econ.growth).toBe('a');
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: '' } });
+  expect(localStorage.getItem(DRAFT)).toBeNull();
+});
+
+test('a stored draft is restored on mount and counts as an unsaved change', () => {
+  localStorage.setItem(DRAFT, JSON.stringify({ direction: 'bearish', conviction: '2', timeframe: 'days', econ: { growth: 'kept' }, sections: {}, notes: '', watch: '' }));
+  mount({ instrument: 'USD', current: usdCurrent });
+  expect(screen.getByLabelText('Growth')).toHaveValue('kept');
+  expect(screen.getByLabelText('Direction')).toHaveValue('bearish');
+  const ev = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(ev);
+  expect(ev.defaultPrevented).toBe(true);
+});
+
+test('a broken stored draft is ignored', () => {
+  localStorage.setItem(DRAFT, '{nope');
+  mount({ instrument: 'USD' });
+  expect(screen.getByLabelText('Growth')).toHaveValue('');
+});
+
+test('the draft is removed after a successful save and after a confirmed cancel, kept on a declined cancel', async () => {
+  const p = mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(localStorage.getItem(DRAFT)).not.toBeNull();
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(localStorage.getItem(DRAFT)).toBeNull();
+  confirm.mockRestore();
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'b' } });
+  update.mockResolvedValue({ data: { biases: [] }, commit: 'abc1234' });
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  await waitFor(() => expect(p.onSaved).toHaveBeenCalled());
+  expect(localStorage.getItem(DRAFT)).toBeNull();
+});
+
+test('a failed save keeps the draft', async () => {
+  mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  update.mockRejectedValue(new Error('GitHub save: HTTP 409'));
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  await screen.findByText('GitHub save: HTTP 409');
+  expect(localStorage.getItem(DRAFT)).not.toBeNull();
+});
+
+test('only the Also box filled: no sections, no econ, notes is the text (as v1)', async () => {
+  mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByLabelText('Also'), { target: { value: 'just a note' } });
+  update.mockResolvedValue({ data: { biases: [] }, commit: 'abc1234' });
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  await waitFor(() => expect(update).toHaveBeenCalled());
+  const fn = update.mock.calls[0][1] as (d: BiasFile | null) => BiasFile;
+  const h = fn(null).biases[0].history[0];
+  expect(h.text).toBe('just a note');
+  expect(h).not.toHaveProperty('sections');
+  expect(h).not.toHaveProperty('econ');
+  expect(h).not.toHaveProperty('notes');
+});
+
+test('beforeunload also sets an empty returnValue so Safari asks', () => {
+  mount({ instrument: 'USD' });
+  fireEvent.change(screen.getByLabelText('Growth'), { target: { value: 'a' } });
+  const ev = new Event('beforeunload', { cancelable: true }) as Event & { returnValue: unknown };
+  const set = vi.fn();
+  Object.defineProperty(ev, 'returnValue', { set, get: () => true });
+  window.dispatchEvent(ev);
+  expect(set).toHaveBeenCalledWith('');
+});
+
+test('Enter in the token box connects and does not submit the bias form', () => {
+  canSave.mockImplementation(() => !!store.token.get());
+  mount({ instrument: 'USD' });
+  const input = screen.getByPlaceholderText('github_pat_…');
+  expect(input.closest('form')).toBeNull();
+  fireEvent.change(input, { target: { value: 'github_pat_x' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(store.token.get()).toBe('github_pat_x');
+  expect(update).not.toHaveBeenCalled();
+});
+
+test('copy says saving replaces today\'s entry', () => {
+  mount({ instrument: 'USD' });
+  expect(screen.getByText('Saving replaces today\'s entry if there is one; earlier days are kept.')).toBeInTheDocument();
+});
+
+test('a legacy text-only entry loads into a box labelled as v1 did', () => {
+  const legacy = { date: '2026-11-01', direction: 'bearish' as const, conviction: 'medium', timeframe: 'weeks' as const, text: 'Old view.', watch: '' };
+  mount({ instrument: 'CHF', current: legacy });
+  expect(screen.getByLabelText('My reasoning (written before the sections; move it into them, or keep it here)')).toHaveValue('Old view.');
 });
