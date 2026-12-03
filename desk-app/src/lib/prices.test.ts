@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import live from '../../test/fixtures/live.json';
+import { derivePrices, fxClosed, type RefFile } from './prices';
+
+const ref = live as RefFile;
+const N = ref.history.dates.length;
+const quotes = { USD: 1, EUR: 1.2, GBP: 1.3, JPY: 0.0065, CHF: 1.25, CAD: 0.73, AUD: 0.66, NZD: 0.6 };
+const pct = (a: number, b: number) => (a / b - 1) * 100;
+const ix = (d: string) => ref.history.dates.indexOf(d);
+
+describe('fxClosed', () => {
+  it('is shut Saturday and after Friday 17:00 New York, open midweek', () => {
+    expect(fxClosed(new Date('2026-12-05T17:00:00Z'))).toBe(true); // Sat 12:00 NY
+    expect(fxClosed(new Date('2026-12-04T23:00:00Z'))).toBe(true); // Fri 18:00 NY
+    expect(fxClosed(new Date('2026-12-01T15:00:00Z'))).toBe(false); // Tue 10:00 NY
+  });
+});
+
+describe('derivePrices', () => {
+  const open = new Date('2026-12-03T15:00:00Z'); // Thu, market open
+
+  it('has enough fixture history', () => expect(N).toBeGreaterThanOrEqual(25));
+
+  it('uses live quotes for last when open', () => {
+    const p = derivePrices(ref, quotes, open)!;
+    expect(p.closed).toBe(false);
+    expect(p.pairs.EURUSD.last).toBeCloseTo(quotes.EUR / quotes.USD, 10);
+    expect(p.pairs.EURGBP.last).toBeCloseTo(quotes.EUR / quotes.GBP, 10);
+    expect(p.quoteTime).toBe(open.getTime());
+    expect(p.refAsOf).toBe(ref.asOf);
+    expect(p.lastClose).toBe(ref.history.dates[N - 1]);
+  });
+
+  it('measures day against the last session before today and week against the last close before Monday (Fri 27 Nov)', () => {
+    const p = derivePrices(ref, quotes, open)!;
+    const eur = ref.history.usd.EUR;
+    expect(p.pairs.EURUSD.dayPct).toBeCloseTo(pct(1.2, eur[ix('2026-12-02')]), 8);
+    expect(p.pairs.EURUSD.wtdPct).toBeCloseTo(pct(1.2, eur[ix('2026-11-27')]), 8);
+  });
+
+  it('falls back to the newest reference close without quotes', () => {
+    const p = derivePrices(ref, null, open)!;
+    expect(p.pairs.EURUSD.last).toBeCloseTo(ref.history.usd.EUR[N - 1], 10);
+    expect(p.quoteTime).toBeNull();
+  });
+
+  it('holds the last close while the market is shut, day = last session vs the one before', () => {
+    const p = derivePrices(ref, quotes, new Date('2026-12-05T17:00:00Z'))!;
+    const eur = ref.history.usd.EUR;
+    expect(p.closed).toBe(true);
+    expect(p.pairs.EURUSD.last).toBeCloseTo(eur[N - 1], 10);
+    expect(p.pairs.EURUSD.dayPct).toBeCloseTo(pct(eur[N - 1], eur[N - 2]), 8);
+  });
+
+  it('returns null with fewer than 25 dates', () => {
+    const short: RefFile = {
+      asOf: ref.asOf,
+      history: { dates: ref.history.dates.slice(-24), usd: Object.fromEntries(Object.entries(ref.history.usd).map(([c, v]) => [c, v.slice(-24)])) },
+    };
+    expect(derivePrices(short, quotes, open)).toBeNull();
+  });
+});

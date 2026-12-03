@@ -39,7 +39,7 @@ export const ECON_PARTS = [
 /** A pair is suggested when its two currency scores differ by this much. */
 export const BIAS_GAP = 4;
 
-const ALL_PAIRS = PAIR_ORDER.flatMap((b, i) => PAIR_ORDER.slice(i + 1).map((q) => b + q));
+export const ALL_PAIRS =PAIR_ORDER.flatMap((b, i) => PAIR_ORDER.slice(i + 1).map((q) => b + q));
 export const isMajorPair = (p: string) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
 
 /** Conviction 1-5. Old entries used low / medium / high: read as 2 / 3 / 4. */

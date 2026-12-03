@@ -73,7 +73,7 @@ export const isAuthError = (e: unknown): boolean => e instanceof HttpError && (e
 export const canSave = (): boolean => isLocalMode() || !!token.get();
 
 const ghUrl = (name: string) => `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.dir}/${name}.json`;
-const ghHeaders = (): Record<string, string> => ({
+export const ghHeaders =(): Record<string, string> => ({
   Accept: 'application/vnd.github+json',
   Authorization: `Bearer ${token.get()}`,
   'X-GitHub-Api-Version': '2022-11-28',
