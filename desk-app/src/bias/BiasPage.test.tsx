@@ -108,6 +108,13 @@ test('a failed correlations load still renders the middle pane', async () => {
   expect(screen.getByText('Linked markets unavailable')).toBeInTheDocument();
 });
 
+test('right pane lists linked markets for the selected currency', async () => {
+  serve();
+  at('/book/bias/USD');
+  expect(await screen.findByRole('listitem', { name: /Gold vs Dollar index/ })).toBeInTheDocument();
+  expect(screen.getByText('PCE price index YoY')).toBeInTheDocument();
+});
+
 test('loads the current week scorecard named by the index', async () => {
   serve();
   at('/book/bias/USD');

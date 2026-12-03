@@ -384,3 +384,12 @@ export function weeklyRead(m, { scale = 1 } = {}) {
     high: { value: r1(v[hi]), asOf: d[hi] }, spark: d.map((x, i) => [x, r1(v[i])]),
   };
 }
+
+/** Latest observation of a date->value Map: {value, chg1d, asOf}. chg1d is % for prices, absolute for yields/spreads; null for one point. */
+export function latestValue(m, kind) {
+  if (!m || !m.size) return null;
+  const k = [...m.keys()].sort(), asOf = k.at(-1), value = Number(m.get(asOf).toFixed(4)), prev = k.length > 1 ? m.get(k.at(-2)) : null;
+  const round = (x, d) => Number(x.toFixed(d));
+  const chg1d = prev == null ? null : kind === 'yield' ? round(value - prev, 3) : prev ? round((value / prev - 1) * 100, 2) : null;
+  return { value, chg1d, asOf };
+}

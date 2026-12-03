@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   pearson, dailyMoves, rolling, normalBand, beta, hourlyMoves, threeDayWindow, r3dSeries,
-  linkState, vixRule, gaugeRead, verdict, agree, split3, regimeTable, buildLink, buildRegime,
+  linkState, latestValue, vixRule, gaugeRead, verdict, agree, split3, regimeTable, buildLink, buildRegime,
 } from './corr-math.mjs';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -300,4 +300,17 @@ test('weeklyRead: 4/13/52-week changes, scale, window high', () => {
   assert.equal(r.high.asOf, [...m.keys()][10]);
   assert.equal(r.spark.length, 60);
   assert.equal(weeklyRead(new Map([['2026-01-01', 1]])), null);
+});
+
+test('latestValue: price change in percent, yield change absolute, date of last point', () => {
+  const m = new Map([['2026-12-01', 100], ['2026-12-02', 102], ['2026-12-03', 101]]);
+  assert.deepEqual(latestValue(m, 'price'), { value: 101, chg1d: -0.98, asOf: '2026-12-03' });
+  const y = new Map([['2026-12-02', 4.1], ['2026-12-01', 4.0]]); // unsorted on purpose
+  assert.deepEqual(latestValue(y, 'yield'), { value: 4.1, chg1d: 0.1, asOf: '2026-12-02' });
+});
+
+test('latestValue: one point has no change, missing series is null', () => {
+  assert.deepEqual(latestValue(new Map([['2026-12-01', 5]]), 'price'), { value: 5, chg1d: null, asOf: '2026-12-01' });
+  assert.equal(latestValue(undefined, 'price'), null);
+  assert.equal(latestValue(new Map(), 'price'), null);
 });

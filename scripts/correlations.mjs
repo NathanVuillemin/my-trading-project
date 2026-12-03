@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { yahooDaily, yahooHourly, fred, cb2y, gdt, SRC } from './lib/corr-sources.mjs';
-import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead, basketIndex, pctRead, bankStress, weeklyRead } from './lib/corr-math.mjs';
+import { buildRegime, buildLink, quadrantRead, realisedVol, levelRead, latestValue, basketIndex, pctRead, bankStress, weeklyRead } from './lib/corr-math.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const has = (n) => process.argv.includes(`--${n}`);
@@ -180,14 +180,17 @@ async function main() {
   const r2 = (x, d = 2) => (x == null ? null : Number(x.toFixed(d)));
   const links = LINKS.map((cfg) => {
     const base = { ...cfg, labelT: label(cfg.target), labelD: label(cfg.driver), kindT: kindOf(cfg.target), kindD: kindOf(cfg.driver) };
+    // Latest value of each side (desk v2 linked-markets pane). Additive: null when the series did not load.
+    const latest = { lastT: latestValue(daily[cfg.target], kindOf(cfg.target)), lastD: latestValue(daily[cfg.driver], kindOf(cfg.driver)) };
     if (cfg.kind === 'level') {
       const g = daily[cfg.driver];
-      if (!g) return { ...base, status: 'no data' };
+      if (!g) return { ...base, ...latest, status: 'no data' };
       const k = [...g.keys()].sort(), last = k.at(-1), ago = k.at(-7) ?? k[0];
-      return { ...base, level: { value: g.get(last), asOf: last, chg3mPct: r2((g.get(last) / g.get(ago) - 1) * 100, 1), history: k.slice(-52).map((d) => [d, g.get(d)]) } };
+      return { ...base, ...latest, level: { value: g.get(last), asOf: last, chg3mPct: r2((g.get(last) / g.get(ago) - 1) * 100, 1), history: k.slice(-52).map((d) => [d, g.get(d)]) } };
     }
     const out = buildLink({ ...base, hT: HOURLY[cfg.target] ? cfg.target : null, hD: HOURLY[cfg.driver] ? cfg.driver : null }, daily, hourly, regime.byDate);
     delete out.hT; delete out.hD;
+    Object.assign(out, latest);
     if (out.status && cfg.driver.startsWith('SPREAD_') && spreadWhy[cfg.driver.slice(7)]) out.reason = spreadWhy[cfg.driver.slice(7)];
     return out;
   });

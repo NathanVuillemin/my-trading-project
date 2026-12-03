@@ -6,9 +6,11 @@ import { clearDraft, hasDraft } from '../lib/draft';
 import { useData } from '../lib/useData';
 import { CCYS, type Bias, type BiasFile, type Checklist } from '../lib/bias';
 import { weekStrip } from '../lib/week';
+import type { CountryReads, Link } from '../lib/links';
 import { BiasNavItems } from './BiasNavItems';
 import { BiasForm } from './BiasForm';
 import { BiasView } from './BiasView';
+import { LinkedMarkets } from './LinkedMarkets';
 
 /** What the middle pane shows. */
 export type BiasMode = 'read' | 'write' | 'checklist';
@@ -19,8 +21,8 @@ type ScorecardIndex = { weeks: { monday: string }[] };
 export type BiasData = {
   biases: BiasFile | null;
   checklist: Checklist | null;
-  correlations: unknown | null;
-  countryReads: unknown | null;
+  correlations: { links: Link[] } | null;
+  countryReads: CountryReads | null;
   scorecard: unknown | null;
 };
 
@@ -42,8 +44,8 @@ export function BiasPage() {
   const data: BiasData = {
     biases: saved ?? (main.data.biases as BiasFile | null),
     checklist: main.data['bias-checklist'] as Checklist | null,
-    correlations: main.data.correlations ?? null,
-    countryReads: main.data['country-reads'] ?? null,
+    correlations: (main.data.correlations as BiasData['correlations']) ?? null,
+    countryReads: (main.data['country-reads'] as CountryReads | null) ?? null,
     scorecard: (week && sc.data[week]) || null,
   };
   const list: Bias[] = data.biases?.biases ?? [];
@@ -125,7 +127,13 @@ export function BiasPage() {
         {middle}
       </section>
       <aside className="pane" aria-label="Linked markets">
-        {main.loading ? <p>Loading…</p> : data.correlations ? <h3>Linked markets</h3> : <p>Linked markets unavailable</p>}
+        {main.loading ? (
+          <p>Loading…</p>
+        ) : data.correlations?.links ? (
+          <LinkedMarkets ccy={item} links={data.correlations.links} ids={data.checklist?.links?.[item] ?? []} reads={data.countryReads} />
+        ) : (
+          <p>Linked markets unavailable</p>
+        )}
       </aside>
     </Shell>
   );
