@@ -1,5 +1,15 @@
 # Status — 2026-07-25
 
+> **Update 2026-12-03: desk v2 stage 1 live.** New app in `desk-app/` (Vite + React + TypeScript), built by the
+> "Daily desk" workflow into `dashboard/desk/v2/` (not committed; a failed build warns and does not block the
+> deploy) and served at `/desk/v2/`. Stage 1 = navigation (Today, My Book, Markets, Knowledge) and the full Bias
+> page: read, write with the checklist beside each section, autosaved drafts, pairs side by side with confirm,
+> other markets, delete, linked markets with latest values and this economy's latest prints. Biases are written
+> in v2 only; the old Bias page is read-only and links to v2. Same token and `?store=local` test mode as the old
+> desk. Tests: `pnpm --dir desk-app test`; build: `pnpm --dir desk-app build`. Plan:
+> `docs/superpowers/plans/2026-12-03-desk-v2-stage1-shell-bias.md`. Next stages: Today, rest of My Book,
+> Markets/Knowledge, switch-over.
+
 > **Update 2026-11-17: old dashboard parked.** Nathan works from the Trading Desk (`dashboard/desk/`) now.
 > The nightly CI job (`.github/workflows/whale-flow.yml`, shown as "Daily desk") runs only the desk feeds
 > (COT positioning, drivers, reference closes) and macro pulse, then deploys. The other collectors below,
