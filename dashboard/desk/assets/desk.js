@@ -1422,7 +1422,7 @@ function biasPairHtml(pair, biases, pairBias, checklist, weeks) {
   const col = (c) => { const e = ccyBias(biases, c)?.history[0], econ = econOf(e);
     const lines = [...ECON_PARTS.filter(([k]) => econ[k]).map(([k, l]) => [l, econ[k]]), ...BIAS_SECTIONS.filter((k) => k !== 'economy' && e?.sections?.[k]).map((k) => [title(k), e.sections[k]])];
     if (!lines.length && e?.text) lines.push(['', e.text]);   // an entry written before sections existed
-    return `<section class="pair-col" aria-label="${c} view"><header class="bias-head"><h3>${c}</h3>${e ? `<span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(capFirst(e.direction))}</span>
+    return `<section class="pair-col" aria-label="${esc(c)} view"><header class="bias-head"><h3>${esc(c)}</h3>${e ? `<span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(capFirst(e.direction))}</span>
       <span class="small muted">conviction ${convNum(e.conviction)}/5 · ${esc(e.timeframe)}</span> <span class="small muted">written ${esc(fmtDate(e.date))}</span>` : ''}</header>
       ${e ? lines.map(([l, t]) => `<p class="pair-line">${l ? `<b>${esc(l)}</b> ` : ''}${esc(summaryLine(t))}</p>`).join('') : '<p class="faint">No bias yet.</p>'}</section>`; };
   const drift = pairBias ? pairDrift(biases, pairBias) : [], sug = pairBias ? null : pairSuggestions(biases).find((s) => s.pair === pair);
@@ -1431,7 +1431,7 @@ function biasPairHtml(pair, biases, pairBias, checklist, weeks) {
     <div class="pair-weeks">${biasWeekHtml(weeks.base, base)}${biasWeekHtml(weeks.quote, quote)}</div>
     ${drift.length ? `<p>${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}</p>` : ''}
     ${sug ? `<div class="pair-suggest"><p>Suggested: <span class="pill ${BIAS_DIR[sug.dir]}">${sug.dir === 'bullish' ? 'long' : 'short'}</span> conviction ${sug.conviction}/5 (the two views are ${gap} apart).</p>
-      <button type="button" data-act="confirm" data-pair="${pair}">Confirm as pair bias</button></div>` : ''}`;
+      <button type="button" data-act="confirm" data-pair="${esc(pair)}">Confirm as pair bias</button></div>` : ''}`;
   return biasViewHtml(pairBias, pair, checklist, { pre });
 }
 // ---- right pane ----
@@ -1459,8 +1459,8 @@ function linkedMarketsHtml(ccys, ids, corr) {
   const byId = new Map(corr.links.map((l) => [l.id, l])), shown = [...new Set(ids)].map((id) => byId.get(id)).filter(Boolean);
   const body = shown.length ? `<ul class="link-list">${shown.map((l) => { const st = linkStatus(l);
     return `<li class="link-row"><div class="link-values">${linkSide(l.labelT, l.lastT, l.kindT)}${linkSide(l.labelD, l.lastD, l.kindD)}</div><p class="link-story small muted">${esc(l.story)}</p>
-      <div class="link-meter">${l.r20 ? linkMeter(l.r20.r, l.r20.normal, st.tone === 'warn') : ''}<span class="pill ${st.tone === 'warn' ? 'warn' : 'flat'}">${esc(st.word)}</span></div></li>`; }).join('')}</ul>`
-    : `<div class="empty">No linked markets for ${ccys.join(' and ')}.</div>`;
+      <div class="link-meter">${l.r20?.normal ? linkMeter(l.r20.r, l.r20.normal, st.tone === 'warn') : ''}<span class="pill ${st.tone === 'warn' ? 'warn' : 'flat'}">${esc(st.word)}</span></div></li>`; }).join('')}</ul>`
+    : `<div class="empty">No linked markets for ${esc(ccys.join(' and '))}.</div>`;
   return panel('Markets that test this view', body, null, '', newestDate(shown));
 }
 function biasPrintsHtml(ccys, reads) {
