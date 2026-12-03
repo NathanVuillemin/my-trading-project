@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alfie and Ozkar Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a morning read for one trader, dense and calm
+   IDEA a pharmacy label / medicine box: two named voices, each in its own coloured block
+   PICTURE the alignment map: every market a scale, one dot per author, distance = disagreement
+   COLOUR white ground, emerald #00a86b for Alfie, pale pink #ffd6e0 block with magenta for Ozkar, black ink; night #04140d
+   TYPE Schibsted Grotesk 800 for titles, 400/600 for text
+   LAYOUT emerald headline band, map full width, two author blocks side by side (stacked under 760px), watch list, sources */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e9f5ee);--mute:light-dark(#4a4f4c,#a9bdb1);--rule:light-dark(#dfe3e0,#1d3528);--em:light-dark(#00a86b,#2bd18e);--emk:light-dark(#00804f,#5be0a7);--pk:light-dark(#ffd6e0,#2a0f19);--mg:light-dark(#c2185b,#ff8fb0);--track:light-dark(#eef1ef,#0f2a1e);--band:light-dark(#00a86b,#0b3a26);--bandink:light-dark(#05140c,#e9f5ee)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,48px)}
+h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:6px}
+h3{font-size:20px}
+.top{background:var(--band);color:var(--bandink)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-weight:600;margin-bottom:18px}
+.meta span{white-space:nowrap}
+.lede{font-size:clamp(19px,2vw,23px);line-height:1.35;font-weight:600;max-width:60ch;margin:18px 0 0}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:26px 0 0;padding:0;list-style:none}
+.keys li{background:var(--bg);color:var(--ink);padding:14px 16px;border-radius:4px;font-size:15px;line-height:1.45}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-bottom:10px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+.da{background:var(--em)}
+.do{background:var(--mg)}
+.map{border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.5em;gap:6px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.mk{font-weight:800;font-size:17px}
+.sc{position:relative;height:30px}
+.ln{position:absolute;left:0;right:0;top:14px;height:2px;background:var(--track)}
+.tick{position:absolute;top:9px;width:1px;height:12px;background:var(--rule)}
+.gap{position:absolute;top:13px;height:4px;background:var(--mute);opacity:.35;border-radius:2px}
+.pt{position:absolute;top:6px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:2px solid var(--bg)}
+.pt.a{background:var(--em)}
+.pt.o{background:var(--mg)}
+.pt.lo{top:0}
+.pt.hi{top:12px}
+.ends{grid-column:2/3;display:flex;gap:12px;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:2px}
+.vd{font-size:13px;font-weight:800;text-align:center;padding:4px 6px;border-radius:3px;white-space:nowrap}
+.v-agree{background:var(--em);color:#05140c}
+.v-split{background:var(--mg);color:#fff}
+.v-partly{border:2px solid var(--mg);color:var(--mg)}
+.v-one{border:1px solid var(--rule);color:var(--mute)}
+.says{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:14px;line-height:1.4;color:var(--mute)}
+.says b{color:var(--ink);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.au{padding:clamp(20px,3vw,36px)}
+.au.alfie{border:2px solid var(--em)}
+.au.ozkar{background:var(--pk);border:2px solid var(--pk)}
+.who{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin-bottom:12px}
+.who h2{margin:0}
+.age{font-size:13px;font-weight:800;padding:3px 8px;border-radius:3px;white-space:nowrap}
+.fresh{background:var(--em);color:#05140c}
+.stale{background:var(--ink);color:var(--bg)}
+.pub{color:var(--mute);font-size:14px;margin:-6px 0 12px}
+.read{margin:0 0 18px}
+.calls{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.calls li{padding:10px 0;border-bottom:1px solid var(--rule)}
+.calls .h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.calls .m{font-weight:800}
+.calls .f{font-size:13px;color:var(--mute)}
+.calls p{margin:2px 0 0;font-size:15px;line-height:1.45}
+.tag{font-size:12px;font-weight:800;padding:1px 6px;border-radius:3px}
+.t-new{background:var(--ink);color:var(--bg)}
+.t-changed{background:var(--mg);color:#fff}
+.alfie .t-changed{background:var(--em);color:#05140c}
+.t-held{display:none}
+h3{margin:22px 0 8px}
+.flips{list-style:none;margin:0;padding:0;font-size:15px}
+.flips li{padding:5px 0}
+.flips s{color:var(--mute)}
+.posts{list-style:none;margin:0;padding:0;font-size:15px}
+.posts li{display:grid;grid-template-columns:4.2em 1fr;gap:8px;padding:3px 0}
+.posts span{color:var(--mute);white-space:nowrap}
+.watch{border-top:2px solid var(--ink)}
+.wr{display:grid;grid-template-columns:11em minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 18px;padding:12px 0;border-bottom:1px solid var(--rule);font-size:15px;line-height:1.4}
+.wr .w{font-weight:800}
+.wr .e{font-weight:600}
+.wr .na{color:var(--mute)}
+.wh{font-size:13px;color:var(--mute);font-weight:600;padding-bottom:6px}
+.foot{color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}
+.foot p{margin:0 0 6px;max-width:80ch}
+.err{background:var(--pk);padding:16px;border-radius:4px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}.row{grid-template-columns:minmax(0,1fr) auto}.sc,.ends{grid-column:1/3}.row .sc{order:3}.row .ends{order:4}.says{grid-column:1/3;order:5;grid-template-columns:1fr}.wr{grid-template-columns:1fr}.wh{display:none}.wr .na{display:none}}
+@media (prefers-reduced-motion:no-preference){.pt{transition:left .6s ease}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="in">
+  <div class="meta"><span id="upd">Loading the brief...</span><span id="win"></span></div>
+  <h1>What Alfie and Ozkar are saying</h1>
+  <p class="lede" id="lede"></p>
+  <ul class="keys" id="keys"></ul>
+</div></header>
+
+<section class="band"><div class="in">
+  <h2>Where they line up</h2>
+  <p class="sub">Each line is a market. The dot sits where that author leans; the further apart the dots, the bigger the disagreement. Their views, not a bias.</p>
+  <div class="legend"><span><i class="dot da"></i>Alfie Kerswell</span><span><i class="dot do"></i>Ozkar Meyssen</span></div>
+  <div class="map" id="map"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in cols" id="authors"></div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+  <h2>What they are watching next</h2>
+  <p class="sub">Their if-then reads on the coming events, in their own framing.</p>
+  <div class="watch" id="watch"></div>
+</div></section>
+
+<footer class="band foot"><div class="in" id="foot">
+  <p>Built each morning after the Substack digest from the brain notes (Alfie Kerswell Views, Ozkar Meyssen Views, the last seven days of posts and coaching notes). Every line is the author's view, paraphrased.</p>
+</div></footer>
+
+<script>
+{
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const pos = lean => 50 + Math.max(-2, Math.min(2, Number(lean))) * 23;
+const dayDiff = (a, b) => {
+  const p = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+  return Math.round((p(a) - p(b)) / 864e5);
+};
+
+function renderMap(rows) {
+  const ticks = [-2, -1, 0, 1, 2].map(t => `<i class="tick" style="left:${pos(t)}%"></i>`).join('');
+  return rows.map(r => {
+    const a = r.alfie, o = r.ozkar;
+    const same = a && o && Number(a.lean) === Number(o.lean);
+    let gap = '';
+    if (a && o && !same) {
+      const l = Math.min(pos(a.lean), pos(o.lean)), w = Math.abs(pos(a.lean) - pos(o.lean));
+      gap = `<i class="gap" style="left:${l}%;width:${w}%"></i>`;
+    }
+    const pt = (v, cls, who) => v ? `<i class="pt ${cls}${same ? (cls === 'a' ? ' lo' : ' hi') : ''}" style="left:${pos(v.lean)}%" title="${esc(who)}"></i>` : '';
+    const say = (v, who) => `<div><b>${esc(who)}:</b> ${v ? esc(v.say) : 'no view'}</div>`;
+    const sc = r.scale || ['Lower', 'Higher'];
+    const vd = r.verdict || 'one';
+    const vl = {agree: 'Agree', split: 'Split', partly: 'Partly', one: 'One view'}[vd] || esc(vd);
+    return `<div class="row">
+      <div class="mk">${esc(r.market)}</div>
+      <div class="sc"><i class="ln"></i>${ticks}${gap}${pt(a, 'a', 'Alfie')}${pt(o, 'o', 'Ozkar')}</div>
+      <div class="vd v-${esc(vd)}">${vl}</div>
+      <div class="ends"><span>${esc(sc[0])}</span><span>${esc(sc[1])}</span></div>
+      <div class="says">${say(a, 'Alfie')}${say(o, 'Ozkar')}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderAuthor(au, today) {
+  const age = au.last ? dayDiff(today, au.last) : null;
+  const ageTxt = age === null ? 'no posts' : age <= 0 ? 'new today' : age === 1 ? 'last said yesterday' : `last said ${age} days ago`;
+  const calls = (au.calls || []).map(c => `<li><div class="h"><span class="m">${esc(c.market)}</span><span class="tag t-${esc(c.tag)}">${esc(c.tag)}</span><span class="f">${esc(c.said)} · ${esc(c.horizon)}</span></div><p>${esc(c.view)}</p></li>`).join('');
+  const flips = (au.flips || []).map(f => `<li><b>${esc(f.date)} ${esc(f.market)}:</b> <s>${esc(f.from)}</s> → ${esc(f.to)}</li>`).join('');
+  const posts = (au.posts || []).map(p => `<li><span>${esc(p.date)}</span>${p.url && /^https:\/\//.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</li>`).join('');
+  return `<article class="au ${esc(au.key)}">
+    <div class="who"><h2>${esc(au.name)}</h2><span class="age ${age !== null && age <= 2 ? 'fresh' : 'stale'}">${ageTxt}</span></div>
+    <p class="pub">${esc(au.pub)} · latest: ${esc(au.lastWhat)}</p>
+    <p class="read">${esc(au.read)}</p>
+    <ul class="calls">${calls}</ul>
+    ${flips ? `<h3>Changed their mind</h3><ul class="flips">${flips}</ul>` : ''}
+    ${posts ? `<h3>Read this week</h3><ul class="posts">${posts}</ul>` : ''}
+  </article>`;
+}
+
+function renderWatch(rows) {
+  const head = `<div class="wr wh"><div>When</div><div>Event</div><div>Alfie</div><div>Ozkar</div></div>`;
+  return head + rows.map(w => `<div class="wr"><div class="w">${esc(w.when)}</div><div class="e">${esc(w.event)}</div>
+    <div class="${w.alfie ? '' : 'na'}">${w.alfie ? '<b>Alfie:</b> ' + esc(w.alfie) : 'Alfie: nothing said'}</div>
+    <div class="${w.ozkar ? '' : 'na'}">${w.ozkar ? '<b>Ozkar:</b> ' + esc(w.ozkar) : 'Ozkar: nothing said'}</div></div>`).join('');
+}
+
+function render(d) {
+  $('upd').textContent = 'Updated ' + (d.updated || d.date || '');
+  $('win').textContent = d.window ? 'Covers ' + d.window : '';
+  $('lede').textContent = d.headline || '';
+  $('keys').innerHTML = (d.takeaways || []).map(t => `<li>${esc(t)}</li>`).join('');
+  $('map').innerHTML = renderMap(d.map || []);
+  $('authors').innerHTML = (d.authors || []).map(a => renderAuthor(a, d.date)).join('');
+  $('watch').innerHTML = renderWatch(d.watch || []);
+  if (d.gaps) { const p = document.createElement('p'); p.textContent = 'Not covered: ' + d.gaps; $('foot').appendChild(p); }
+}
+
+fetch('brief.json', {cache: 'no-store'})
+  .then(r => { if (!r.ok) throw new Error('brief.json answered ' + r.status); return r.json(); })
+  .then(render)
+  .catch(e => {
+    $('upd').textContent = 'Brief not available';
+    $('map').innerHTML = `<p class="err">The brief data could not be loaded (${esc(e.message)}). The morning Substack run writes it; check that the run finished.</p>`;
+  });
+}
+</script>
+</body>
+</html>
