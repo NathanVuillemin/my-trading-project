@@ -1468,25 +1468,85 @@ function biasPrintsHtml(ccys, reads) {
   return panel(ccys.length > 1 ? 'Latest prints' : "This economy's latest prints", body || '<div class="empty">No data yet.</div>', null, '', reads?.updated);
 }
 
+// ---- writing ----
+// Every keystroke in the form is kept as a draft in this browser (one per instrument), so a closed tab loses nothing.
+const draftKey = (instrument) => `desk.draft.${instrument}`;
+const draftLoad = (instrument) => { try { const d = JSON.parse(localStorage.getItem(draftKey(instrument)) || 'null'); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch { return null; } };
+const draftSave = (instrument, v) => { try { localStorage.setItem(draftKey(instrument), JSON.stringify(v)); } catch { /* storage blocked */ } };
+const draftClear = (instrument) => { try { localStorage.removeItem(draftKey(instrument)); } catch { /* storage blocked */ } };
+const LEAVE_TEXT = 'You have unsaved changes. Leave without saving?';
+const isAuthError = (e) => /HTTP (401|403)/.test(e?.message || '');
+const savedText = (commit) => (commit === 'local' ? 'Saved in this browser (local test).' : `Saved to GitHub (${commit}).`);
+const cleanName = (s) => s.toUpperCase().replace(/[\s/]/g, '');
+// f = the open form: { instrument, group, biasId, vals, err, auth, busy }. The step's question and this currency's
+// data points sit beside each box.
+function biasFormHtml(f, checklist) {
+  const isCcy = f.group === 'currency', v = f.vals, step = (k) => (checklist?.steps || []).find((s) => s.key === k);
+  const ta = (name, label, val, ph = '') => `<textarea name="${name}" rows="3" aria-label="${esc(label)}" placeholder="${esc(ph)}">${esc(val)}</textarea>`;
+  const sel = (name, label, list, cur) => `<label>${label}<select name="${name}">${list.map(([o, l]) => `<option value="${o}"${o === cur ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const help = (k) => { const s = step(k); if (!s || !isCcy) return ''; const items = checklist.currencies?.[f.instrument]?.[k] || [];
+    return `<details class="bias-help" open><summary>What to put in</summary><p class="small muted">${esc(s.ask)}</p>${items.length ? `<ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>`; };
+  const row = (title, question, body, k) => `<div class="form-row"><div class="form-field"><div class="form-title">${esc(title)}${question ? ` <span class="muted">· ${esc(question)}</span>` : ''}</div>${body}</div>${help(k)}</div>`;
+  const legacy = isCcy && !!f.current?.text && !f.current.sections;
+  const notesLabel = !isCcy ? 'My reasoning' : legacy ? 'My reasoning (written before the sections; move it into them, or keep it here)' : 'Also';
+  const sections = isCcy ? BIAS_SECTIONS.map((k) => row(step(k)?.title || k, step(k)?.question,
+    k === 'economy' ? `<div class="bias-econ">${ECON_PARTS.map(([p, l]) => `<label class="bias-econ-part"><span>${esc(l)}</span>${ta(`econ.${p}`, l, v.econ[p] ?? '')}</label>`).join('')}</div>`
+      : ta(`sec.${k}`, step(k)?.title || k, v.sections[k] ?? ''), k)).join('') : '';
+  return `${!canSave() || f.auth ? connectPanel() : ''}
+    <form class="bias-form" id="bias-form" aria-label="Write bias for ${esc(f.instrument)}"><h3>${f.biasId ? 'Update' : 'Write'} ${esc(f.instrument)}</h3>
+      <div class="form-grid">${sel('direction', 'Direction', ['bullish', 'bearish', 'neutral'].map((d) => [d, d]), v.direction)}${sel('conviction', 'Conviction', [1, 2, 3, 4, 5].map((n) => [String(n), `${n} / 5`]), v.conviction)}${sel('timeframe', 'Timeframe', ['days', 'weeks', 'months'].map((t) => [t, t]), v.timeframe)}</div>
+      ${sections}
+      <div class="form-row"><div class="form-field"><div class="form-title">${esc(notesLabel)}</div>${ta('notes', notesLabel, v.notes, isCcy ? 'Optional: what the sections above add up to.' : 'Why I lean this way: the data, the central bank, what is priced in.')}</div></div>
+      ${row(isCcy ? step('week')?.title || 'Week ahead' : 'Watch', isCcy ? step('week')?.question : '', ta('watch', 'Watch', v.watch, 'The releases and meetings that confirm or kill this view.'), 'week')}
+      ${f.err ? `<p class="error" role="alert">${esc(f.err)}</p>` : ''}
+      <div class="form-actions"><button type="submit" class="btn primary"${!canSave() || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : localMode() ? 'Save (local test)' : 'Save'}</button>
+        <button type="button" class="btn" data-act="cancel">Cancel</button>${f.biasId ? `<button type="button" class="btn danger" data-act="delete"${f.busy ? ' disabled' : ''}>Delete</button>` : ''}
+        <span class="small muted">Saving replaces today's entry if there is one; earlier days are kept.</span></div></form>`;
+}
+
 render.bias = async (main) => {
-  const [biasData, book, index, checklist, countries, corr, reads] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true),
+  const [biasLoaded, book, index, checklist, countries, corr, reads] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true),
     ...['bias-checklist', 'countries', 'correlations', 'country-reads'].map((n) => load(n, true).catch(() => null))]);
-  const biases = biasData?.biases || [];
+  let biasData = biasLoaded, biases = biasData?.biases || [];
+  const store = (data) => { biasData = data; biases = data.biases || []; };
   // This week's scorecard (same week the Today page uses): the "This week" strip and the checklist's Market Context numbers.
   const target = scMonday(), weeks = index?.weeks || [];
   const wk = weeks.find((w) => w.monday === target) || weeks.find((w) => w.monday < target) || null;
   const card = wk ? await loadLive(`scorecard-${wk.monday}`, true) : null;
-  let item = biasItemFromUrl(), mode = 'read';   // mode: 'read' | 'checklist' | 'write' (write is filled in by the writing change)
+  // picked: the mode chosen by a button ('read' | 'checklist' | 'write'); null = the item's default. form: the open form.
+  let item = biasItemFromUrl(), picked = null, form = null, msg = null, shownHash = location.hash;
+  let newPick = { group: 'equity', name: '', started: false };
+  // A currency with no bias opens on the form when it can be saved, else on the checklist.
+  const modeOf = (it) => picked ?? (!it.bias && it.isCcy ? (canSave() ? 'write' : 'checklist') : 'read');
+  const dirty = () => !!form && biasFormSnap(form.vals) !== form.baseSnap;
+  const openForm = (instrument, group, current, biasId, isPair) => {
+    const base = biasFormStart(current, group === 'currency');
+    form = { instrument, group, current, biasId, isPair, baseSnap: biasFormSnap(base), vals: biasFormDraft(base, draftLoad(instrument)), err: '', auth: false, busy: false };
+  };
+  // Another item or the page being left: with unsaved text, ask first. Returns false when the user stays.
+  const leave = () => { if (dirty() && !confirm(LEAVE_TEXT)) return false; if (form) draftClear(form.instrument); form = null; return true; };
+  const goTo = (id) => { item = id; picked = null; history.replaceState(null, '', `#${encodeURIComponent(id)}`); shownHash = location.hash; };
 
-  const middleHtml = (it) => {
-    if (!biasData) return '<p class="empty">No data yet: could not load biases.</p>';
+  const msgHtml = () => (!msg ? '' : msg.bad ? `<p class="error" role="alert">${esc(msg.text)}</p>${msg.auth ? connectPanel() : ''}` : `<div class="note" role="status">${esc(msg.text)}</div>`);
+  const draftHtml = (instrument) => (draftLoad(instrument) ? `<div class="note" role="status">Unsaved draft: text you typed here was not saved. <button type="button" data-act="resume">Resume</button> <button type="button" data-act="discard">Discard</button></div>` : '');
+  const newCheck = () => { const name = cleanName(newPick.name), ex = biases.find((b) => b.instrument === name), own = CCYS.includes(name) || isMajorPair(name);
+    const hint = !name ? '' : ex ? `${esc(name)} already has a bias. <a href="#${encodeURIComponent(ex.group === 'currency' || ex.group === 'pair' ? ex.instrument : ex.id)}">Open it</a> to update it.` : own ? `${esc(name)} has its own page in the lists on the left.` : '';
+    return { name, ok: !!name && !ex && !own, hint }; };
+  const newHtml = () => { const st = newPick.started, c = newCheck();
+    return `<h2>New bias</h2><form class="bias-new-pick" id="new-pick"><label>Group <select name="group"${st ? ' disabled' : ''}>${[['equity', 'Equity'], ['commodity', 'Commodity']].map(([v, l]) => `<option value="${v}"${v === newPick.group ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Instrument <input name="name" value="${esc(newPick.name)}" placeholder="SPX, GOLD, WTI"${st ? ' disabled' : ''}></label>
+      ${st ? '<button type="button" data-act="new-change">Change</button>' : `<button type="submit"${c.ok ? '' : ' disabled'}>Start</button>`}</form>
+      <p class="small muted" id="new-hint">${st ? '' : c.hint}</p>${st && form ? biasFormHtml(form, checklist) : ''}`; };
+
+  const middleHtml = (it, mode) => {
+    if (!biasData && !canSave()) return '<p class="empty">No data yet: could not load biases.</p>';
     if (it.unknown) return '<p>No market with that name. <a href="#USD">Back to USD</a></p>';
-    if (it.isNew) return '<p class="muted">Adding a new market comes with writing.</p>';
+    if (it.isNew) return newHtml();
     if (mode === 'checklist') return `<p><button type="button" data-act="back">Back</button></p>${biasChecklistHtml(checklist, it.instrument, (countries?.countries || []).find((x) => x.code === it.instrument), card?.currencies?.[it.instrument])}`;
-    if (mode === 'write') return '<p><button type="button" data-act="back">Back</button></p><p class="muted">Writing a bias comes next.</p>';
+    if (mode === 'write') return biasFormHtml(form, checklist);
     const view = it.isPair ? biasPairHtml(it.instrument, biases, it.bias, checklist, { base: weekStrip(card, it.instrument.slice(0, 3)), quote: weekStrip(card, it.instrument.slice(3)) })
       : biasViewHtml(it.bias, it.instrument, checklist, { week: it.isCcy ? weekStrip(card, it.instrument) : undefined, canCheck: it.isCcy });
-    return view + (it.bias ? bookLinksHtml('biasId', it.bias.id, book) : '');
+    return msgHtml() + draftHtml(it.instrument) + view + (it.bias ? bookLinksHtml('biasId', it.bias.id, book) : '');
   };
   const sideHtml = (it) => {
     if (!biasData || it.unknown || it.isNew) return '';
@@ -1495,23 +1555,98 @@ render.bias = async (main) => {
     return ccys.length ? links + biasPrintsHtml(ccys, reads) : links;
   };
   const draw = () => {
-    const it = biasItem(biases, item);
+    const it = biasItem(biases, item), mode = modeOf(it);
+    if (mode === 'write' && !it.unknown && !it.isNew && form?.instrument !== it.instrument) openForm(it.instrument, it.bias?.group ?? (it.isCcy ? 'currency' : 'pair'), it.bias?.history?.[0] ?? null, it.bias?.id, it.isPair);
     const sel = it.bias && (it.bias.group === 'equity' || it.bias.group === 'commodity') ? it.bias.id : it.instrument;
     main.innerHTML = head('Bias', 'One view per market: FX per currency, then the desk ranks them and suggests the pairs. Each update is dated and the earlier ones are kept. Amber = not updated for over a week.') +
-      `<div class="bias-page">${biasNavHtml(biases, it.unknown ? item : sel)}<div class="bias-mid">${middleHtml(it)}</div><aside class="bias-side">${sideHtml(it)}</aside></div>`;
+      `<div class="bias-page">${biasNavHtml(biases, it.unknown ? item : sel)}<div class="bias-mid">${middleHtml(it, mode)}</div><aside class="bias-side">${sideHtml(it)}</aside></div>`;
   };
 
-  window.addEventListener('hashchange', () => { item = biasItemFromUrl(); mode = 'read'; draw(); window.scrollTo(0, 0); });
+  // The saves. Each re-reads the file, changes one thing and commits it (ghUpdate); a failure keeps the form and its text.
+  const saveForm = async () => {
+    if (!form || form.busy || !canSave()) return;
+    const f = form, entry = biasFormEntry(f.vals, f.group === 'currency', checklist, ymd());
+    if (!entry) { f.err = 'Write something first: fill a section or the reasoning box.'; f.auth = false; draw(); return; }
+    f.err = ''; f.auth = false; f.busy = true; draw();
+    try {
+      const { data, commit } = await ghUpdate('biases', (d) => upsertBias(d, f.instrument, f.group,
+        f.isPair ? { ...entry, legs: { base: legOf(d?.biases || [], f.instrument.slice(0, 3)), quote: legOf(d?.biases || [], f.instrument.slice(3)) } } : entry), `Bias: update ${f.instrument} (desk)`);
+      draftClear(f.instrument); form = null; store(data); msg = { text: savedText(commit) };
+      if (item === 'new') { newPick = { group: 'equity', name: '', started: false }; goTo(biases.find((b) => b.instrument === f.instrument).id); } else picked = 'read';
+    } catch (e) { f.err = e.message; f.auth = isAuthError(e); f.busy = false; }
+    draw();
+  };
+  const deleteBias = async () => {
+    if (!form?.biasId || form.busy) return;
+    const f = form, id = f.biasId;
+    if (!confirm(`Delete the ${f.instrument} bias and its history? This can't be undone from the desk.${linkedCountText('biasId', id, book)}`)) return;
+    f.err = ''; f.auth = false; f.busy = true; draw();
+    try {
+      const { data } = await ghUpdate('biases', (d) => ({ ...d, biases: (d?.biases || []).filter((x) => x.id !== id) }), `Bias: delete ${f.instrument} (desk)`);
+      draftClear(f.instrument); form = null; store(data); msg = { text: `Deleted ${f.instrument}.` }; goTo('USD'); window.scrollTo(0, 0);
+    } catch (e) { f.err = e.message; f.auth = isAuthError(e); f.busy = false; }
+    draw();
+  };
+  const confirmPair = async (pair) => {
+    try {
+      const { data, commit } = await ghUpdate('biases', (d) => {
+        const s = pairSuggestions(d?.biases || []).find((x) => x.pair === pair);
+        if (!s) throw new Error(`${pair} is not suggested any more: the currency views changed.`);
+        return upsertBias(d, pair, 'pair', confirmEntry(d.biases, s, ymd()));
+      }, `Bias: confirm ${pair} (desk)`);
+      store(data); msg = { text: `Confirmed ${pair}. ${savedText(commit)}` };
+    } catch (e) { msg = { text: e.message, bad: true, auth: isAuthError(e) }; }
+    draw();
+  };
+
+  window.addEventListener('hashchange', () => {
+    if (!leave()) { history.replaceState(null, '', location.pathname + location.search + shownHash); return; }
+    item = biasItemFromUrl(); picked = null; msg = null; shownHash = location.hash; newPick = { group: 'equity', name: '', started: false };
+    draw(); window.scrollTo(0, 0);
+  });
+  // Links that leave the page (the top bar) ask too; hash links are covered by hashchange. Closing the tab asks via beforeunload.
+  document.addEventListener('click', (ev) => {
+    if (!dirty() || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const a = ev.target.closest('a[href]');
+    if (!a || (a.target && a.target !== '_self') || a.getAttribute('href').startsWith('#')) return;
+    if (!leave()) { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+  window.addEventListener('beforeunload', (ev) => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
+
   main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     const act = b.dataset.act;
     if (act === 'history') {
       const ul = b.parentElement.nextElementSibling, open = ul.hidden;
       ul.hidden = !open; b.setAttribute('aria-expanded', String(open));
-    } else if (act === 'update') { mode = 'write'; draw(); }
-    else if (act === 'check') { mode = 'checklist'; draw(); }
-    else if (act === 'back') { mode = 'read'; draw(); }
-    // act 'confirm' (a suggested pair) is wired up with writing.
+    } else if (act === 'update' || act === 'resume') { picked = 'write'; msg = null; draw(); }
+    else if (act === 'discard') { draftClear(biasItem(biases, item).instrument); draw(); }
+    else if (act === 'check') { picked = 'checklist'; draw(); }
+    else if (act === 'back') { picked = 'read'; draw(); }
+    else if (act === 'cancel') { if (dirty() && !confirm(LEAVE_TEXT)) return; if (form) draftClear(form.instrument); form = null; picked = 'read'; if (item === 'new') newPick.started = false; draw(); }
+    else if (act === 'delete') deleteBias();
+    else if (act === 'confirm') { b.disabled = true; confirmPair(b.dataset.pair); }
+    else if (act === 'new-change') {
+      if (draftLoad(form.instrument) && !confirm('You have unsaved text for this market. Throw it away and change the name?')) return;
+      draftClear(form.instrument); form = null; newPick.started = false; draw();
+    }
+  });
+  main.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (ev.target.id === 'bias-form') saveForm();
+    else if (ev.target.id === 'new-pick') { const c = newCheck(); if (!c.ok) return; newPick.started = true; openForm(c.name, newPick.group, null, undefined, false); draw(); }
+  });
+  // Every edit goes to the draft; the new-bias pick only updates its hint and Start button in place.
+  main.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (t.closest('#new-pick')) {
+      newPick[t.name] = t.value; const c = newCheck();
+      $('#new-hint').innerHTML = c.hint; $('#new-pick button[type="submit"]').disabled = !c.ok; return;
+    }
+    if (!form || !t.closest('#bias-form') || !t.name) return;
+    const [k, sub] = t.name.split('.');
+    if (sub) form.vals[k === 'sec' ? 'sections' : 'econ'][sub] = t.value; else form.vals[k] = t.value;
+    if (dirty()) draftSave(form.instrument, form.vals); else draftClear(form.instrument);
   });
   // Ticking a line saves it for today and updates the count without redrawing the page.
   main.addEventListener('change', (ev) => {

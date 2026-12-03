@@ -46,6 +46,40 @@
     return keys.length ? [...keys.map((k) => `${title(k)}: ${secs[k]}`), n].filter(Boolean).join('\n\n') : n;
   }
 
+  // ---------- the bias form ----------
+  // Values the form edits: { direction, conviction (string), timeframe, econ:{growth..}, sections:{bank..}, notes, watch }.
+  // Start from the current entry, or neutral / 3 / weeks for a first write. An old text-only currency entry puts its text
+  // in the reasoning box; a non-currency entry keeps its text there too.
+  function biasFormStart(current, isCcy) {
+    const h = current, legacy = isCcy && !!h?.text && !h.sections;
+    return {
+      direction: h?.direction ?? 'neutral', conviction: String(convNum(h?.conviction)), timeframe: h?.timeframe ?? 'weeks',
+      econ: { ...econOf(h || undefined) }, sections: { ...(h?.sections || {}) },
+      notes: (isCcy ? (legacy ? h.text : h?.notes) : h?.text) ?? '', watch: h?.watch ?? '',
+    };
+  }
+  // A stored draft laid over the start values; anything missing or of the wrong type falls back to them.
+  function biasFormDraft(base, d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return base;
+    const str = (k) => (typeof d[k] === 'string' ? d[k] : base[k]), map = (k) => (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? d[k] : base[k]);
+    return { direction: str('direction'), conviction: str('conviction'), timeframe: str('timeframe'), notes: str('notes'), watch: str('watch'), econ: map('econ'), sections: map('sections') };
+  }
+  // Same string for the same text: tells whether the form differs from what was loaded.
+  const biasFormSnap = (v) => JSON.stringify([v.direction, v.conviction, v.timeframe, ECON_PARTS.map(([k]) => v.econ[k] ?? ''), BIAS_SECTIONS.map((k) => v.sections[k] ?? ''), v.notes, v.watch]);
+  // The entry to save, or null when nothing is written. Sections and notes only when a section is filled, econ only when
+  // not empty (as v1); a non-currency has the reasoning box alone. Callers add `legs` for a pair.
+  function biasFormEntry(v, isCcy, checklist, date) {
+    const econ = {}, sections = {};
+    if (isCcy) {
+      ECON_PARTS.forEach(([k]) => { if (v.econ[k]?.trim()) econ[k] = v.econ[k].trim(); });
+      BIAS_SECTIONS.forEach((k) => { const t = k === 'economy' ? econText(econ) : (v.sections[k] ?? '').trim(); if (t) sections[k] = t; });
+    }
+    const notes = v.notes.trim(), filled = Object.keys(sections).length > 0, text = biasEntryText(sections, econ, notes, checklist);
+    if (!text) return null;
+    return { date, direction: v.direction, conviction: Number(v.conviction), timeframe: v.timeframe, text, watch: v.watch.trim(),
+      ...(filled ? { sections, ...(notes ? { notes } : {}) } : {}), ...(Object.keys(econ).length ? { econ } : {}) };
+  }
+
   // ---------- pairs ----------
   // Pair code in market-convention order, e.g. ('JPY','AUD') -> 'AUDJPY'.
   const pairOf = (a, b) => (PAIR_ORDER.indexOf(a) <= PAIR_ORDER.indexOf(b) ? a + b : b + a);
@@ -229,7 +263,7 @@
 
   const DeskLogic = {
     CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_DIR, BIAS_GAP,
-    convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText,
+    convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
   };

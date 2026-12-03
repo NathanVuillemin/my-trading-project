@@ -10,7 +10,7 @@ const L = require('../../dashboard/desk/assets/desk-logic.js');
 const {
   CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_GAP, convNum, entryScore, ccyBias, ccyScore, isMajorPair,
   pairSuggestions, pairDrift, summaryLine, econOf, econText, pairOf, upsertBias, legOf, shorterTimeframe, confirmEntry,
-  biasEntryText, linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
+  biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry, linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
 } = L;
 const fx = (n) => JSON.parse(readFileSync(new URL(`./fixtures/desk/${n}.json`, import.meta.url), 'utf8'));
 const correlations = fx('correlations'), drivers = fx('drivers'), positioning = fx('positioning'), scorecard = fx('scorecard-2026-11-30');
@@ -355,5 +355,46 @@ describe('pricedRows', () => {
   test('reads numbers, ignores non-numbers; garbage gives empty', () => {
     assert.deepEqual(pricedRows({ active: ['USD'], currencies: { USD: { priced12m: -0.5, weekChange: 'x' } } }), [{ ccy: 'USD', priced12m: -0.5, weekChange: null }]);
     assert.deepEqual(pricedRows(null), []);
+  });
+});
+
+describe('bias form values', () => {
+  const checklist = { steps: [{ key: 'economy', title: 'Economy' }, { key: 'bank', title: 'Central bank' }] };
+  test('start: neutral / 3 / weeks for a first write; the current entry otherwise', () => {
+    assert.deepEqual(biasFormStart(null, true), { direction: 'neutral', conviction: '3', timeframe: 'weeks', econ: {}, sections: {}, notes: '', watch: '' });
+    const v = biasFormStart(e({ conviction: 4, sections: { bank: 'Hawkish.' }, econ: { growth: 'Slow.' }, notes: 'N', watch: 'W' }), true);
+    assert.equal(v.conviction, '4'); assert.equal(v.sections.bank, 'Hawkish.'); assert.equal(v.econ.growth, 'Slow.'); assert.equal(v.notes, 'N'); assert.equal(v.watch, 'W');
+  });
+  test('start: an old text-only currency entry goes into the reasoning box; a non-currency keeps its text there', () => {
+    assert.equal(biasFormStart(e({ text: 'Old view.' }), true).notes, 'Old view.');
+    assert.equal(biasFormStart(e({ text: 'Why.' }), false).notes, 'Why.');
+  });
+  test('draft: laid over the start values; missing or wrong-typed parts fall back', () => {
+    const base = biasFormStart(null, true);
+    assert.deepEqual(biasFormDraft(base, null), base);
+    const v = biasFormDraft(base, { direction: 'bullish', notes: 5, econ: { growth: 'g' }, sections: [] });
+    assert.equal(v.direction, 'bullish'); assert.equal(v.notes, ''); assert.deepEqual(v.econ, { growth: 'g' }); assert.deepEqual(v.sections, {});
+  });
+  test('snap: equal for equal text, different when a box changes', () => {
+    const a = biasFormStart(null, true), b = { ...a, econ: { growth: 'x' } };
+    assert.equal(biasFormSnap(a), biasFormSnap({ ...a }));
+    assert.notEqual(biasFormSnap(a), biasFormSnap(b));
+  });
+  test('entry: nothing written gives null', () => {
+    assert.equal(biasFormEntry(biasFormStart(null, true), true, checklist, '2026-12-03'), null);
+  });
+  test('entry (currency): sections, notes and econ only when filled; text joined; conviction a Number', () => {
+    const v = { ...biasFormStart(null, true), direction: 'bullish', conviction: '4', sections: { bank: ' Hawkish. ' }, econ: { growth: ' Slow. ' }, notes: ' Also. ', watch: ' CPI ' };
+    const x = biasFormEntry(v, true, checklist, '2026-12-03');
+    assert.deepEqual(x, { date: '2026-12-03', direction: 'bullish', conviction: 4, timeframe: 'weeks', text: ['Economy: Growth: Slow.', 'Central bank: Hawkish.', 'Also.'].join('\n\n'), watch: 'CPI',
+      sections: { economy: 'Growth: Slow.', bank: 'Hawkish.' }, notes: 'Also.', econ: { growth: 'Slow.' } });
+  });
+  test('entry (currency) with only the reasoning box: no sections, no notes key, no econ', () => {
+    const x = biasFormEntry({ ...biasFormStart(null, true), notes: 'Just this.' }, true, checklist, '2026-12-03');
+    assert.equal(x.text, 'Just this.'); assert.ok(!('sections' in x) && !('notes' in x) && !('econ' in x));
+  });
+  test('entry (non-currency): the reasoning box is the text; sections are ignored', () => {
+    const x = biasFormEntry({ ...biasFormStart(null, false), sections: { bank: 'ignored' }, notes: 'Why.' }, false, checklist, '2026-12-03');
+    assert.equal(x.text, 'Why.'); assert.ok(!('sections' in x));
   });
 });
