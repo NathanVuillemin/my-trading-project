@@ -1,0 +1,238 @@
+// Shared pure logic for the Trading Desk: currency and pair constants, bias scores and pair suggestions, saved-entry
+// helpers, link status, the scorecard week strip, and the Today parts (overnight prints, my biases, pairs to look at,
+// COT freshness, stress read, priced-in rows). No DOM and no clock reads: callers pass today / since. Loaded as a plain
+// script before desk.js (sets globals) and required by the Node tests in scripts/lib/desk-logic.test.mjs.
+(function () {
+  const CCYS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
+  // Market-convention order: the higher-priority currency is the base of the pair.
+  const PAIR_ORDER = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
+  const ALL_PAIRS = PAIR_ORDER.flatMap((b, i) => PAIR_ORDER.slice(i + 1).map((q) => b + q));
+  // The reasoning sections of a currency bias, in checklist order (keys of data/bias-checklist.json steps).
+  const BIAS_SECTIONS = ['economy', 'bank', 'priced', 'drivers', 'positioning'];
+  // The economy section is written under sub-headings. Stored as entry.econ; sections.economy keeps them joined into one text.
+  const ECON_PARTS = [['growth', 'Growth'], ['labour', 'Labour'], ['inflation', 'Inflation'], ['other', 'Other']];
+  const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
+  const BIAS_GAP = 4; // suggest a pair when its two currencies' scores differ by this much
+  const TIMEFRAMES = ['days', 'weeks', 'months'];
+
+  // ---------- scores ----------
+  // Conviction is 1-5. The first entries used low / medium / high: read them as 2 / 3 / 4.
+  const convNum = (c) => { const n = Number(c); return n >= 1 && n <= 5 ? Math.round(n) : ({ low: 2, medium: 3, high: 4 }[c] || 3); };
+  const entryScore = (h) => (!h || !BIAS_DIR[h.direction] || h.direction === 'neutral' ? 0 : (h.direction === 'bullish' ? 1 : -1) * convNum(h.conviction));
+  const ccyBias = (biases, ccy) => (biases || []).find((b) => b.group === 'currency' && b.instrument === ccy && b.history?.length);
+  const ccyScore = (biases, ccy) => entryScore(ccyBias(biases, ccy)?.history[0]);
+  const isMajorPair = (p) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
+
+  // ---------- text ----------
+  const econOf = (e) => e?.econ || (e?.sections?.economy ? { other: e.sections.economy } : {});
+  const econText = (p) => ECON_PARTS.filter(([k]) => p?.[k]).map(([k, l]) => `${l}: ${p[k]}`).join('\n');
+  const summaryLine = (text, max = 140) => {
+    const t = String(text ?? '').trim();
+    const m = /[.!?](\s|$)|\n/.exec(t);
+    const first = (m ? t.slice(0, m.index + (m[0] === '\n' ? 0 : 1)) : t).trim();
+    return first.length > max ? first.slice(0, max - 1) + '…' : first;
+  };
+  // The saved `text` of a currency entry: section titles plus content, then the notes, joined with blank lines (as v1).
+  // sections = { economy?, bank?, priced?, drivers?, positioning? } (as stored), econ = { growth?, ... }: when econ has
+  // anything it is the economy section, else sections.economy is used. notes = the free box. checklist = bias-checklist.json
+  // (for the step titles; may be null). With no section filled the text is the notes alone.
+  function biasEntryText(sections, econ, notes, checklist) {
+    const secs = { ...(sections || {}) };
+    const ec = econText(econ);
+    if (ec) secs.economy = ec;
+    const title = (k) => (checklist?.steps || []).find((s) => s.key === k)?.title || k;
+    const keys = BIAS_SECTIONS.filter((k) => secs[k]);
+    const n = (notes || '').trim();
+    return keys.length ? [...keys.map((k) => `${title(k)}: ${secs[k]}`), n].filter(Boolean).join('\n\n') : n;
+  }
+
+  // ---------- pairs ----------
+  // Pair code in market-convention order, e.g. ('JPY','AUD') -> 'AUDJPY'.
+  const pairOf = (a, b) => (PAIR_ORDER.indexOf(a) <= PAIR_ORDER.indexOf(b) ? a + b : b + a);
+  // Pairs (market quoting, ALL_PAIRS) whose two currencies both have a bias and differ by BIAS_GAP or more, widest first.
+  // A currency I have not written yet is not a view, so it never makes a suggestion.
+  function pairSuggestions(biases) {
+    return ALL_PAIRS.filter((p) => ccyBias(biases, p.slice(0, 3)) && ccyBias(biases, p.slice(3))).map((pair) => {
+      const base = pair.slice(0, 3), quote = pair.slice(3), gap = ccyScore(biases, base) - ccyScore(biases, quote);
+      return { pair, base, quote, gap, dir: gap > 0 ? 'bullish' : 'bearish', conviction: Math.min(5, Math.round(Math.abs(gap) / 2)) };
+    }).filter((s) => Math.abs(s.gap) >= BIAS_GAP).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  }
+  // Has a currency view moved since the pair was confirmed, and do today's scores still point the pair's way?
+  function pairDrift(biases, b) {
+    const h = b.history?.[0], pair = b.instrument;
+    if (!h || !isMajorPair(pair)) return [];
+    const out = [], now = ccyScore(biases, pair.slice(0, 3)) - ccyScore(biases, pair.slice(3));
+    const moved = Object.values(h.legs || {}).filter((leg) => { const cur = ccyBias(biases, leg.ccy)?.history[0];
+      return cur ? cur.date !== leg.date || cur.direction !== leg.direction || convNum(cur.conviction) !== leg.conviction : !!leg.date; });
+    if (moved.length) out.push(`${moved.map((l) => l.ccy).join(' and ')} view changed since`);
+    const nowDir = now > 0 ? 'bullish' : now < 0 ? 'bearish' : 'neutral';
+    if (h.direction !== 'neutral' && (h.legs || nowDir !== 'neutral') && nowDir !== h.direction) out.push(`currencies now say ${nowDir}`);
+    return out;
+  }
+  // A currency's newest view as a pair leg; no bias reads as neutral 0 (as v1).
+  function legOf(biases, ccy) {
+    const h = ccyBias(biases, ccy)?.history[0];
+    return h ? { ccy, direction: h.direction, conviction: convNum(h.conviction), date: h.date, timeframe: h.timeframe } : { ccy, direction: 'neutral', conviction: 0, date: null };
+  }
+  // A pair lasts only while both views hold: the shorter timeframe (days < weeks < months), weeks when none is known.
+  function shorterTimeframe(tfs) {
+    const idx = tfs.map((t) => TIMEFRAMES.indexOf(t)).filter((i) => i >= 0);
+    return idx.length ? TIMEFRAMES[Math.min(...idx)] : 'weeks';
+  }
+  // The entry saved when a suggested pair is confirmed: exactly v1's.
+  function confirmEntry(biases, s, date) {
+    const legs = { base: legOf(biases, s.base), quote: legOf(biases, s.quote) };
+    return {
+      date, direction: s.dir, conviction: s.conviction, timeframe: shorterTimeframe([legs.base.timeframe, legs.quote.timeframe]),
+      text: `${s.base} ${legs.base.direction} ${legs.base.conviction}/5 vs ${s.quote} ${legs.quote.direction} ${legs.quote.conviction}/5.`,
+      watch: '', legs,
+    };
+  }
+  // Upsert by instrument: same-day entry replaces, later day goes on top. Unknown fields are kept. Does not mutate.
+  function upsertBias(file, instrument, group, entry) {
+    const list = file?.biases || [];
+    const old = list.find((x) => x.instrument === instrument);
+    const item = old
+      ? { ...old, group, history: [entry, ...(old.history || []).filter((e) => e.date !== entry.date)] }
+      : { id: `b-${Date.now().toString(36)}`, instrument, group, history: [entry] };
+    return { ...(file || {}), biases: [...list.filter((x) => x.instrument !== instrument), item] };
+  }
+
+  // ---------- links ----------
+  // Is the usual relationship in control right now? A link without a 20-day reading has no data yet.
+  function linkStatus(l) {
+    if (!l.r20 || l.status) return { word: 'no data yet', tone: 'muted' };
+    if (l.state === 'in') return l.breaking ? { word: 'breaking now', tone: 'warn' } : { word: 'holding', tone: 'ok' };
+    if (l.state === 'out') return { word: 'not holding now', tone: 'warn' };
+    return { word: 'no data yet', tone: 'muted' };
+  }
+  // Newest data date over both sides of the given links (falls back to the correlation's own end dates).
+  function newestDate(links) {
+    const dates = links.flatMap((l) => [l.lastT?.asOf ?? l.asOfT, l.lastD?.asOf ?? l.asOfD]).filter((d) => !!d);
+    return dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : null;
+  }
+
+  // ---------- week strip ----------
+  const THEMES = [['growth', 'Growth'], ['inflation', 'Inflation'], ['labour', 'Labour']];
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  // This week's scorecard read for one currency, in plain words. Null when there is no scorecard or no row.
+  function weekStrip(sc, ccy) {
+    const c = sc?.currencies?.[ccy];
+    if (!sc?.monday || !c) return null;
+    const parts = [];
+    if (c.lean) parts.push(c.lean[0].toUpperCase() + c.lean.slice(1) + '.');
+    for (const [k, label] of THEMES) {
+      const t = c[k];
+      if (t?.level || t?.dir) parts.push(`${label} ${[t.level, t.dir].filter(Boolean).join(', ')}.`);
+    }
+    const end = addDays(sc.monday, 6);
+    const ifThens = (sc.events || [])
+      .filter((e) => e.currency === ccy && e.ifThen && e.date && e.date >= sc.monday && e.date <= end)
+      .map((e) => ({ date: e.date, text: e.event ? `${e.event}: ${e.ifThen}` : e.ifThen }));
+    return { monday: sc.monday, line: parts.join(' '), ifThens };
+  }
+
+  // ---------- today ----------
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const localYmd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  // YYYY-MM-DD of the previous weekday (local date). Monday, Saturday and Sunday all give Friday.
+  function lastSession(now) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+    return localYmd(d);
+  }
+  const KINDS = ['inflation', 'growth', 'labour'];
+  const isObj = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
+  const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+  const str = (x) => (typeof x === 'string' && x ? x : null);
+  const dayDiff = (from, to) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 864e5);
+  const latestOf = (biases, ccy) => ccyBias(biases, ccy)?.history[0];
+  const newestFirst = (a, b) => (a.released < b.released ? 1 : a.released > b.released ? -1 : 0);
+
+  // Prints released on or after `since`, newest first; touchesBias when the currency has a currency bias at all (any direction, neutral included).
+  function overnight(reads, biases, since) {
+    const rows = [];
+    for (const [ccy, prints] of Object.entries(reads?.currencies ?? {})) {
+      const touchesBias = !!latestOf(biases, ccy);
+      for (const kind of KINDS) {
+        const print = prints?.[kind];
+        if (print && print.released >= since) rows.push({ ccy, kind, print, touchesBias });
+      }
+    }
+    rows.sort((a, b) => newestFirst(a.print, b.print));
+    return { rows, touching: rows.filter((r) => r.touchesBias).length };
+  }
+  // One row per currency: score, view age, and the reason (if any) to look at it again.
+  function biasRows(biases, checklist, links, reads, today, since) {
+    return CCYS.map((ccy) => {
+      const latest = latestOf(biases, ccy);
+      if (!latest) return { ccy, score: null, age: null, flag: 'no bias', detail: '' };
+      const base = { ccy, score: entryScore(latest), age: dayDiff(latest.date, today) };
+      for (const id of checklist?.links?.[ccy] ?? []) {
+        const l = links.find((x) => x.id === id);
+        if (!l) continue;
+        const st = linkStatus(l);
+        if (st.tone === 'warn') return { ...base, flag: 'not holding', detail: `${l.labelT}–${l.labelD}: ${st.word}` };
+      }
+      // New data = a print released after the bias was last written (strictly), and since the last session.
+      const fresh = KINDS.map((k) => reads?.currencies?.[ccy]?.[k])
+        .filter((p) => !!p && p.released >= since && p.released > latest.date)
+        .sort(newestFirst)[0];
+      if (fresh) return { ...base, flag: 'new data', detail: fresh.series };
+      return { ...base, flag: 'fine', detail: '' };
+    });
+  }
+  // Top 3 currency-gap pairs plus the scorecard's pairs, one row per pair, widest gap first.
+  function pairsToLook(biases, scorecard) {
+    const out = pairSuggestions(biases).slice(0, 3)
+      .map((s) => ({ pair: s.pair, dir: s.dir === 'bullish' ? 'LONG' : 'SHORT', gap: s.gap, from: ['gap'] }));
+    const sp = isObj(scorecard) && Array.isArray(scorecard.pairs) ? scorecard.pairs : [];
+    for (const p of sp) {
+      if (!isObj(p)) continue;
+      const pair = str(p.pair), gap = num(p.diff), dir = p.dir === 'LONG' || p.dir === 'SHORT' ? p.dir : null;
+      if (!pair || gap === null || !dir) continue;
+      const have = out.find((x) => x.pair === pair);
+      if (have) have.from.push('scorecard');
+      else out.push({ pair, dir, gap, from: ['scorecard'] });
+    }
+    return out.sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  }
+  // COT is weekly (Friday): fresh under 7 days old.
+  function cotLine(positioning, today) {
+    const date = positioning?.cotDate;
+    return date && dayDiff(date, today) < 7 ? { fresh: true, date } : { fresh: false, text: 'COT due Fri' };
+  }
+  // VIX/VIX3M ratio and the high-yield spread's 4-week change, read as stress spreading, fading or mixed.
+  function stressRead(correlations, drivers) {
+    const r = isObj(correlations) && isObj(correlations.vol) && isObj(correlations.vol.term) ? correlations.vol.term.vixOverVix3m : null;
+    const rv = isObj(r) ? num(r.value) : null;
+    const ratio = rv !== null ? { value: rv, asOf: str(r.asOf) ?? '' } : null;
+    const h = isObj(drivers) && isObj(drivers.gold) ? drivers.gold.hySpread : null;
+    const hv = isObj(h) ? num(h.value) : null;
+    const hist = isObj(h) && Array.isArray(h.history) ? h.history : [];
+    const back = Array.isArray(hist[hist.length - 5]) ? num(hist[hist.length - 5][1]) : null;
+    const hy = hv !== null && back !== null ? { value: hv, chg4w: hv - back, asOf: str(h.asOf) ?? '' } : null;
+    if (!ratio && !hy) return { ratio, hy, word: 'no data yet' };
+    const spreading = (ratio && ratio.value >= 1) || (hy && hy.chg4w >= 0.5);
+    const fading = ratio && hy && ratio.value < 0.95 && hy.chg4w <= 0;
+    return { ratio, hy, word: spreading ? 'stress spreading' : fading ? 'stress fading' : 'mixed' };
+  }
+  // Priced-in 12-month move and week change for each active currency in the scorecard.
+  function pricedRows(scorecard) {
+    if (!isObj(scorecard) || !Array.isArray(scorecard.active)) return [];
+    const cur = isObj(scorecard.currencies) ? scorecard.currencies : {};
+    return scorecard.active.filter((c) => typeof c === 'string').map((ccy) => {
+      const c = cur[ccy];
+      return { ccy, priced12m: isObj(c) ? num(c.priced12m) : null, weekChange: isObj(c) ? num(c.weekChange) : null };
+    });
+  }
+
+  const DeskLogic = {
+    CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_DIR, BIAS_GAP,
+    convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText,
+    pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
+    linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;
+  else Object.assign(window, DeskLogic);
+})();

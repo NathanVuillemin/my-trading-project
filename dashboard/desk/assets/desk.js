@@ -30,9 +30,6 @@ const PAGES = [
   { id: 'playbook', href: 'playbook.html', label: 'Playbook', section: 'knowledge' },
   { id: 'technical', href: 'technical.html', label: 'Technical Setup', section: 'knowledge' },
 ];
-const CCYS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
-// Market-convention order: the higher-priority currency is the base of the pair.
-const PAIR_ORDER = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -152,7 +149,6 @@ async function loadLive(name, optional = false) {
 const REF_URL = `https://raw.githubusercontent.com/${GH.owner}/${GH.repo}/desk-live/live.json`;
 const QUOTES_URL = 'https://api.coinbase.com/v2/exchange-rates?currency=USD';
 const IS_LOCALHOST = ['localhost', '127.0.0.1'].includes(location.hostname);
-const ALL_PAIRS = PAIR_ORDER.flatMap((b, i) => PAIR_ORDER.slice(i + 1).map((q) => b + q));
 let prices = null;   // what pages read: { pairs, currencies, history, liveUsd, quoteTime, refAsOf, refStale }
 let refData = null, refLoadedAt = 0, quotes = null;
 
@@ -1330,40 +1326,6 @@ render.ideas = async (main) => {
 // entry keeps `legs`, both currencies' views at the time, so the page can flag when one of them has moved since.
 // Nathan, 2026-11-30. Separate from the Scorecard on purpose (Nathan, 2026-11-29).
 const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
-// The reasoning sections of a currency bias, in checklist order (keys of data/bias-checklist.json steps); 'week' is the watch field.
-const BIAS_SECTIONS = ['economy', 'bank', 'priced', 'drivers', 'positioning'];
-// The economy section is written under sub-headings (Nathan, 2026-12-02). Stored as entry.econ; sections.economy
-// keeps them joined into one text, so the rest of the desk reads it as before. 'other' = anything about the economy
-// the later sections do not cover (housing, trade, China...).
-const ECON_PARTS = [['growth', 'Growth'], ['labour', 'Labour'], ['inflation', 'Inflation'], ['other', 'Other']];
-const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
-const BIAS_GAP = 4;                                    // suggest a pair when its two currencies' scores differ by this much
-// Conviction is 1-5. The first entries used low / medium / high: read them as 2 / 3 / 4.
-const convNum = (c) => { const n = Number(c); return n >= 1 && n <= 5 ? Math.round(n) : ({ low: 2, medium: 3, high: 4 }[c] || 3); };
-const entryScore = (h) => (!h || !BIAS_DIR[h.direction] || h.direction === 'neutral' ? 0 : (h.direction === 'bullish' ? 1 : -1) * convNum(h.conviction));
-const ccyBias = (biases, ccy) => (biases || []).find((b) => b.group === 'currency' && b.instrument === ccy && b.history?.length);
-const ccyScore = (biases, ccy) => entryScore(ccyBias(biases, ccy)?.history[0]);
-const isMajorPair = (p) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
-// Pairs (market quoting, ALL_PAIRS) whose two currencies both have a bias and differ by BIAS_GAP or more, widest first.
-// A currency I have not written yet is not a view, so it never makes a suggestion.
-function pairSuggestions(biases) {
-  return ALL_PAIRS.filter((p) => ccyBias(biases, p.slice(0, 3)) && ccyBias(biases, p.slice(3))).map((pair) => {
-    const base = pair.slice(0, 3), quote = pair.slice(3), gap = ccyScore(biases, base) - ccyScore(biases, quote);
-    return { pair, base, quote, gap, dir: gap > 0 ? 'bullish' : 'bearish', conviction: Math.min(5, Math.round(Math.abs(gap) / 2)) };
-  }).filter((s) => Math.abs(s.gap) >= BIAS_GAP).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
-}
-// Has a currency view moved since the pair was confirmed, and do today's scores still point the pair's way?
-function pairDrift(biases, b) {
-  const h = b.history[0], pair = b.instrument;
-  if (!isMajorPair(pair)) return [];
-  const out = [], now = ccyScore(biases, pair.slice(0, 3)) - ccyScore(biases, pair.slice(3));
-  const moved = Object.values(h.legs || {}).filter((leg) => { const cur = ccyBias(biases, leg.ccy)?.history[0];
-    return cur ? cur.date !== leg.date || cur.direction !== leg.direction || convNum(cur.conviction) !== leg.conviction : !!leg.date; });
-  if (moved.length) out.push(`${moved.map((l) => l.ccy).join(' and ')} view changed since`);
-  const nowDir = now > 0 ? 'bullish' : now < 0 ? 'bearish' : 'neutral';
-  if (h.direction !== 'neutral' && (h.legs || nowDir !== 'neutral') && nowDir !== h.direction) out.push(`currencies now say ${nowDir}`);
-  return out;
-}
 // Strength ranking: one bar per currency from -5 (bearish) to +5 (bullish), strongest first.
 function ccyRankHtml(biases) {
   const rows = CCYS.map((c) => ({ c, s: ccyScore(biases, c), has: !!ccyBias(biases, c) })).sort((a, b) => b.s - a.s);
