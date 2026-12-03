@@ -5,7 +5,8 @@ import {
 } from '../lib/bias';
 import { isAuthError } from '../lib/store';
 import { fmtDate } from '../lib/dates';
-import { BiasView } from './BiasView';
+import { BiasView, Week } from './BiasView';
+import type { WeekStrip } from '../lib/week';
 import { ConnectGitHub } from './ConnectGitHub';
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
   canSave?: boolean;
   onConnected?(): void;
   onUpdate(): void;
+  /** This week's scorecard line for each currency; omitted: no strips. */
+  weeks?: { base: WeekStrip | null; quote: WeekStrip | null };
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -57,7 +60,7 @@ function Column({ ccy, biases, checklist }: { ccy: string; biases: Bias[]; check
   );
 }
 
-export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdate, canSave = true, onConnected = () => {} }: Props) {
+export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdate, weeks, canSave = true, onConnected = () => {} }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [authFail, setAuthFail] = useState(false);
@@ -91,6 +94,12 @@ export function PairView({ pair, biases, pairBias, checklist, onConfirm, onUpdat
         <Column ccy={base} biases={biases} checklist={checklist} />
         <Column ccy={quote} biases={biases} checklist={checklist} />
       </div>
+      {weeks && (
+        <div className="pair-weeks">
+          <Week week={weeks.base} ccy={base} />
+          <Week week={weeks.quote} ccy={quote} />
+        </div>
+      )}
       {drift.length > 0 && (
         <ul className="pair-drift">
           {drift.map((d) => (

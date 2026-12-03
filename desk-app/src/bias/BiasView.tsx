@@ -52,11 +52,12 @@ function Header({ ccy, e }: { ccy: string; e?: BiasEntry }) {
   );
 }
 
-function Week({ week }: { week: WeekStrip | null }) {
-  if (!week) return <p className="muted bias-week">No scorecard this week</p>;
+/** The scorecard line for one currency. `ccy` names it when two are shown together. */
+export function Week({ week, ccy }: { week: WeekStrip | null; ccy?: string }) {
+  if (!week) return <p className="muted bias-week">{ccy ? `${ccy}: no scorecard this week` : 'No scorecard this week'}</p>;
   return (
     <Link to="/book/scorecard" className="bias-week">
-      <strong>This week</strong> <span className="muted">(scorecard {fmtDate(week.monday)})</span>
+      <strong>This week</strong> <span className="muted">({ccy ? `${ccy} ` : ''}scorecard {fmtDate(week.monday)})</span>
       {week.line && <span className="bias-week-line">{week.line}</span>}
       {week.ifThens.map((t) => (
         <span key={t.date + t.text} className="bias-week-if">{`${fmtDate(t.date)}: ${t.text}`}</span>

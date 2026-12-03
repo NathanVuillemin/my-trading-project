@@ -57,13 +57,15 @@ export function BiasPage() {
   const isNew = item === 'new';
   const isPair = isMajorPair(item) && (!bias || bias.group === 'pair');
   const emptyChecklist: Checklist = { note: '', sentence: '', steps: [], currencies: {} };
-  // Mode belongs to one item: another item always starts in read mode, with no extra render.
-  const [picked, setPicked] = useState<{ item: string; mode: BiasMode }>({ item, mode: 'read' });
-  // Any item change lands in read mode, and coming back to an item never reopens its old form.
-  if (picked.item !== item) setPicked({ item, mode: 'read' });
-  const mode: BiasMode = picked.item === item ? picked.mode : 'read';
-  const setMode = (m: BiasMode) => setPicked({ item, mode: m });
+  // Mode belongs to one item: another item always starts in its default mode, with no extra render.
+  const [picked, setPicked] = useState<{ item: string; mode: BiasMode | null }>({ item, mode: null });
+  // Any item change drops the pick, and coming back to an item never reopens its old form.
+  if (picked.item !== item) setPicked({ item, mode: null });
   const ready = !main.loading && !!data.biases;
+  // Default: a currency with no bias opens onto the form, anything else onto the reading view.
+  const defaultMode: BiasMode = ready && !bias && CCYS.includes(item) ? 'write' : 'read';
+  const mode: BiasMode = (picked.item === item ? picked.mode : null) ?? defaultMode;
+  const setMode = (m: BiasMode) => setPicked({ item, mode: m });
   // An id that is no currency, no pair and no saved market: say so, never offer to write it.
   const unknown = ready && !bias && !isNew && !CCYS.includes(item) && !isMajorPair(item);
   const isCcy = CCYS.includes(item);
@@ -106,12 +108,30 @@ export function BiasPage() {
       <div className="bias-checklist">
         <button type="button" onClick={() => setMode('read')}>Back</button>
         {!data.checklist && <p className="muted">Checklist unavailable</p>}
-        {(data.checklist?.steps ?? []).map((s) => (
-          <div key={s.key} className="bias-section">
-            <h3>{s.title}</h3>
-            <p>{s.question}</p>
-          </div>
-        ))}
+        {(data.checklist?.steps ?? []).map((s) => {
+          const items = (isCcy && data.checklist?.currencies?.[item]?.[s.key]) || [];
+          return (
+            <div key={s.key} className="bias-section">
+              <h3>{s.title}</h3>
+              <p>{s.question}</p>
+              <p className="muted">{s.ask}</p>
+              {s.where?.length > 0 && (
+                <ul>
+                  {s.where.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              )}
+              {items.length > 0 && (
+                <ul>
+                  {items.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   else if (mode === 'write')
@@ -168,6 +188,7 @@ export function BiasPage() {
             onConfirm={confirmPair}
             canSave={canSave()}
             onConnected={() => redraw((n) => n + 1)}
+            weeks={{ base: weekStrip(data.scorecard, item.slice(0, 3)), quote: weekStrip(data.scorecard, item.slice(3)) }}
             onUpdate={() => setMode('write')}
           />
         ) : (

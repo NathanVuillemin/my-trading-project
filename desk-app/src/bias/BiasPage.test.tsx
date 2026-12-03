@@ -76,9 +76,17 @@ test('a neutral bias shows 0, not the no-bias dot', async () => {
   expect(await screen.findByRole('link', { name: 'EUR 0' })).toBeInTheDocument();
 });
 
-test('currency without a bias says so', async () => {
+test('currency without a bias opens straight onto the form with its checklist items', async () => {
+  serve();
+  at('/book/bias/NZD');
+  expect(await screen.findByRole('form', { name: 'Write bias for NZD' })).toBeInTheDocument();
+  expect(screen.getByText('CPI (quarterly)')).toBeInTheDocument();
+});
+
+test('cancelling the form on a currency without a bias says so', async () => {
   serve();
   at('/book/bias/EUR');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
   expect(await screen.findByText('No bias yet')).toBeInTheDocument();
 });
 
@@ -168,10 +176,20 @@ test('middle pane is the reading view with the This week strip from the scorecar
 test('currency with no bias can open the checklist', async () => {
   serve();
   at('/book/bias/EUR');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Checklist' }));
   expect(await screen.findByText('What is the economy saying?')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(await screen.findByText('No bias yet')).toBeInTheDocument();
+});
+
+test('checklist mode shows ask, where and this currency items per step', async () => {
+  serve();
+  at('/book/bias/USD');
+  fireEvent.click(await screen.findByRole('button', { name: 'Checklist' }));
+  expect(await screen.findByText(checklist.steps[0].ask)).toBeInTheDocument();
+  expect(screen.getByText(checklist.steps[0].where[0])).toBeInTheDocument();
+  expect(screen.getByText(checklist.currencies.USD.economy[0])).toBeInTheDocument();
 });
 
 test('legacy text-only entry renders and opens the checklist', async () => {
@@ -391,6 +409,12 @@ describe('pairs and other markets', () => {
     expect(screen.getByRole('region', { name: 'CHF view' })).toHaveTextContent('Franc weak.');
     expect(screen.getByText('gap +5')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'USDCHF suggested' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('a pair shows the This week strip for both currencies', async () => {
+    serve({ biases: pairState });
+    at('/book/bias/USDCHF');
+    expect(await screen.findAllByRole('link', { name: /This week/ })).toHaveLength(2);
   });
 
   test('the right pane of a pair shows the links and the latest prints of both currencies', async () => {
