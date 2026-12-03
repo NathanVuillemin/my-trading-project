@@ -1326,103 +1326,192 @@ render.ideas = async (main) => {
 // entry keeps `legs`, both currencies' views at the time, so the page can flag when one of them has moved since.
 // Nathan, 2026-11-30. Separate from the Scorecard on purpose (Nathan, 2026-11-29).
 const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
-// Strength ranking: one bar per currency from -5 (bearish) to +5 (bullish), strongest first.
-function ccyRankHtml(biases) {
-  const rows = CCYS.map((c) => ({ c, s: ccyScore(biases, c), has: !!ccyBias(biases, c) })).sort((a, b) => b.s - a.s);
-  const W = 220, M = W / 2, unit = (M - 4) / 5;
-  return `<div class="bias-rank">${rows.map(({ c, s, has }) => `<div class="bias-rank-row"><span class="ccy">${c}</span>
-    <svg width="${W}" height="14" viewBox="0 0 ${W} 14" role="img" aria-label="${c} ${s} of 5"><title>${c} ${s > 0 ? '+' : ''}${s} of 5</title>
-      <rect x="0" y="6" width="${W}" height="2" fill="var(--line)"/><line x1="${M}" x2="${M}" y1="0" y2="14" stroke="var(--faint)"/>
-      ${s ? `<rect x="${s > 0 ? M : M - Math.abs(s) * unit}" y="2" width="${Math.abs(s) * unit}" height="10" rx="2" fill="var(--${s > 0 ? 'bull' : 'bear'})" fill-opacity="0.85"/>` : ''}</svg>
-    <span class="num ${s > 0 ? 'up' : s < 0 ? 'down' : 'muted'}">${s > 0 ? '+' : ''}${s}</span>${has ? '' : '<span class="small faint">no bias</span>'}</div>`).join('')}
-    <div class="small faint">-5 bearish · 0 neutral or no bias · +5 bullish. Score = conviction, signed by direction.</div></div>`;
-}
-// Bias checklist (data/bias-checklist.json, by hand): click a currency on the Bias page to see the six steps of
-// building its bias and the data points that usually move it. Ticks live in this browser for the day only.
+// Bias checklist (data/bias-checklist.json, by hand): per step the title, the question, what to ask, where to look and
+// this currency's data points. Ticks live in this browser for the day only.
 const checkKey = (ccy) => `desk.biasCheck.${ccy}.${ymd()}`;
 const checkTicks = (ccy) => { try { return new Set(JSON.parse(localStorage.getItem(checkKey(ccy)) || '[]')); } catch { return new Set(); } };
 const checkSave = (ccy, set) => { try { localStorage.setItem(checkKey(ccy), JSON.stringify([...set])); } catch { /* storage blocked */ } };
 function biasChecklistHtml(cl, ccy, country, mc) {
-  const items = cl?.currencies?.[ccy];
-  if (!items) return '<div class="empty">No checklist for this currency yet (data/bias-checklist.json).</div>';
+  if (!cl?.steps) return '<div class="empty">No data yet (data/bias-checklist.json).</div>';
+  const items = cl.currencies?.[ccy] || {};
   const ticks = checkTicks(ccy), total = cl.steps.reduce((n, s) => n + (items[s.key] || []).length, 0);
   const m = mc?.auto, v = (e) => (e ? `${esc(e.name)} <b>${esc(e.value)}</b> <span class="faint">${esc(e.level)} · ${esc(e.dir)}</span>` : '');
   const now = m ? `<div class="small bias-check-now"><b>Market Context this week:</b> ${[v(m.inflation), v(m.growth), v(m.labour)].filter(Boolean).join(' · ')}${m.rates ? ` · policy ${esc(m.rates.policy)}, 2Y ${esc(m.rates.y2)} (${esc(m.rates.priced)})` : ''}</div>` : '';
-  return `<div class="bias-check" data-ccy="${ccy}">
-    <div class="bias-check-head"><b>${esc(ccy)} bias checklist</b>${country ? ` <span class="small muted">${esc(country.name)} · ${esc(country.bank)}</span> <a class="small" href="countries.html#${ccy}">country profile →</a>` : ''}
-      <span class="pill ${ticks.size >= total ? 'bull' : ticks.size ? 'warn' : 'flat'}">${ticks.size} of ${total}</span></div>${now}
-    <ol class="bias-steps">${cl.steps.map((s) => `<li><div><b>${esc(s.title)}</b>${s.link ? ` <a class="small" href="${esc(s.link)}">open →</a>` : ''}<div class="small muted">${esc(s.ask)}</div></div>
+  return `<div class="bias-check list" data-ccy="${esc(ccy)}">
+    <div class="bias-check-head"><b>${esc(ccy)} checklist</b>${country ? ` <span class="small muted">${esc(country.name)} · ${esc(country.bank)}</span> <a class="small" href="countries.html#${esc(ccy)}">country profile →</a>` : ''}
+      ${total ? `<span class="pill ${ticks.size >= total ? 'bull' : ticks.size ? 'warn' : 'flat'}">${ticks.size} of ${total}</span>` : ''}</div>${now}
+    <ol class="bias-steps">${cl.steps.map((s) => `<li><div><b>${esc(s.title)}</b>${s.link ? ` <a class="small" href="${esc(s.link)}">open →</a>` : ''}
+      ${s.question ? `<div>${esc(s.question)}</div>` : ''}<div class="small muted">${esc(s.ask)}</div>
+      ${s.where?.length ? `<details class="bias-where"><summary>Where to look</summary><ul>${s.where.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}</div>
       <ul class="checks">${(items[s.key] || []).map((t, i) => { const id = `${s.key}:${i}`;
         return `<li><input type="checkbox" data-tick="${esc(id)}" ${ticks.has(id) ? 'checked' : ''}><span class="grow">${esc(t)}</span></li>`; }).join('')}</ul></li>`).join('')}</ol>
-    <p class="small bias-watch"><b>Then write it as:</b> ${esc(cl.sentence)}</p></div>`;
+    ${cl.sentence ? `<p class="small bias-watch"><b>Then write it as:</b> ${esc(cl.sentence)}</p>` : ''}</div>`;
 }
-const V2_BIAS_URL = 'v2/#/book/bias';
+
+// The page has three panes: the left list (currencies, pairs, other markets), the middle view of the opened item, and
+// the right evidence (linked markets and the economy's latest prints). The item is in the hash: bias.html#USD, #EURUSD,
+// #<bias id>, #new. ?bias=<id> (links from other pages) opens that bias when there is no hash; no hash opens USD.
+const biasItemFromUrl = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* bad escape */ }
+  return h || new URLSearchParams(location.search).get('bias') || 'USD'; };
+// What an item name means: its saved bias, which kind it is, whether it is no market at all.
+function biasItem(biases, item) {
+  const bias = biases.find((b) => b.history?.length && (b.instrument === item || b.id === item)) || null;
+  const instrument = bias?.instrument || item;
+  const isCcy = CCYS.includes(instrument), isPair = isMajorPair(instrument) && (!bias || bias.group === 'pair');
+  return { bias, instrument, isCcy, isPair, isNew: item === 'new', unknown: !bias && item !== 'new' && !isCcy && !isMajorPair(item) };
+}
+const signedNum = (n) => (n > 0 ? `+${n}` : String(n));
+const scoreHtml = (s) => (s == null ? '<span class="faint">·</span>' : `<span class="num ${s > 0 ? 'up' : s < 0 ? 'down' : 'muted'}">${signedNum(s)}</span>`);
+function biasNavHtml(biases, sel) {
+  const row = (id, label, right) => `<a class="nav-row${sel === id ? ' on' : ''}" href="#${encodeURIComponent(id)}"${sel === id ? ' aria-current="page"' : ''}><span class="ccy">${esc(label)}</span>${right}</a>`;
+  const live = (b) => b.history?.length;
+  const confirmed = biases.filter((b) => b.group === 'pair' && live(b));
+  const suggested = pairSuggestions(biases).filter((s) => !confirmed.some((b) => b.instrument === s.pair));
+  const other = biases.filter((b) => (b.group === 'equity' || b.group === 'commodity') && live(b));
+  return `<nav class="bias-nav" aria-label="Bias items"><div class="nav-title">Currencies</div>
+    ${CCYS.map((c) => row(c, c, scoreHtml(ccyBias(biases, c) ? ccyScore(biases, c) : null))).join('')}
+    <div class="nav-title">Pairs</div>
+    ${confirmed.map((b) => row(b.instrument, b.instrument, scoreHtml(entryScore(b.history[0])))).join('')}
+    ${suggested.map((s) => row(s.pair, s.pair, '<span class="pill flat">suggested</span>')).join('')}
+    <div class="nav-title">Other</div>
+    ${other.map((b) => row(b.id, b.instrument, scoreHtml(entryScore(b.history[0])))).join('')}
+    ${row('new', '+ New', '')}</nav>`;
+}
+const capFirst = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const ageOf = (d) => Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 864e5);
+function biasHeadHtml(ccy, e) {
+  return `<header class="bias-head"><h2>${esc(ccy)}</h2>${e ? `<span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(capFirst(e.direction))}</span>
+    <span class="small muted">conviction ${convNum(e.conviction)}/5 · ${esc(e.timeframe)}</span>
+    <span class="pill ${ageOf(e.date) > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(e.date))} · ${viewAge(e.date)}</span>` : ''}</header>`;
+}
+// One section: its first sentence, opening to the full text.
+const biasRowHtml = (title, text) => `<details class="bias-row"><summary><span class="bias-row-title">${esc(title)}</span><span class="bias-row-sum">${esc(summaryLine(text))}</span></summary><p class="bias-text">${esc(text)}</p></details>`;
+// This week's scorecard line for one currency. ccy names it when two are shown together.
+function biasWeekHtml(week, ccy) {
+  if (!week) return `<p class="small faint bias-week">${ccy ? `${esc(ccy)}: no` : 'No'} scorecard this week</p>`;
+  return `<a class="bias-week" href="scorecard.html"><b>This week</b> <span class="small muted">(${ccy ? `${esc(ccy)} ` : ''}scorecard ${esc(fmtDate(week.monday))})</span>
+    ${week.line ? `<span class="bias-week-line">${esc(week.line)}</span>` : ''}${week.ifThens.map((t) => `<span class="small muted">${esc(fmtDate(t.date))}: ${esc(t.text)}</span>`).join('')}</a>`;
+}
+const historyLine = (e) => { const first = e.text || e.sections?.economy || Object.values(econOf(e)).find(Boolean) || ''; return first ? summaryLine(first) : ''; };
+// The opened item's reading view: header, a line per section, watch, buttons, history, week. `pre` goes under the header
+// (a pair's side-by-side views); week is left out for a pair, which shows both of its own.
+function biasViewHtml(bias, ccy, checklist, { week, pre = '', canCheck = false } = {}) {
+  const e = bias?.history?.[0];
+  const buttons = (extra) => `<div class="bias-actions"><button type="button" data-act="update">${e ? 'Update' : 'Write a bias'}</button>${canCheck ? '<button type="button" data-act="check">Checklist</button>' : ''}${extra}</div>`;
+  const weekHtml = week === undefined ? '' : biasWeekHtml(week);
+  if (!e) return `<div class="bias-view">${biasHeadHtml(ccy)}${pre}<p>No bias yet.</p>${buttons('')}${weekHtml}</div>`;
+  const title = (k) => (checklist?.steps || []).find((s) => s.key === k)?.title || capFirst(k), econ = econOf(e), earlier = bias.history.slice(1);
+  const hasSections = BIAS_SECTIONS.some((k) => (k === 'economy' ? ECON_PARTS.some(([p]) => econ[p]) : e.sections?.[k]));
+  const sections = BIAS_SECTIONS.map((k) => {
+    if (k === 'economy') { const parts = ECON_PARTS.filter(([p]) => econ[p]);
+      return parts.length ? `<div class="bias-section"><h3>${esc(title(k))}</h3>${parts.map(([p, l]) => biasRowHtml(l, econ[p])).join('')}</div>` : ''; }
+    return e.sections?.[k] ? `<div class="bias-section">${biasRowHtml(title(k), e.sections[k])}</div>` : '';
+  }).join('');
+  return `<div class="bias-view">${biasHeadHtml(ccy, e)}${pre}
+    ${hasSections ? sections : `<p class="bias-text">${esc(e.text)}</p>`}
+    ${e.notes ? `<div class="bias-section"><h3>Also</h3><p class="bias-text">${esc(e.notes)}</p></div>` : ''}
+    ${e.watch ? `<p class="bias-watch"><b>Watch:</b> ${esc(e.watch)}</p>` : ''}
+    ${buttons(`<button type="button" data-act="history" aria-expanded="false">History (${earlier.length})</button>`)}
+    <ul class="bias-history" hidden>${earlier.map((h) => `<li><span class="nowrap muted">${esc(fmtDate(h.date))}</span> <span class="pill ${BIAS_DIR[h.direction] || 'flat'}">${esc(capFirst(h.direction))}</span> <span class="small muted">${convNum(h.conviction)}/5</span> ${esc(historyLine(h))}</li>`).join('') || '<li class="faint">No earlier entries.</li>'}</ul>
+    ${weekHtml}</div>`;
+}
+// A pair: both currencies side by side, their week strips, drift warnings, the suggestion, then the pair's own view.
+function biasPairHtml(pair, biases, pairBias, checklist, weeks) {
+  const base = pair.slice(0, 3), quote = pair.slice(3), diff = ccyScore(biases, base) - ccyScore(biases, quote), gap = Math.abs(diff);
+  const title = (k) => (checklist?.steps || []).find((s) => s.key === k)?.title || capFirst(k);
+  const col = (c) => { const e = ccyBias(biases, c)?.history[0], econ = econOf(e);
+    const lines = [...ECON_PARTS.filter(([k]) => econ[k]).map(([k, l]) => [l, econ[k]]), ...BIAS_SECTIONS.filter((k) => k !== 'economy' && e?.sections?.[k]).map((k) => [title(k), e.sections[k]])];
+    if (!lines.length && e?.text) lines.push(['', e.text]);   // an entry written before sections existed
+    return `<section class="pair-col" aria-label="${c} view"><header class="bias-head"><h3>${c}</h3>${e ? `<span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(capFirst(e.direction))}</span>
+      <span class="small muted">conviction ${convNum(e.conviction)}/5 · ${esc(e.timeframe)}</span> <span class="small muted">written ${esc(fmtDate(e.date))}</span>` : ''}</header>
+      ${e ? lines.map(([l, t]) => `<p class="pair-line">${l ? `<b>${esc(l)}</b> ` : ''}${esc(summaryLine(t))}</p>`).join('') : '<p class="faint">No bias yet.</p>'}</section>`; };
+  const drift = pairBias ? pairDrift(biases, pairBias) : [], sug = pairBias ? null : pairSuggestions(biases).find((s) => s.pair === pair);
+  const pre = `<p><span class="pill flat">gap ${diff > 0 ? `+${diff}` : diff < 0 ? `-${gap}` : 0}</span> <span class="small muted">${base} score minus ${quote} score</span></p>
+    <div class="pair-cols">${col(base)}${col(quote)}</div>
+    <div class="pair-weeks">${biasWeekHtml(weeks.base, base)}${biasWeekHtml(weeks.quote, quote)}</div>
+    ${drift.length ? `<p>${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}</p>` : ''}
+    ${sug ? `<div class="pair-suggest"><p>Suggested: <span class="pill ${BIAS_DIR[sug.dir]}">${sug.dir === 'bullish' ? 'long' : 'short'}</span> conviction ${sug.conviction}/5 (the two views are ${gap} apart).</p>
+      <button type="button" data-act="confirm" data-pair="${pair}">Confirm as pair bias</button></div>` : ''}`;
+  return biasViewHtml(pairBias, pair, checklist, { pre });
+}
+// ---- right pane ----
+const linkValue = (v, kind) => (kind !== 'yield' && Math.abs(v) < 10 ? v.toFixed(4) : v.toFixed(2));
+const linkChange = (v, kind) => (v == null ? '' : `${v > 0 ? '+' : ''}${v.toFixed(2)}${kind === 'yield' ? '' : '%'}`);
+const linkSide = (label, last, kind) => (last ? `<span class="link-side">${esc(label)} <b>${linkValue(last.value, kind)}</b> ${linkChange(last.chg1d, kind)} <span class="faint">(${esc(fmtDate(last.asOf))})</span></span>` : `<span class="link-side">${esc(label)} <span class="faint">no value</span></span>`);
+// -1..1 bar: the usual range (p10 to p90) shaded, the 20-day reading as a dot (amber when it needs a look).
+function linkMeter(r, normal, warn) {
+  const x = (v) => ((Math.max(-1, Math.min(1, v)) + 1) / 2) * 200;
+  return `<svg class="meter" viewBox="0 0 200 14" role="img" aria-label="r ${r.toFixed(2)}, usual range ${normal.p10.toFixed(2)} to ${normal.p90.toFixed(2)}"><rect class="meter-track" x="0" y="5" width="200" height="4" rx="2"/>
+    <rect class="meter-band" x="${x(normal.p10)}" y="3" width="${x(normal.p90) - x(normal.p10)}" height="8" rx="2"/><line class="meter-zero" x1="100" x2="100" y1="1" y2="13"/>
+    <circle class="meter-dot${warn ? ' warn' : ''}" cx="${x(r)}" cy="7" r="5"/></svg>`;
+}
+const PRINT_KINDS = [['inflation', 'Inflation'], ['growth', 'Growth'], ['labour', 'Labour']];
+function printsHtml(ccy, label, reads) {
+  const p = reads?.currencies?.[ccy], rows = PRINT_KINDS.filter(([k]) => p?.[k]);
+  if (!rows.length) return '';
+  return `${label ? `<h3 class="bias-sub">${esc(label)}</h3>` : ''}<ul class="print-list">${rows.map(([k, name]) => { const x = p[k];
+    return `<li><b>${esc(x.series)}</b> <span class="muted">${esc(x.period)}</span><div>${esc(x.actual)} vs ${x.consensus == null ? 'no consensus' : `${esc(x.consensus)} expected`} · previous ${esc(x.previous)}</div>
+      <div class="small muted">${name} · released ${esc(fmtDate(x.released))}</div></li>`; }).join('')}</ul>`;
+}
+// ids: link ids from bias-checklist.json links[CCY], joined over both legs for a pair.
+function linkedMarketsHtml(ccys, ids, corr) {
+  if (!corr?.links) return panel('Markets that test this view', '<div class="empty">No data yet.</div>');
+  const byId = new Map(corr.links.map((l) => [l.id, l])), shown = [...new Set(ids)].map((id) => byId.get(id)).filter(Boolean);
+  const body = shown.length ? `<ul class="link-list">${shown.map((l) => { const st = linkStatus(l);
+    return `<li class="link-row"><div class="link-values">${linkSide(l.labelT, l.lastT, l.kindT)}${linkSide(l.labelD, l.lastD, l.kindD)}</div><p class="link-story small muted">${esc(l.story)}</p>
+      <div class="link-meter">${l.r20 ? linkMeter(l.r20.r, l.r20.normal, st.tone === 'warn') : ''}<span class="pill ${st.tone === 'warn' ? 'warn' : 'flat'}">${esc(st.word)}</span></div></li>`; }).join('')}</ul>`
+    : `<div class="empty">No linked markets for ${ccys.join(' and ')}.</div>`;
+  return panel('Markets that test this view', body, null, '', newestDate(shown));
+}
+function biasPrintsHtml(ccys, reads) {
+  const body = ccys.map((c) => printsHtml(c, ccys.length > 1 ? `${c} latest prints` : '', reads)).join('');
+  return panel(ccys.length > 1 ? 'Latest prints' : "This economy's latest prints", body || '<div class="empty">No data yet.</div>', null, '', reads?.updated);
+}
+
 render.bias = async (main) => {
-  const [biasData, book, index, checklist, countries] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true),
-    load('bias-checklist', true).catch(() => null), load('countries', true).catch(() => null)]);
-  let data = biasData || { biases: [] };
-  let checking = null;
-  const stepOf = (key) => (checklist?.steps || []).find((s) => s.key === key);
-  // This week's scorecard (same week the Today page uses), for the checklist's Market Context numbers.
+  const [biasData, book, index, checklist, countries, corr, reads] = await Promise.all([loadLive('biases', true), loadBook(), loadLive('scorecard-index', true),
+    ...['bias-checklist', 'countries', 'correlations', 'country-reads'].map((n) => load(n, true).catch(() => null))]);
+  const biases = biasData?.biases || [];
+  // This week's scorecard (same week the Today page uses): the "This week" strip and the checklist's Market Context numbers.
   const target = scMonday(), weeks = index?.weeks || [];
   const wk = weeks.find((w) => w.monday === target) || weeks.find((w) => w.monday < target) || null;
   const card = wk ? await loadLive(`scorecard-${wk.monday}`, true) : null;
-  const ageDays = (d) => Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 864e5);
+  let item = biasItemFromUrl(), mode = 'read';   // mode: 'read' | 'checklist' | 'write' (write is filled in by the writing change)
 
-  const legTxt = (l) => `${esc(l.ccy)} ${l.date ? `${esc(l.direction)} ${l.conviction}/5 (${esc(fmtDate(l.date))})` : 'no bias'}`;
-  const row = (b) => {
-    const [h, ...earlier] = b.history, age = ageDays(h.date);
-    const drift = b.group === 'pair' ? pairDrift(data.biases, b) : [];
-    const legs = b.group === 'pair' && isMajorPair(b.instrument) ? [b.instrument.slice(0, 3), b.instrument.slice(3)].map((c) => ({ c, cb: ccyBias(data.biases, c) })) : [];
-    const isCcy = b.group === 'currency';
-    return `<li><span class="grow">
-        ${isCcy ? ccyBtn(b.instrument) : `<span class="ccy">${esc(b.instrument)}</span>`} <span class="pill ${BIAS_DIR[h.direction] || 'flat'}">${esc(h.direction)}</span>
-        <span class="small muted">conviction ${convNum(h.conviction)}/5 · ${esc(h.timeframe)}</span>
-        <span class="pill ${age > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(h.date))} · ${viewAge(h.date)}</span>
-        ${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}
-        ${h.legs ? `<div class="small muted">Confirmed from ${legTxt(h.legs.base)} vs ${legTxt(h.legs.quote)}</div>` : ''}
-        ${h.sections ? `<dl class="bias-secs">${BIAS_SECTIONS.filter((k) => h.sections[k]).map((k) => `<dt>${esc(stepOf(k)?.title || k)}</dt>${k === 'economy' && h.econ
-          ? `<dd class="bias-econ-view">${ECON_PARTS.filter(([p]) => h.econ[p]).map(([p, l]) => `<div><b>${l}</b><div class="sc-view-text">${esc(h.econ[p])}</div></div>`).join('')}</dd>`
-          : `<dd class="sc-view-text">${esc(h.sections[k])}</dd>`}`).join('')}${h.notes ? `<dt>Also</dt><dd class="sc-view-text">${esc(h.notes)}</dd>` : ''}</dl>` : `<p class="sc-view-text">${esc(h.text)}</p>`}
-        ${h.watch ? `<p class="small bias-watch"><b>Watch:</b> ${esc(h.watch)}</p>` : ''}
-        ${legs.some((l) => l.cb) ? `<details class="small"><summary class="muted">${legs.map((l) => l.c).join(' and ')} views now</summary><ul class="list">${legs.map(({ c, cb }) => { const x = cb?.history[0];
-          return `<li><span class="ccy">${c}</span> ${x ? `<span class="pill ${BIAS_DIR[x.direction] || 'flat'}">${esc(x.direction)} ${convNum(x.conviction)}/5</span> <span class="grow">${esc(x.text)}${x.watch ? `<div class="faint">Watch: ${esc(x.watch)}</div>` : ''}</span>` : '<span class="faint">no bias yet</span>'}</li>`; }).join('')}</ul></details>` : ''}
-        ${earlier.length ? `<details class="small"><summary class="muted">earlier (${earlier.length})</summary><ul class="list">${earlier.map((e) => `<li><span class="nowrap muted">${esc(fmtDate(e.date))}</span> <span class="pill ${BIAS_DIR[e.direction] || 'flat'}">${esc(e.direction)}</span> <span class="grow">${esc(e.text)}${e.watch ? ` <span class="muted">· watch: ${esc(e.watch)}</span>` : ''} <span class="faint">${convNum(e.conviction)}/5 · ${esc(e.timeframe)}</span></span></li>`).join('')}</ul></details>` : ''}
-        ${bookLinksHtml('biasId', b.id, book)}
-        ${isCcy ? checkPanel(b.instrument) : ''}
-      </span></li>`;
+  const middleHtml = (it) => {
+    if (!biasData) return '<p class="empty">No data yet: could not load biases.</p>';
+    if (it.unknown) return '<p>No market with that name. <a href="#USD">Back to USD</a></p>';
+    if (it.isNew) return '<p class="muted">Adding a new market comes with writing.</p>';
+    if (mode === 'checklist') return `<p><button type="button" data-act="back">Back</button></p>${biasChecklistHtml(checklist, it.instrument, (countries?.countries || []).find((x) => x.code === it.instrument), card?.currencies?.[it.instrument])}`;
+    if (mode === 'write') return '<p><button type="button" data-act="back">Back</button></p><p class="muted">Writing a bias comes next.</p>';
+    const view = it.isPair ? biasPairHtml(it.instrument, biases, it.bias, checklist, { base: weekStrip(card, it.instrument.slice(0, 3)), quote: weekStrip(card, it.instrument.slice(3)) })
+      : biasViewHtml(it.bias, it.instrument, checklist, { week: it.isCcy ? weekStrip(card, it.instrument) : undefined, canCheck: it.isCcy });
+    return view + (it.bias ? bookLinksHtml('biasId', it.bias.id, book) : '');
   };
-  // The currency name opens and closes its checklist, one at a time.
-  const ccyBtn = (c) => `<button class="ccy ccy-btn ${checking === c ? 'on' : ''}" data-act="check" data-ccy="${c}" title="Bias checklist for ${c}">${c} ${checking === c ? '▾' : '▸'}</button>`;
-  const checkPanel = (c) => (checking === c ? biasChecklistHtml(checklist, c, (countries?.countries || []).find((x) => x.code === c), card?.currencies?.[c]) : '');
-  const blank = (c) => `<li><span class="grow">${ccyBtn(c)} <span class="small faint">No bias yet.</span>${checkPanel(c)}</span></li>`;
-  const sugHtml = () => {
-    const have = new Set(data.biases.filter((b) => b.group === 'pair' && b.history?.length).map((b) => b.instrument));
-    const list = pairSuggestions(data.biases).filter((s) => !have.has(s.pair));
-    const sc = (c) => { const s = ccyScore(data.biases, c); return `${c} ${s > 0 ? '+' : ''}${s}`; };
-    return list.length ? `<div class="small muted" style="margin-bottom:6px">Suggested from my currency scores (gap of ${BIAS_GAP} or more). Pair biases are confirmed in desk v2.</div><ul class="list">${list.map((s) => `<li>
-        <span class="ccy">${s.pair}</span> <span class="pill ${BIAS_DIR[s.dir]}">${s.dir === 'bullish' ? 'long' : 'short'}</span>
-        <span class="grow small muted">${sc(s.base)} vs ${sc(s.quote)} · gap ${Math.abs(s.gap)} · conviction ${s.conviction}/5</span></li>`).join('')}</ul>`
-      : `<div class="empty">No new pair with a gap of ${BIAS_GAP} or more between my currency scores.</div>`;
+  const sideHtml = (it) => {
+    if (!biasData || it.unknown || it.isNew) return '';
+    const ccys = it.isPair ? [it.instrument.slice(0, 3), it.instrument.slice(3)] : it.isCcy ? [it.instrument] : [];
+    const links = linkedMarketsHtml(ccys.length ? ccys : [it.instrument], ccys.flatMap((c) => checklist?.links?.[c] || []), corr);
+    return ccys.length ? links + biasPrintsHtml(ccys, reads) : links;
   };
   const draw = () => {
-    const live = (g) => data.biases.filter((b) => b.group === g && b.history?.length).sort((a, b) => (a.history[0].date < b.history[0].date ? 1 : -1));
-    const pairs = live('pair');
-    main.innerHTML = head('Bias', 'FX: one bias per currency, then the desk ranks them and suggests the pairs. Each update is dated and the earlier ones are kept. Amber = not updated for over a week.') +
-      `<div class="note">Bias is now written in desk v2. This page is read-only. <a href="${V2_BIAS_URL}/${CCYS[0]}">Open bias in desk v2 →</a></div>` +
-      panel('Currencies', `<div class="small muted" style="margin-bottom:6px">Click a currency for its bias checklist: the steps and the data points that move it.</div><ul class="list">${CCYS.map((c) => { const b = ccyBias(data.biases, c); return b ? row(b) : blank(c); }).join('')}</ul>`) +
-      panel('Strength ranking', ccyRankHtml(data.biases)) +
-      panel('Combined pairs', `${sugHtml()}${pairs.length ? `<h3 class="bias-sub">My pair biases</h3><ul class="list">${pairs.map(row).join('')}</ul>` : ''}`) +
-      BIAS_GROUPS.filter(([g]) => g !== 'pair').map(([g, label]) => {
-        const list = live(g);
-        return panel(label, list.length ? `<ul class="list">${list.map(row).join('')}</ul>` : '<div class="empty">No bias yet.</div>');
-      }).join('');
+    const it = biasItem(biases, item);
+    const sel = it.bias && (it.bias.group === 'equity' || it.bias.group === 'commodity') ? it.bias.id : it.instrument;
+    main.innerHTML = head('Bias', 'One view per market: FX per currency, then the desk ranks them and suggests the pairs. Each update is dated and the earlier ones are kept. Amber = not updated for over a week.') +
+      `<div class="bias-page">${biasNavHtml(biases, it.unknown ? item : sel)}<div class="bias-mid">${middleHtml(it)}</div><aside class="bias-side">${sideHtml(it)}</aside></div>`;
   };
 
+  window.addEventListener('hashchange', () => { item = biasItemFromUrl(); mode = 'read'; draw(); window.scrollTo(0, 0); });
   main.addEventListener('click', (ev) => {
-    const b = ev.target.closest('button[data-act="check"]'); if (!b) return;
-    ev.preventDefault();
-    checking = checking === b.dataset.ccy ? null : b.dataset.ccy; draw();
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'history') {
+      const ul = b.parentElement.nextElementSibling, open = ul.hidden;
+      ul.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    } else if (act === 'update') { mode = 'write'; draw(); }
+    else if (act === 'check') { mode = 'checklist'; draw(); }
+    else if (act === 'back') { mode = 'read'; draw(); }
+    // act 'confirm' (a suggested pair) is wired up with writing.
   });
   // Ticking a line saves it for today and updates the count without redrawing the page.
   main.addEventListener('change', (ev) => {
