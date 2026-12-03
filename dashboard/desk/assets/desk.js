@@ -1330,27 +1330,19 @@ render.ideas = async (main) => {
 // entry keeps `legs`, both currencies' views at the time, so the page can flag when one of them has moved since.
 // Nathan, 2026-11-30. Separate from the Scorecard on purpose (Nathan, 2026-11-29).
 const BIAS_GROUPS = [['pair', 'Currency pairs'], ['equity', 'Equities'], ['commodity', 'Commodities']];
-const BIAS_FORM_GROUPS = [['currency', 'Currency'], ...BIAS_GROUPS];
 // The reasoning sections of a currency bias, in checklist order (keys of data/bias-checklist.json steps); 'week' is the watch field.
 const BIAS_SECTIONS = ['economy', 'bank', 'priced', 'drivers', 'positioning'];
 // The economy section is written under sub-headings (Nathan, 2026-12-02). Stored as entry.econ; sections.economy
 // keeps them joined into one text, so the rest of the desk reads it as before. 'other' = anything about the economy
 // the later sections do not cover (housing, trade, China...).
 const ECON_PARTS = [['growth', 'Growth'], ['labour', 'Labour'], ['inflation', 'Inflation'], ['other', 'Other']];
-const econText = (p) => ECON_PARTS.filter(([k]) => p?.[k]).map(([k, l]) => `${l}: ${p[k]}`).join('\n');
-// An entry written before the sub-headings has its economy text under Other, so nothing is lost.
-const econOf = (h) => h?.econ || (h?.sections?.economy ? { other: h.sections.economy } : {});
-const readEcon = (f) => Object.fromEntries(ECON_PARTS.map(([k]) => [k, f.querySelector(`[name="econ-${k}"]`)?.value.trim() || '']).filter(([, v]) => v));
 const BIAS_DIR = { bullish: 'bull', bearish: 'bear', neutral: 'flat' };
 const BIAS_GAP = 4;                                    // suggest a pair when its two currencies' scores differ by this much
-const TIMEFRAMES = ['days', 'weeks', 'months'];
 // Conviction is 1-5. The first entries used low / medium / high: read them as 2 / 3 / 4.
 const convNum = (c) => { const n = Number(c); return n >= 1 && n <= 5 ? Math.round(n) : ({ low: 2, medium: 3, high: 4 }[c] || 3); };
 const entryScore = (h) => (!h || !BIAS_DIR[h.direction] || h.direction === 'neutral' ? 0 : (h.direction === 'bullish' ? 1 : -1) * convNum(h.conviction));
 const ccyBias = (biases, ccy) => (biases || []).find((b) => b.group === 'currency' && b.instrument === ccy && b.history?.length);
 const ccyScore = (biases, ccy) => entryScore(ccyBias(biases, ccy)?.history[0]);
-const legOf = (biases, ccy) => { const h = ccyBias(biases, ccy)?.history[0];
-  return h ? { ccy, direction: h.direction, conviction: convNum(h.conviction), date: h.date, timeframe: h.timeframe } : { ccy, direction: 'neutral', conviction: 0, date: null }; };
 const isMajorPair = (p) => p.length === 6 && CCYS.includes(p.slice(0, 3)) && CCYS.includes(p.slice(3));
 // Pairs (market quoting, ALL_PAIRS) whose two currencies both have a bias and differ by BIAS_GAP or more, widest first.
 // A currency I have not written yet is not a view, so it never makes a suggestion.
@@ -1371,14 +1363,6 @@ function pairDrift(biases, b) {
   const nowDir = now > 0 ? 'bullish' : now < 0 ? 'bearish' : 'neutral';
   if (h.direction !== 'neutral' && (h.legs || nowDir !== 'neutral') && nowDir !== h.direction) out.push(`currencies now say ${nowDir}`);
   return out;
-}
-// Upsert by instrument, so an instrument that already has a bias is updated instead of duplicated;
-// a same-day entry replaces that day's, a later day is added on top.
-function upsertBias(d, instrument, group, entry) {
-  const list = d?.biases || [], old = list.find((x) => x.instrument === instrument);
-  const item = old ? { ...old, group, history: [entry, ...(old.history || []).filter((e) => e.date !== entry.date)] }
-    : { id: `b-${Date.now().toString(36)}`, instrument, group, history: [entry] };
-  return { ...(d || {}), biases: [...list.filter((x) => x.instrument !== instrument), item] };
 }
 // Strength ranking: one bar per currency from -5 (bearish) to +5 (bullish), strongest first.
 function ccyRankHtml(biases) {
@@ -1416,6 +1400,7 @@ render.bias = async (main) => {
     load('bias-checklist', true).catch(() => null), load('countries', true).catch(() => null)]);
   let data = biasData || { biases: [] };
   let checking = null;
+  const stepOf = (key) => (checklist?.steps || []).find((s) => s.key === key);
   // This week's scorecard (same week the Today page uses), for the checklist's Market Context numbers.
   const target = scMonday(), weeks = index?.weeks || [];
   const wk = weeks.find((w) => w.monday === target) || weeks.find((w) => w.monday < target) || null;
