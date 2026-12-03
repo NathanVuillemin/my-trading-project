@@ -15,7 +15,6 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/book/bias/USD" replace />} />
-      
       <Route path="/book/bias" element={<Navigate to="/book/bias/USD" replace />} />
       <Route path="/book/bias/:item" element={<BiasPage />} />
       <Route path="/markets" element={<Navigate to="/markets/regime" replace />} />
