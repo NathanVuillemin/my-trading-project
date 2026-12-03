@@ -41,7 +41,7 @@ export const SECTIONS: Section[] = [
 
 /** Where the top bar link for a section goes. */
 export const sectionPath = (s: Section): string =>
-  s.id === 'book' ? '/book/bias/USD' : `/${s.id}/${s.pages[0].id}`;
+  s.id === 'book' ? '/book/bias/USD' : s.id === 'today' ? '/today' : `/${s.id}/${s.pages[0].id}`;
 
 export const pagePath = (s: Section, p: Page): string =>
-  s.id === 'book' && p.id === 'bias' ? '/book/bias/USD' : `/${s.id}/${p.id}`;
+  s.id === 'today' ? '/today' : s.id === 'book' && p.id === 'bias' ? '/book/bias/USD' : `/${s.id}/${p.id}`;

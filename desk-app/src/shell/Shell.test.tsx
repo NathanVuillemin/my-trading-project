@@ -64,3 +64,10 @@ test('navItems render under the active page and children fill the panes', () => 
   expect(links.slice(0, 2)).toEqual(['Bias', 'USD item']);
   expect(screen.getByText('pane body')).toBeInTheDocument();
 });
+
+test("today lives at /today: active in top bar and left nav, links to index.html", () => {
+  at("/today");
+  expect(within(screen.getByRole("banner")).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  expect(within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Open it in the current desk" })).toHaveAttribute("href", "../index.html");
+});
