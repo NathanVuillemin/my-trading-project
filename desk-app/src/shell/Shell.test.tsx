@@ -4,6 +4,7 @@ import { App } from '../App';
 import { vi } from 'vitest';
 import { Shell } from './Shell';
 
+vi.mock('../lib/prices', async (orig) => ({ ...(await orig<typeof import('../lib/prices')>()), loadPrices: vi.fn(async () => null) }));
 vi.mock('../lib/store', async (orig) => ({ ...(await orig<typeof import('../lib/store')>()), loadLive: vi.fn(async () => null) }));
 
 const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
@@ -33,12 +34,10 @@ test('clicking Markets opens regime', () => {
   expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('root redirects to the USD bias', async () => {
+test('root redirects to Today', async () => {
   at('/');
-  expect(screen.getByRole('link', { name: 'Bias' })).toHaveAttribute('aria-current', 'page');
+  expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
   expect(await screen.findByText('Could not load biases')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'USD' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'USD' })).toHaveAttribute('aria-current', 'page');
 });
 
 test('book left nav lists seven pages in order', async () => {
@@ -71,9 +70,9 @@ test('navItems render under the active page and children fill the panes', () => 
   expect(screen.getByText('pane body')).toBeInTheDocument();
 });
 
-test("today lives at /today: active in top bar and left nav, links to index.html", () => {
+test("today lives at /today: active in top bar and left nav", async () => {
   at("/today");
   expect(within(screen.getByRole("banner")).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
   expect(within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "Open it in the current desk" })).toHaveAttribute("href", "../index.html");
+  await screen.findByText("Could not load biases");
 });

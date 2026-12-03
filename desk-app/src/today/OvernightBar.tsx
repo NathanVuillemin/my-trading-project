@@ -61,7 +61,7 @@ export function OvernightBar({
   return (
     <section className="overnight">
       <button type="button" className="overnight-line" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {`${n} ${n === 1 ? 'release' : 'releases'} since ${weekday(since)}, ${ov.touching} touch my biases · News brief`}
+        {`${reads ? `${n} ${n === 1 ? 'release' : 'releases'} since ${weekday(since)}, ${ov.touching} touch my biases` : 'No data yet on releases'} · News brief`}
       </button>
       {open ? (
         <div className="overnight-detail">

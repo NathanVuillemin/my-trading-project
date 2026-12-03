@@ -1,3 +1,5 @@
+import { mondayOf, ymd } from './dates';
+
 export type WeekStrip = { monday: string; line: string; ifThens: { date: string; text: string }[] };
 
 type Theme = { level?: string; dir?: string };
@@ -35,4 +37,10 @@ export const weekStrip = (scorecard: unknown, ccy: string): WeekStrip | null => 
     .filter((e) => e.currency === ccy && e.ifThen && e.date && e.date >= sc.monday! && e.date <= end)
     .map((e) => ({ date: e.date!, text: e.event ? `${e.event}: ${e.ifThen}` : e.ifThen! }));
   return { monday: sc.monday, line: parts.join(' '), ifThens };
+};
+
+/** As v1: the week of today, weekends rolling forward to the coming Monday; else the newest week on or before it. */
+export const currentMonday = (idx: { weeks?: { monday: string }[] } | null, today = ymd()): string | undefined => {
+  const target = mondayOf(today);
+  return idx?.weeks?.map((w) => w.monday).filter((m) => m <= target).sort().pop();
 };

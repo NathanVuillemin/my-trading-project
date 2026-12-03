@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { BiasPage } from './bias/BiasPage';
+import { TodayPage } from './today/TodayPage';
 import { Placeholder } from './shell/Placeholder';
 import { Shell } from './shell/Shell';
 import { SECTIONS } from './shell/nav';
@@ -14,7 +15,8 @@ function PlaceholderRoute() {
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/book/bias/USD" replace />} />
+      <Route path="/" element={<Navigate to="/today" replace />} />
+      <Route path="/today" element={<TodayPage />} />
       <Route path="/book/bias" element={<Navigate to="/book/bias/USD" replace />} />
       <Route path="/book/bias/:item" element={<BiasPage />} />
       <Route path="/markets" element={<Navigate to="/markets/regime" replace />} />

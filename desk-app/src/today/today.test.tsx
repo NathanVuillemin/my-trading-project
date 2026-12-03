@@ -77,3 +77,10 @@ test('flags: not holding amber with detail, no bias text, old age amber', () => 
   expect(screen.getByText('9 days old')).toHaveClass('warn');
   expect(screen.getByText('no bias yet')).toBeInTheDocument();
 });
+
+test('missing reads: collapsed line says No data yet, not zero releases', () => {
+  bar({ overnight: overnight(null, biases, since), reads: null });
+  const line = screen.getByRole('button');
+  expect(line).toHaveTextContent('No data yet');
+  expect(line).not.toHaveTextContent('0 releases');
+});
