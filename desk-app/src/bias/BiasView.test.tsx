@@ -101,3 +101,9 @@ test('no scorecard: muted note, no link', () => {
   expect(screen.getByText('No scorecard this week')).toBeInTheDocument();
   expect(screen.queryByRole('link')).toBeNull();
 });
+
+test('sections present but empty: falls back to the entry text', () => {
+  const e = { ...usd.history[0], sections: {}, econ: {}, text: 'Fallback body.' };
+  setup({ bias: { ...usd, history: [e] } as Bias });
+  expect(screen.getByText('Fallback body.')).toBeInTheDocument();
+});

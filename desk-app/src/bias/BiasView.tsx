@@ -84,12 +84,12 @@ export function BiasView({ bias, ccy, checklist, week, onUpdate, onChecklist }: 
   const title = (key: string) => checklist.steps.find((s) => s.key === key)?.title ?? cap(key);
   const econ = econOf(e);
   const earlier = bias!.history.slice(1);
-  const hasSections = !!e.sections || !!e.econ;
+  const sectionRows = BIAS_SECTIONS.some((k) => (k === 'economy' ? ECON_PARTS.some(([p]) => econ[p]) : e.sections?.[k]));
 
   return (
     <div className="bias-view">
       <Header ccy={ccy} e={e} />
-      {hasSections ? (
+      {sectionRows ? (
         BIAS_SECTIONS.map((key) => {
           if (key === 'economy') {
             const parts = ECON_PARTS.filter(([k]) => econ[k]);
@@ -132,8 +132,8 @@ export function BiasView({ bias, ccy, checklist, week, onUpdate, onChecklist }: 
       </div>
       {showHistory && (
         <ul className="bias-history">
-          {earlier.map((h) => (
-            <li key={h.date} data-testid="history-entry">
+          {earlier.map((h, i) => (
+            <li key={`${i}-${h.date}`} data-testid="history-entry">
               <span>{fmtDate(h.date)}</span> <span className={`pill ${h.direction}`}>{cap(h.direction)}</span>{' '}
               <span className="muted">{`${convNum(h.conviction)}/5`}</span> {historySummary(h)}
             </li>

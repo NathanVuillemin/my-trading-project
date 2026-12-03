@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Shell } from '../shell/Shell';
 import { ymd } from '../lib/dates';
@@ -42,17 +42,21 @@ export function BiasPage() {
   };
   const list: Bias[] = data.biases?.biases ?? [];
   const bias = list.find((b) => b.instrument === item) ?? null;
-  const [mode, setMode] = useState<BiasMode>('read');
-  useEffect(() => setMode('read'), [item]);
+  // Mode belongs to one item: another item always starts in read mode, with no extra render.
+  const [picked, setPicked] = useState<{ item: string; mode: BiasMode }>({ item, mode: 'read' });
+  const mode: BiasMode = picked.item === item ? picked.mode : 'read';
+  const setMode = (m: BiasMode) => setPicked({ item, mode: m });
+  const ready = !main.loading && !!data.biases;
 
   let middle;
   if (main.loading) middle = <p>Loading…</p>;
-  else if (!data.biases || !data.checklist) middle = <p>Could not load biases{main.error ? `: ${main.error}` : ''}</p>;
+  else if (!data.biases) middle = <p>Could not load biases{main.error ? `: ${main.error}` : ''}</p>;
   else if (mode === 'checklist')
     middle = (
       <div className="bias-checklist">
         <button type="button" onClick={() => setMode('read')}>Back</button>
-        {data.checklist.steps.map((s) => (
+        {!data.checklist && <p className="muted">Checklist unavailable</p>}
+        {(data.checklist?.steps ?? []).map((s) => (
           <div key={s.key} className="bias-section">
             <h3>{s.title}</h3>
             <p>{s.question}</p>
@@ -72,7 +76,7 @@ export function BiasPage() {
       <BiasView
         bias={bias}
         ccy={item}
-        checklist={data.checklist}
+        checklist={data.checklist ?? { note: '', sentence: '', steps: [], currencies: {} }}
         week={weekStrip(data.scorecard, item)}
         onUpdate={() => setMode('write')}
         onChecklist={() => setMode('checklist')}
@@ -80,9 +84,9 @@ export function BiasPage() {
     );
 
   return (
-    <Shell navItems={<BiasNavItems biases={list} loaded={!main.loading && !!data.biases} selected={item} />}>
+    <Shell navItems={<BiasNavItems biases={list} loaded={ready} selected={item} />}>
       <section className="pane" aria-label="Bias">
-        {main.loading || !data.biases || !data.checklist ? <h2>{item}</h2> : null}
+        {!ready || mode !== 'read' ? <h2>{item}</h2> : null}
         {middle}
       </section>
       <aside className="pane" aria-label="Linked markets">

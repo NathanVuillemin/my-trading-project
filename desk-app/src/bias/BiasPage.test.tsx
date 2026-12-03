@@ -146,3 +146,23 @@ test('legacy text-only entry renders and opens the checklist', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Checklist' }));
   expect(await screen.findByText('What is the economy saying?')).toBeInTheDocument();
 });
+
+test('a failed bias-checklist load still shows the bias, nav scores, and a checklist notice', async () => {
+  serve({ 'bias-checklist': new Error('boom') });
+  at('/book/bias/USD');
+  expect(await screen.findByText(/^conviction \d\/5 · /)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'USD +3' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Checklist' }));
+  expect(await screen.findByText('Checklist unavailable')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'USD' })).toBeInTheDocument();
+});
+
+test('switching item returns to read mode', async () => {
+  serve();
+  at('/book/bias/USD');
+  fireEvent.click(await screen.findByRole('button', { name: 'Checklist' }));
+  expect(await screen.findByText('What is the economy saying?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'JPY +4' }));
+  expect(await screen.findByRole('button', { name: 'Checklist' })).toBeInTheDocument();
+  expect(screen.queryByText('What is the economy saying?')).toBeNull();
+});
