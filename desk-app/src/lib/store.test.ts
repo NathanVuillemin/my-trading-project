@@ -9,25 +9,10 @@ const res = (status: number, body: unknown = {}) =>
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 const ghFile = (data: unknown, sha = 'sha1') => res(200, { content: b64(JSON.stringify(data)), sha });
 
-// Node 26's built-in localStorage global is unusable without a file and shadows jsdom's, so use in-memory ones.
-const memStorage = (): Storage => {
-  const m = new Map<string, string>();
-  return {
-    get length() { return m.size; },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-};
-
 beforeEach(async () => {
   vi.resetModules();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('localStorage', memStorage());
-  vi.stubGlobal('sessionStorage', memStorage());
   store = await import('./store');
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -83,6 +68,7 @@ describe('update (GitHub)', () => {
     expect(body.sha).toBe('s2');
     expect(body.branch).toBe('main');
     expect(body.message).toBe('m');
+    expect(store.b64decode(body.content)).toBe(JSON.stringify({ n: 12 }, null, 2) + '\n');
     expect(put[0]).toBe('https://api.github.com/repos/NathanVuillemin/my-trading-project/contents/dashboard/desk/data/biases.json');
   });
 
@@ -109,6 +95,29 @@ describe('update (GitHub)', () => {
     expect('sha' in JSON.parse(fetchMock.mock.calls[1][1].body)).toBe(false);
   });
 
+  it('treats 422 as a conflict and retries', async () => {
+    fetchMock
+      .mockResolvedValueOnce(ghFile({ n: 1 }))
+      .mockResolvedValueOnce(res(422))
+      .mockResolvedValueOnce(ghFile({ n: 1 }))
+      .mockResolvedValueOnce(res(200, { commit: { sha: 'abcdef123' } }));
+    const out = await store.update('biases', (d) => d, 'm');
+    expect(out.commit).toBe('abcdef1');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('gives 401 the token hint', async () => {
+    fetchMock.mockResolvedValueOnce(ghFile({})).mockResolvedValueOnce(res(401));
+    await expect(store.update('biases', (d) => d, 'm')).rejects.toThrow(
+      'GitHub save: HTTP 401 (token missing or lacks Contents write on this repo)',
+    );
+  });
+
+  it('rejects when fetch rejects (offline)', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(store.update('biases', (d) => d, 'm')).rejects.toThrow('Failed to fetch');
+  });
+
   it('updates the live cache after a save', async () => {
     fetchMock.mockResolvedValueOnce(ghFile({ n: 1 })).mockResolvedValueOnce(res(200, { commit: { sha: 'abcdef123' } }));
     await store.update('biases', () => ({ n: 2 }), 'm');
@@ -132,6 +141,22 @@ describe('loadLive', () => {
     fetchMock.mockResolvedValueOnce(res(200, { from: 'raw' }));
     expect(await store.loadLive('biases')).toEqual({ from: 'raw' });
   });
+
+  it('with a token reads the GitHub API first', async () => {
+    store.token.set('tok');
+    fetchMock.mockResolvedValueOnce(ghFile({ from: 'api' }));
+    expect(await store.loadLive('biases')).toEqual({ from: 'api' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/^https:\/\/api\.github\.com\/repos\/NathanVuillemin\/my-trading-project\/contents\/dashboard\/desk\/data\/biases\.json\?ref=main&t=\d+$/);
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
+  });
+
+  it('refetches after a failed load instead of caching the rejection', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('raw down')).mockResolvedValueOnce(res(500));
+    await expect(store.loadLive('biases')).rejects.toThrow('data/biases.json: HTTP 500');
+    fetchMock.mockResolvedValueOnce(res(200, { n: 1 }));
+    expect(await store.loadLive('biases')).toEqual({ n: 1 });
+  });
 });
 
 describe('loadDeployed', () => {
@@ -140,11 +165,19 @@ describe('loadDeployed', () => {
     expect(await store.loadDeployed('a', true)).toBeNull();
     await expect(store.loadDeployed('b')).rejects.toThrow('data/b.json: HTTP 404');
   });
+
+  it('refetches after a failed load instead of caching the rejection', async () => {
+    fetchMock.mockResolvedValueOnce(res(500));
+    await expect(store.loadDeployed('c')).rejects.toThrow('HTTP 500');
+    fetchMock.mockResolvedValueOnce(res(200, { ok: 1 }));
+    expect(await store.loadDeployed('c')).toEqual({ ok: 1 });
+  });
 });
 
 describe('UTF-8 round trip', () => {
   it('text with "é" and "–" survives encode/decode', () => {
     const s = 'café – résumé';
     expect(store.b64decode(store.b64encode(s))).toBe(s);
+    expect(store.b64encode('é')).toBe('w6k=');
   });
 });

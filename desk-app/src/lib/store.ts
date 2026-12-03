@@ -1,13 +1,25 @@
 // Typed port of the save layer in dashboard/desk/assets/desk.js. Browser keys are shared with v1 and must
 // not change: desk.gh.token (localStorage), desk.store (sessionStorage), desk.local.<name> (localStorage).
 
-export const GH = { owner: 'NathanVuillemin', repo: 'my-trading-project', branch: 'main', dir: 'dashboard/desk/data' };
+export const GH = { owner: 'NathanVuillemin', repo: 'my-trading-project', branch: 'main', dir: 'dashboard/desk/data' } as const;
 
 const STORE_KEY = 'desk.store';
 const TOKEN_KEY = 'desk.gh.token';
 const localKey = (name: string) => `desk.local.${name}`;
 
 const cache: Record<string, Promise<unknown>> = {};
+
+// Cache a load promise, but drop it if it rejects so a later reload() refetches.
+function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
+  if (!cache[key]) {
+    const p = make();
+    cache[key] = p;
+    p.catch(() => {
+      if (cache[key] === p) delete cache[key];
+    });
+  }
+  return cache[key] as Promise<T>;
+}
 
 // Local test mode: `?store=local` keeps every save in this browser; `?store=github` switches back.
 export function applyStoreParam(search: string): void {
@@ -67,16 +79,15 @@ export const b64encode = (s: string): string => {
 
 // The copy deployed with the site (v2 lives one folder below dashboard/desk/).
 export function loadDeployed<T>(name: string, optional = false): Promise<T | null> {
-  if (!cache[name]) {
-    cache[name] = fetch(`../data/${name}.json`, { cache: 'no-store' }).then((r) => {
+  return cached<T | null>(name, () =>
+    fetch(`../data/${name}.json`, { cache: 'no-store' }).then((r) => {
       if (!r.ok) {
         if (optional && r.status === 404) return null;
         throw new Error(`data/${name}.json: HTTP ${r.status}`);
       }
       return r.json();
-    });
-  }
-  return cache[name] as Promise<T | null>;
+    }),
+  );
 }
 
 async function ghRead<T>(name: string): Promise<{ data: T | null; sha: string | null }> {
@@ -144,28 +155,24 @@ export async function loadLive<T>(name: string, optional = false): Promise<T | n
     if (data === null && !optional) throw new Error(`data/${name}.json: not found`);
     return data;
   }
-  const key = `live:${name}`;
-  if (!cache[key]) {
-    cache[key] = (async (): Promise<T | null> => {
-      try {
-        if (token.get()) {
-          const { data } = await ghRead<T>(name);
-          if (data !== null) return data;
-        }
-      } catch {
-        /* fall through */
+  return cached<T | null>(`live:${name}`, async () => {
+    try {
+      if (token.get()) {
+        const { data } = await ghRead<T>(name);
+        if (data !== null) return data;
       }
-      try {
-        const r = await fetch(
-          `https://raw.githubusercontent.com/${GH.owner}/${GH.repo}/${GH.branch}/${GH.dir}/${name}.json?t=${Date.now()}`,
-          { cache: 'no-store' },
-        );
-        if (r.ok) return (await r.json()) as T;
-      } catch {
-        /* fall through */
-      }
-      return loadDeployed<T>(name, optional);
-    })();
-  }
-  return cache[key] as Promise<T | null>;
+    } catch {
+      /* fall through */
+    }
+    try {
+      const r = await fetch(
+        `https://raw.githubusercontent.com/${GH.owner}/${GH.repo}/${GH.branch}/${GH.dir}/${name}.json?t=${Date.now()}`,
+        { cache: 'no-store' },
+      );
+      if (r.ok) return (await r.json()) as T;
+    } catch {
+      /* fall through */
+    }
+    return loadDeployed<T>(name, optional);
+  });
 }
