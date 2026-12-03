@@ -58,7 +58,7 @@ export function biasRows(
       const l = links.find((x) => x.id === id);
       if (!l) continue;
       const st = linkStatus(l);
-      if (st.tone === 'warn') return { ...base, flag: 'not holding', detail: `${l.labelT}–${l.labelD}: ${st.word}` };
+      if (st.tone === 'warn') return { ...base, flag: 'not holding', detail: `${l.labelT}â€“${l.labelD}: ${st.word}` };
     }
     const fresh = KINDS.map((k) => reads?.currencies?.[ccy]?.[k]).find((p) => p && p.released >= since);
     if (fresh) return { ...base, flag: 'new data', detail: fresh.series };

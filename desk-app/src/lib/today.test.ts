@@ -67,11 +67,12 @@ describe('biasRows', () => {
     const cl = checklist({ USD: ['l1'] });
     const rows = biasRows([ccyB('USD')], cl, [link({ state: 'out' })], reads({ USD: { inflation: print() } }), today, since);
     expect(rows[0].flag).toBe('not holding');
-    expect(rows[0].detail).toBe('Dollar index–US 2Y yield: not holding now');
+    expect(rows[0].detail).toContain('â€“');
+    expect(rows[0].detail).toBe('Dollar indexâ€“US 2Y yield: not holding now');
   });
   it('breaking now also counts', () => {
     const rows = biasRows([ccyB('USD')], checklist({ USD: ['l1'] }), [link({ breaking: true })], null, today, since);
-    expect(rows[0]).toMatchObject({ flag: 'not holding', detail: 'Dollar index–US 2Y yield: breaking now' });
+    expect(rows[0]).toMatchObject({ flag: 'not holding', detail: 'Dollar indexâ€“US 2Y yield: breaking now' });
   });
   it('a link with no data never raises not holding', () => {
     const rows = biasRows([ccyB('USD')], checklist({ USD: ['l1'] }), [link({ status: 'no data' })], null, today, since);
