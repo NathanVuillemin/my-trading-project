@@ -508,6 +508,18 @@ describe('journal and week logic', () => {
     assert.equal(econLine(biases, 'EUR'), null);
     assert.equal(econLine([{ instrument: 'EUR', group: 'currency', history: [{ date: '2026-12-03', direction: 'bullish', text: 't' }] }], 'EUR'), null);
   });
+  test('econLine asOf: the entry in force at that date; none yet gives null; omitted = newest', () => {
+    const biases = [{ id: 'b', instrument: 'USD', group: 'currency', history: [
+      { date: '2026-12-03', direction: 'bullish', econ: { growth: 'new' } },
+      { date: '2026-11-20', direction: 'bullish', econ: { growth: 'mid' } },
+      { date: '2026-11-01', direction: 'bullish', econ: { growth: 'old' } },
+    ] }];
+    assert.deepEqual(econLine(biases, 'USD', '2026-11-22'), { text: 'Growth: mid', date: '2026-11-20' });
+    assert.deepEqual(econLine(biases, 'USD', '2026-11-20'), { text: 'Growth: mid', date: '2026-11-20' });
+    assert.deepEqual(econLine(biases, 'USD', '2026-12-06'), { text: 'Growth: new', date: '2026-12-03' });
+    assert.equal(econLine(biases, 'USD', '2026-10-31'), null);
+    assert.deepEqual(econLine(biases, 'USD'), { text: 'Growth: new', date: '2026-12-03' });
+  });
 });
 
 describe('ksCurrency', () => {
@@ -592,17 +604,18 @@ describe('scorecardWeek', () => {
     assert.equal(pick({ asked: '2026-11-23' }), '2026-11-23');
     assert.equal(pick({ hash: '2026-12-07' }), '2026-12-07');
   });
-  test('no hash, no ?week=: this week, else the newest week', () => {
+  test('no hash, no ?week=: the trading week, indexed or not (blank new-week editor)', () => {
     assert.equal(pick({}), '2026-11-30');
-    assert.equal(pick({ today: '2026-12-08' }), '2026-11-30');
-    assert.equal(pick({ weeks: weeks.slice(1), today: '2026-12-04' }), '2026-11-23');
+    assert.equal(pick({ today: '2026-12-08' }), '2026-12-07');
+    assert.equal(pick({ weeks: weeks.slice(1), today: '2026-12-04' }), '2026-11-30');
+    assert.equal(pick({ today: '2026-12-07' }), '2026-12-07'); // Monday before the first save
   });
-  test('Saturday and Sunday open the coming Monday when indexed, else the newest week', () => {
+  test('Saturday and Sunday open the coming Monday, indexed or not', () => {
     const next = [{ monday: '2026-12-07' }, ...weeks];
     assert.equal(pick({ today: '2026-12-05', weeks: next }), '2026-12-07');
     assert.equal(pick({ today: '2026-12-06', weeks: next }), '2026-12-07');
-    assert.equal(pick({ today: '2026-12-05' }), '2026-11-30');
-    assert.equal(pick({ today: '2026-12-07', weeks: next }), '2026-12-07');
+    assert.equal(pick({ today: '2026-12-05' }), '2026-12-07');
+    assert.equal(pick({ today: '2026-12-06' }), '2026-12-07');
   });
   test('junk hash or ?week= is ignored; nothing at all gives this week', () => {
     assert.equal(pick({ hash: 'nope', asked: 'x' }), '2026-11-30');

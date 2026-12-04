@@ -229,15 +229,15 @@
     ];
     return rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => (a.date && b.date ? a.date.localeCompare(b.date) || i - j : a.date ? -1 : b.date ? 1 : i - j)).map(([r]) => r);
   }
-  // Which scorecard week the page opens: the hash, else ?week=, else this week (weekMonday(today)) when it has a file in
-  // the index, else the newest week, else this week as a new one. Junk (not YYYY-MM-DD) is ignored.
+  // Which scorecard week the page opens: the hash, else ?week=, else the trading week (a new blank one when it has no file
+  // yet). Junk (not YYYY-MM-DD) is ignored.
   function scorecardWeek({ hash = '', asked = '', today, weeks = [] }) {
     const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
     if (ok(hash)) return hash;
     if (ok(asked)) return asked;
     // The trading week: on Saturday and Sunday the coming Monday (same rule as the scorecard's scMonday).
     const dow = new Date(today + 'T12:00:00Z').getUTCDay(), mon = dow === 6 || dow === 0 ? addDays(weekMonday(today), 7) : weekMonday(today);
-    return weeks.some((w) => w.monday === mon) ? mon : weeks[0]?.monday || mon;
+    return mon;
   }
   // Everything in the book that points at a bias, idea, level ('level'), kill switch ('killswitch') or trade ('trade').
   function usedBy(kind, id, { trades = [], levels = [], killSwitches = [], weeks = [] } = {}) {
@@ -260,9 +260,11 @@
     const i = bias?.instrument;
     return CCYS.includes(i) ? i : ALL_PAIRS.includes(i) ? i.slice(0, 3) : '';
   }
-  // The Economy summary of the newest bias for a currency: first sentence of Growth, Labour, Inflation. Null when none.
-  function econLine(biases, ccy) {
-    const h = ccyBias(biases, ccy)?.history[0];
+  // The Economy summary of a currency bias: first sentence of Growth, Labour, Inflation. Newest entry, or with asOf the
+  // entry in force on that date (newest dated on or before it). Null when none.
+  function econLine(biases, ccy, asOf) {
+    const hist = ccyBias(biases, ccy)?.history || [];
+    const h = asOf ? hist.find((x) => x.date <= asOf) : hist[0];
     if (!h) return null;
     const e = econOf(h);
     const parts = ECON_PARTS.filter(([k]) => k !== 'other' && e[k]).map(([k, l]) => `${l}: ${summaryLine(e[k])}`);
@@ -370,7 +372,7 @@
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
-    tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, ksCurrency,
+    addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, ksCurrency,
     actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;
