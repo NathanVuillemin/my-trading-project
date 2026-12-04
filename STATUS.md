@@ -1,24 +1,15 @@
 # Status — 2026-07-25
 
-> **Update 2026-12-03: desk v2 stage 2 (Today) built.** `/desk/v2/#/today` (now where `/desk/v2/` opens): one
-> line of overnight releases (from `country-reads.json`, with its date) that opens the news brief; my biases, one
-> row per currency with one flag (a linked market not holding, new data since the bias was written, fine, no bias
-> yet); pairs to look at (widest score gaps and this week's scorecard pairs, live prices); daily numbers (pair
-> prices, DXY, US 2Y/10Y, VIX and VIX/VIX3M, priced per bank, gold, oil, COT or "COT due Fri", a stress word from
-> VIX/VIX3M and the HY spread). Read-only; the daily note stays on the old Today. Also on Bias: a currency with no
-> bias opens on the form (on the checklist for viewers), pairs show both currencies' week lines, checklist mode shows
-> where to look. Plan: `docs/superpowers/plans/2026-12-03-desk-v2-stage2-today.md`. CCC spread, breadth and the full
-> releases feed come with the Stress page (stage 4).
-
-> **Update 2026-12-03: desk v2 stage 1 live.** New app in `desk-app/` (Vite + React + TypeScript), built by the
-> "Daily desk" workflow into `dashboard/desk/v2/` (not committed; a failed build warns and does not block the
-> deploy) and served at `/desk/v2/`. Stage 1 = navigation (Today, My Book, Markets, Knowledge) and the full Bias
-> page: read, write with the checklist beside each section, autosaved drafts, pairs side by side with confirm,
-> other markets, delete, linked markets with latest values and this economy's latest prints. Biases are written
-> in v2 only; the old Bias page is read-only and links to v2. Same token and `?store=local` test mode as the old
-> desk. Tests: `pnpm --dir desk-app test`; build: `pnpm --dir desk-app build`. Plan:
-> `docs/superpowers/plans/2026-12-03-desk-v2-stage1-shell-bias.md`. Next stages: Today, rest of My Book,
-> Markets/Knowledge, switch-over.
+> **Update 2026-12-04: the current desk has Bias and Today; desk v2 removed.** Bias page in three panes: left,
+> a list of currencies, pairs and other markets with their scores; middle, read, checklist and write, with the
+> checklist beside each section, drafts autosaved (`desk.draft.<instrument>`), confirm a suggested pair, add an
+> equity or commodity, delete; right, linked markets with holding status and latest prints. Links:
+> `bias.html#USD`, `#EURUSD`, `#<id>`, `#new`; `?bias=<id>` still works. Today has a summary at the top: an
+> overnight line (opening releases, then the news brief), my biases per currency with one flag, pairs to look at
+> with the scorecard week, daily numbers each with a date. The daily questions and the daily note are gone from
+> Today (`data/daily-notes.json` untouched). Top bar: Today · My Book · Markets · Knowledge. Shared pure logic is
+> in `dashboard/desk/assets/desk-logic.js`, tested by `npm run test:corr`. Desk v2 (`desk-app/`, `/desk/v2/`) is
+> removed; restore from commit 9bfb32f. Plan: `docs/superpowers/plans/2026-12-03-desk-v1-bias-today.md`.
 
 > **Update 2026-11-17: old dashboard parked.** Nathan works from the Trading Desk (`dashboard/desk/`) now.
 > The nightly CI job (`.github/workflows/whale-flow.yml`, shown as "Daily desk") runs only the desk feeds

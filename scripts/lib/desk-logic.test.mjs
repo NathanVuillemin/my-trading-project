@@ -1,5 +1,5 @@
 // Tests for the desk's shared pure logic (dashboard/desk/assets/desk-logic.js): bias scores and pairs, link status,
-// the scorecard week strip, and the Today parts. Ported from the desk v2 tests; fixtures are copies of real data files.
+// the scorecard week strip, and the Today parts. Fixtures are copies of real data files.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

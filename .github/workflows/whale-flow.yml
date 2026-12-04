@@ -224,21 +224,6 @@ jobs:
             commit -q -m "reference closes $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" desk-live
 
-      # Desk v2 (desk-app) builds into dashboard/desk/v2/. Runs after "Commit snapshots" so the
-      # output is never staged; a failed build must not block the Pages deploy of the current desk.
-      - name: Build desk v2
-        id: deskv2
-        continue-on-error: true
-        working-directory: desk-app
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
-        run: |
-          corepack enable && pnpm install --frozen-lockfile && pnpm build
-
-      - name: Warn when desk v2 build failed
-        if: steps.deskv2.outcome == 'failure'
-        run: echo "::warning::Desk v2 build failed; /desk/v2/ missing from this deploy"
-
       - name: Upload dashboard for Pages
         uses: actions/upload-pages-artifact@v5
         with:

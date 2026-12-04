@@ -180,7 +180,7 @@ async function main() {
   const r2 = (x, d = 2) => (x == null ? null : Number(x.toFixed(d)));
   const links = LINKS.map((cfg) => {
     const base = { ...cfg, labelT: label(cfg.target), labelD: label(cfg.driver), kindT: kindOf(cfg.target), kindD: kindOf(cfg.driver) };
-    // Latest value of each side (desk v2 linked-markets pane). Additive: null when the series did not load.
+    // Latest value of each side (linked-markets pane on the Bias page). Additive: null when the series did not load.
     const latest = { lastT: latestValue(daily[cfg.target], kindOf(cfg.target)), lastD: latestValue(daily[cfg.driver], kindOf(cfg.driver)) };
     if (cfg.kind === 'level') {
       const g = daily[cfg.driver];

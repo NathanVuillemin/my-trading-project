@@ -1,3 +1,7 @@
+> **Note 2026-12-03:** Nathan chose to build these features into the current desk (approach B) instead of a new
+> app. Desk v2 (`desk-app/`, `/desk/v2/`) was removed; last v2 commit 9bfb32f. Plan:
+> `docs/superpowers/plans/2026-12-03-desk-v1-bias-today.md`. The rest of this spec still binds for behaviour.
+
 # Trading Desk version 2: design
 
 Status: draft for Nathan's approval, 2026-12-03. Mockups: `2026-12-03-desk-redesign-examples.html` in this folder
