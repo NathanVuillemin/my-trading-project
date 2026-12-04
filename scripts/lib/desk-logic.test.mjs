@@ -509,3 +509,12 @@ describe('journal and week logic', () => {
     assert.equal(econLine([{ instrument: 'EUR', group: 'currency', history: [{ date: '2026-12-03', direction: 'bullish', text: 't' }] }], 'EUR'), null);
   });
 });
+
+describe('ksCurrency', () => {
+  test('currency bias gives itself, pair gives base, else empty', () => {
+    assert.equal(L.ksCurrency({ instrument: 'USD' }), 'USD');
+    assert.equal(L.ksCurrency({ instrument: 'EURUSD' }), 'EUR');
+    assert.equal(L.ksCurrency({ instrument: 'SPX' }), '');
+    assert.equal(L.ksCurrency(undefined), '');
+  });
+});

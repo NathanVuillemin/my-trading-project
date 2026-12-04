@@ -217,6 +217,11 @@
     }
     return out;
   }
+  // Currency for a kill switch with none picked: a currency bias gives its own, a pair bias its base. '' when neither.
+  function ksCurrency(bias) {
+    const i = bias?.instrument;
+    return CCYS.includes(i) ? i : ALL_PAIRS.includes(i) ? i.slice(0, 3) : '';
+  }
   // The Economy summary of the newest bias for a currency: first sentence of Growth, Labour, Inflation. Null when none.
   function econLine(biases, ccy) {
     const h = ccyBias(biases, ccy)?.history[0];
@@ -327,7 +332,7 @@
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
-    tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine,
+    tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine, ksCurrency,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;
   else Object.assign(window, DeskLogic);

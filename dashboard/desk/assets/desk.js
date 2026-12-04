@@ -1248,9 +1248,8 @@ render.killswitches = async (main) => {
     const fields = { biasId: raw.biasId || null, ideaId: raw.ideaId || null, currency: raw.currency, kind: raw.kind, effect: raw.effect, status: raw.status, condition: raw.condition, now: raw.now, firedOn: raw.firedOn || null };
     if (fields.status === 'fired' && !fields.firedOn) fields.firedOn = ymd();
     if (fields.status !== 'fired') fields.firedOn = null;
-    // No currency picked: take the base currency of a linked FX bias, so it still shows on that pair's card on Today.
-    const bias = biases.find((x) => x.id === fields.biasId);
-    if (!fields.currency && bias && ALL_PAIRS.includes(bias.instrument)) fields.currency = bias.instrument.slice(0, 3);
+    // No currency picked: take the linked bias's currency (a pair gives its base), so it shows on Today and in the Scorecard week.
+    if (!fields.currency) fields.currency = ksCurrency(biases.find((x) => x.id === fields.biasId));
     vals = raw;
     const isNew = selected() === 'new', id = isNew ? `k-${(fields.currency || 'x').toLowerCase()}-${Date.now().toString(36)}` : selected();
     const ok = await run(isNew
