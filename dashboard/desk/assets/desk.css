@@ -702,3 +702,7 @@ a.tdy-cell:hover { border-color: #34465d; text-decoration: none; }
 .nav-row .pill.lv-cat { white-space: nowrap; }
 .lv-px { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 8px; }
 .lv-px-v { font-size: 20px; }
+
+/* Ideas in three panes: long free-text titles in the left list wrap, and stay one row wide on a phone */
+.nav-text { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+@media (max-width: 760px) { .nav-row .nav-text { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

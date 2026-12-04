@@ -1181,8 +1181,9 @@ render.levels = async (main) => {
 const bookPanesHtml = ({ nav = '', mid = '', side = '', top = '' }) => `${top}<div class="book-page">${nav}<div class="book-mid">${mid}</div><aside class="book-side">${side}</aside></div>`;
 const hashItem = (fallback = '') => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* bad escape */ } return h || fallback; };
 // Item text is escaped here; pill is ready-made html (trigPill and the like).
-function bookNavHtml(groups, sel, { label = 'Items', empty = 'No data yet' } = {}) {
-  const row = (it) => `<a class="nav-row${sel === it.id ? ' on' : ''}" href="#${encodeURIComponent(it.id)}"${sel === it.id ? ' aria-current="page"' : ''}><span class="ccy">${esc(it.label)}</span>${it.meta ? `<span class="small muted grow">${esc(it.meta)}</span>` : ''}${it.pill || ''}</a>`;
+// labelClass: the label's style; 'ccy' (mono, for currency codes) by default, 'nav-text' for long free text.
+function bookNavHtml(groups, sel, { label = 'Items', empty = 'No data yet', labelClass = 'ccy' } = {}) {
+  const row = (it) => `<a class="nav-row${sel === it.id ? ' on' : ''}" href="#${encodeURIComponent(it.id)}"${sel === it.id ? ' aria-current="page"' : ''}><span class="${labelClass}">${esc(it.label)}</span>${it.meta ? `<span class="small muted grow">${esc(it.meta)}</span>` : ''}${it.pill || ''}</a>`;
   const body = groups.filter((g) => g.items.length).map((g) => `<div class="nav-title">${esc(g.title)}</div>${g.items.map(row).join('')}`).join('');
   return `<nav class="book-nav" aria-label="${esc(label)}">${body || `<p class="empty">${esc(empty)}</p>`}</nav>`;
 }
@@ -1339,18 +1340,32 @@ render.killswitches = async (main) => {
 };
 
 // ---------- ideas (inbox for what Nathan picks up from podcasts, videos, calls) ----------
+// Three panes (bookPanesHtml): left list by status (Open, Kept, Dropped), middle the opened idea, right Used by, positioning, research.
+// The idea is in the hash (ideas.html#<id>, #new); with no hash ?idea=<id> (links from other pages) opens it, else the first one.
 render.ideas = async (main) => {
   const [ideasData, pos, book] = await Promise.all([loadLive('ideas', true), loadLive('positioning', true).catch(() => null), loadBook()]);
   let data = ideasData || { ideas: [] };
+  const missing = !ideasData;
   const TONE = { open: 'warn', kept: 'bull', dropped: 'flat' };
-  // Once an idea is researched, how capital is positioned in its markets shows under it, open, as cards.
-  const positioning = (i) => (!i.research || !pos ? '' : `<details class="idea-pos" open><summary>Positioning · COT of ${esc(fmtDate(pos.cotDate))} <a class="small" href="positioning.html">all →</a></summary>${posIdeaCards(pos, i)}
-    <p class="small faint" style="margin:4px 0 0">● asset managers (slow) · ◆ leveraged funds / managed money (fast) · hollow = 4 weeks ago · shaded ends = crowded.</p></details>`);
+  const GROUPS = [['open', 'Open'], ['kept', 'Kept'], ['dropped', 'Dropped']];
+  const NEXT = { open: [['kept', 'Keep'], ['dropped', 'Drop']], kept: [['open', 'Reopen'], ['dropped', 'Drop']], dropped: [['open', 'Reopen'], ['kept', 'Keep']] };
   const today = () => new Date().toISOString().slice(0, 10);
-  let editing = null, msg = '', filter = 'all';
+  const q = new URLSearchParams(location.search);
+  // Newest first within a group; an unknown status is listed with Open so nothing drops out of the list.
+  const stage = (i) => (i.status === 'kept' || i.status === 'dropped' ? i.status : 'open');
+  const groups = () => GROUPS.map(([s, title]) => ({ title, items: data.ideas.filter((i) => stage(i) === s).sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : -1))
+    .map((i) => ({ id: i.id, label: ideaLabel(i) || '(no heading)', meta: i.date ? fmtDate(i.date) : '' })) }));
+  const firstId = () => groups().flatMap((g) => g.items)[0]?.id || '';
+  const usedBook = () => ({ ...book, ideas: data.ideas });
+
+  let item = hashItem(q.get('idea') || ''), editing = false, vals = null, msg = null, busy = false;
+  const guard = formGuard('#id-form');
+  const goTo = bookRoute({ guard, onItem: () => { item = hashItem(); editing = false; vals = null; msg = null; draw(); } });
+  const selected = () => item;
+  const current = () => data.ideas.find((i) => i.id === item);
 
   const opts = (list, sel) => list.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
-  const form = (k) => `<section class="panel ks-form" id="id-form"><div class="panel-head"><h2>${k.id ? 'Edit idea' : 'New idea'}</h2></div>
+  const form = (k, isEdit) => `<form class="panel ks-form" id="id-form"><div class="panel-head"><h2>${isEdit ? 'Edit idea' : 'New idea'}</h2></div>
     <div class="form-grid">
       <label>Date<input type="date" name="date" value="${esc(k.date || today())}"></label>
       <label class="wide">Source<input name="source" list="id-sources" value="${esc(k.source || '')}" placeholder="podcast, video, call, own">
@@ -1360,15 +1375,26 @@ render.ideas = async (main) => {
       <label class="full">The idea<textarea name="text" rows="3" placeholder="One idea, in my own words. What would I check to see if it holds?">${esc(k.text || '')}</textarea></label>
     </div>
     <div class="form-actions">
-      <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
-      <button class="btn" data-act="cancel">Cancel</button>${k.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
-    </div></section>`;
+      <button type="submit" class="btn primary"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
+      <button type="button" class="btn" data-act="cancel">Cancel</button>
+    </div></form>`;
+
+  const view = (i) => `<div class="bias-view"><header class="bias-head"><h2>${esc(i.title || '(no heading)')}</h2><span class="pill ${TONE[i.status] || 'flat'}">${esc(i.status || 'open')}</span></header>
+    <p class="bias-text">${esc(i.text)}</p>
+    ${bookFactsHtml([['Date', i.date ? esc(fmtDate(i.date)) : ''], ['Source', esc(i.source)]])}
+    <div class="form-actions">${(NEXT[stage(i)] || []).map(([s, l]) => `<button type="button" class="btn" data-act="status" data-s="${s}"${busy ? ' disabled' : ''}>${l}</button>`).join('')}<button type="button" class="btn" data-act="edit">Edit</button><button type="button" class="btn danger" data-act="delete"${busy ? ' disabled' : ''}>Delete</button></div></div>`;
+
+  // "+ ..." links start a new linked item on the other pages (they read ?idea=<id>&new=1).
+  const addLinks = (i) => `<p class="small">Add for this idea: ${[['kill-switches.html', 'kill switch'], ['levels.html', 'level'], ['trades.html', 'trade']].map(([p, w]) => `<a href="${p}?idea=${encodeURIComponent(i.id)}&new=1">+ ${w}</a>`).join(' · ')}</p>`;
+  // Once an idea is researched, how capital is positioned in its markets shows beside it, as cards, with the COT date.
+  const positioning = (i) => (!i.research || !pos ? '' : panel(`Positioning · COT of ${fmtDate(pos.cotDate)}`, `${posIdeaCards(pos, i)}
+    <p class="small faint" style="margin:4px 0 0">● asset managers (slow) · ◆ leveraged funds / managed money (fast) · hollow = 4 weeks ago · shaded ends = crowded.</p>`, { href: 'positioning.html', label: 'all' }, '', pos.cotDate));
 
   // Research written by the idea-researcher agent (scripts/idea-research.mjs). Evidence and a suggestion; the
   // decision stays Nathan's, so it is read-only here and survives his edits of the idea.
   const VTONE = { holds: 'bull', breaks: 'bear', unclear: 'flat' }, STONE = { keep: 'bull', drop: 'bear', watch: 'warn' };
   const ul = (xs) => (xs || []).length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="faint">none</span>';
-  const research = (r) => !r ? '' : `<details class="research"><summary>Research ${esc(fmtDate(r.researchedAt))} · suggests <span class="pill ${STONE[r.suggest] || 'flat'}">${esc(r.suggest)}</span></summary>
+  const research = (r) => !r ? '' : panel('Research', `<details class="research"><summary>${esc(fmtDate(r.researchedAt))} · suggests <span class="pill ${STONE[r.suggest] || 'flat'}">${esc(r.suggest)}</span></summary>
     <p class="thesis"><b>Thesis.</b> ${esc(r.thesis)}</p>
     <p class="small muted">${(r.instruments || []).map((t) => `<code>${esc(t)}</code>`).join(' ')}${r.horizon ? ` · horizon ${esc(r.horizon)}` : ''}</p>
     <dl><dt>Claims</dt><dd><ul>${(r.claims || []).map((c) => `<li><span class="pill ${VTONE[c.verdict] || 'flat'}">${esc(c.verdict)}</span> ${esc(c.claim)}<div class="small muted">${esc(c.evidence)}${c.source ? ` <span class="faint">(${esc(c.source)})</span>` : ''}</div></li>`).join('')}</ul></dd>
@@ -1378,58 +1404,74 @@ render.ideas = async (main) => {
     <dt>My routine</dt><dd>${esc(r.routineFit)}</dd>
     <dt>Watch</dt><dd>${(r.watch || []).length ? `<ul>${r.watch.map((w) => `<li>${esc(w.what)} <span class="faint">${esc(w.when)}</span></li>`).join('')}</ul>` : '<span class="faint">none</span>'}</dd>
     <dt>Why</dt><dd>${esc(r.why)}</dd>
-    <dt>Sources</dt><dd class="small">${(r.sources || []).map((s) => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>` : esc(s.title)).join(' · ')}</dd></dl></details>`;
+    <dt>Sources</dt><dd class="small">${(r.sources || []).map((s) => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>` : esc(s.title)).join(' · ')}</dd></dl></details>`, null, '', r.researchedAt);
 
   const draw = () => {
-    const cur = editing === 'new' ? {} : data.ideas.find((i) => i.id === editing);
-    const list = data.ideas.filter((i) => filter === 'all' || i.status === filter).sort((a, b) => (a.date < b.date ? 1 : -1));
-    const count = (s) => data.ideas.filter((i) => s === 'all' || i.status === s).length;
-    main.innerHTML = head('Ideas', 'Things I pick up from podcasts, videos and calls, in my own words. Open until I have checked them; then kept or dropped.',
-        '<button class="btn primary" data-act="new">+ New idea</button>') +
-      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? form(cur) : '') +
-      `<div class="filters">${['all', 'open', 'kept', 'dropped'].map((s) => `<button class="chip ${filter === s ? 'on' : ''}" data-act="filter" data-s="${s}">${s} ${count(s)}</button>`).join('')}</div>
-      <section class="panel"><ul class="list">${list.map((i) => `<li><span class="small nowrap muted">${fmtDate(i.date)}</span>
-        <span class="grow">${i.title ? `<h3 class="idea-title">${esc(i.title)}</h3>` : ''}<span class="sc-view-text">${esc(i.text)}</span><div class="small faint">${esc(i.source || '')}</div>${bookLinksHtml('ideaId', i.id, book)}${positioning(i)}${research(i.research)}</span>
-        <span class="pill ${TONE[i.status] || 'flat'}">${esc(i.status)}</span><button class="link-btn" data-act="edit" data-id="${esc(i.id)}">Edit</button></li>`).join('') || '<div class="empty">Nothing here yet.</div>'}</ul></section>`;
-    if (cur) $('#id-form').scrollIntoView({ block: 'nearest' });
+    // Pin the shown idea once: with no hash the first one is open, and save / status / delete act on that one.
+    if (!item) item = firstId();
+    const sel = selected(), cur = sel === 'new' ? null : current();
+    let mid;
+    if (missing) mid = '<p class="empty">No data yet: could not load ideas.json.</p>';
+    else if (sel === 'new') mid = form(vals || {}, false);
+    else if (cur) mid = editing ? form(vals || cur, true) : view(cur);
+    else if (sel) mid = '<p>No idea with that name. <a href="#">Back to the list</a></p>';
+    else mid = '<p class="empty">No ideas yet.</p><a class="btn primary" href="#new">+ New idea</a>';
+    const empty = missing ? 'No data yet' : 'No ideas yet';
+    main.innerHTML = head('Ideas', 'Things I pick up from podcasts, videos and calls, in my own words. Open until I have checked them; then kept or dropped.', missing ? '' : '<a class="btn primary" href="#new">+ New idea</a>') +
+      bookPanesHtml({ nav: bookNavHtml(groups(), cur ? cur.id : '', { label: 'Ideas', empty, labelClass: 'nav-text' }),
+        mid: (!canSave() || msg?.auth ? connectPanel() : '') + bookMsgHtml(msg) + mid,
+        side: missing || !cur ? '' : bookUsedByHtml(usedBy('idea', cur.id, usedBook())) + addLinks(cur) + positioning(cur) + research(cur.research) });
+    if ($('#id-form')) guard.arm(); else guard.clear();
   };
 
-  const save = async (change, label) => {
-    if (!canSave()) { msg = '<span class="error">Connect GitHub first, or use local test mode.</span>'; draw(); return; }
-    msg = 'Saving…'; draw();
-    try {
-      const res = await ghUpdate('ideas', (d) => change(d || { ideas: [] }), `Idea: ${label} (desk)`);
-      data = res.data; editing = null;
-      msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
-    } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
+  // Each save re-reads the file, changes one thing and commits it (ghUpdate). Returns true when it saved; on a failure the form keeps its text.
+  const run = async (change, label) => {
+    if (!canSave()) { msg = { text: 'Connect GitHub first, or use local test mode.', bad: true, auth: true }; draw(); return false; }
+    busy = true; msg = null; draw();
+    try { const res = await ghUpdate('ideas', (d) => change(d || { ideas: [] }), `Idea: ${label} (desk)`); data = res.data; msg = { text: savedText(res.commit) }; return true; }
+    catch (e) { msg = { text: e.message, bad: true, auth: isAuthError(e) }; return false; }
+    finally { busy = false; }
+  };
+  const save = async (f) => {
+    if (busy) return;
+    const raw = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
+    if (!raw.title || !raw.text) { vals = raw; msg = { text: 'Give the idea a heading and write it first.', bad: true }; draw(); return; }
+    const fields = { date: raw.date || today(), title: raw.title, source: raw.source, status: raw.status, text: raw.text };
+    vals = raw;
+    const isNew = selected() === 'new', id = isNew ? `i-${Date.now().toString(36)}` : selected();
+    const ok = await run(isNew
+      ? (d) => ({ ...d, ideas: [...d.ideas, { id, ...fields }] })
+      : (d) => ({ ...d, ideas: d.ideas.map((i) => (i.id === id ? { ...i, ...fields } : i)) }),
+    isNew ? 'add' : `edit ${id}`);
+    if (ok) { vals = null; editing = false; item = id; goTo(id); }
+    draw();
+  };
+  const setStatus = async (status) => {
+    const i = current(); if (!i || busy) return;
+    await run((d) => ({ ...d, ideas: d.ideas.map((x) => (x.id === i.id ? { ...x, status } : x)) }), `edit ${i.id}`);
+    draw();
+  };
+  const remove = async () => {
+    const i = current(); if (!i || busy) return;
+    const n = usedBy('idea', i.id, usedBook()).length;
+    if (!confirm(`Delete this idea?${n ? ` ${n} item${n > 1 ? 's' : ''} linked to it stay${n > 1 ? '' : 's'}, marked as linked to a deleted idea, and re-adding it later will not re-attach ${n > 1 ? 'them' : 'it'}.` : ''} This can't be undone from the desk.`)) return;
+    if (await run((d) => ({ ...d, ideas: d.ideas.filter((x) => x.id !== i.id) }), `delete ${i.id}`)) { item = ''; goTo(''); }
     draw();
   };
 
-  main.addEventListener('click', async (ev) => {
+  main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
-    ev.preventDefault();
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
-    else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
-    else if (act === 'cancel') { editing = null; draw(); }
-    else if (act === 'filter') { filter = b.dataset.s; draw(); }
-    else if (act === 'delete') {
-      const id = editing;
-      if (!confirm(`Delete this idea?${linkedCountText('ideaId', id, book)}`)) return;
-      await save((d) => ({ ...d, ideas: d.ideas.filter((i) => i.id !== id) }), `delete ${id}`);
-    } else if (act === 'save') {
-      const f = $('#id-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
-      if (!val('title') || !val('text')) { msg = '<span class="error">Give the idea a heading and write it first.</span>'; draw(); return; }
-      const fields = { date: val('date') || today(), title: val('title'), source: val('source'), status: val('status'), text: val('text') };
-      if (editing === 'new') {
-        const id = `i-${Date.now().toString(36)}`;
-        await save((d) => ({ ...d, ideas: [...d.ideas, { id, ...fields }] }), 'add');
-      } else {
-        const id = editing;
-        await save((d) => ({ ...d, ideas: d.ideas.map((i) => (i.id === id ? { ...i, ...fields } : i)) }), `edit ${id}`);
-      }
-    }
+    if (act === 'edit') { editing = true; msg = null; draw(); }
+    else if (act === 'cancel') {
+      if (busy || (guard.dirty() && !confirm(LEAVE_TEXT))) return;
+      guard.clear(); editing = false; vals = null; msg = null;
+      if (selected() === 'new') { item = ''; goTo(''); }
+      draw();
+    } else if (act === 'status') setStatus(b.dataset.s);
+    else if (act === 'delete') remove();
   });
+  main.addEventListener('submit', (ev) => { ev.preventDefault(); if (ev.target.id === 'id-form') save(ev.target); });
   draw();
 };
 
