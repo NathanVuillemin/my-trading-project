@@ -706,3 +706,10 @@ a.tdy-cell:hover { border-color: #34465d; text-decoration: none; }
 /* Ideas in three panes: long free-text titles in the left list wrap, and stay one row wide on a phone */
 .nav-text { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 @media (max-width: 760px) { .nav-row .nav-text { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+
+/* Trades in three panes: pills wrap under the instrument in the left list, sub-forms and notes in the middle pane */
+body[data-page="trades"] .nav-row { flex-wrap: wrap; }
+.tr-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tr-sub { margin: 12px 0; border-color: var(--accent); }
+.tr-h { margin: 14px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.form-grid select[multiple] { min-height: 6em; }

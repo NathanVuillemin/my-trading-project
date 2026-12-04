@@ -181,6 +181,31 @@
     if (price == null || price === '' || t?.entry == null || t.entry === '' || !Number.isFinite(p) || !Number.isFinite(e) || !e) return null;
     return { diff: p - e, pct: ((p - e) / e) * 100 };
   }
+  // ----- trade journal (planned -> open -> closed). Times are local "YYYY-MM-DDTHH:mm" as typed; `closed` is its date part.
+  const TRADE_SETUPS = ['Liquidity entry A', 'Liquidity entry B', 'AAA liquidity'];
+  const TRADE_TAGS = ['Good loss', 'Early entry', 'Late entry', 'Moved stop', 'No confirmation', 'Against bias', 'Oversized', 'Chased', 'Exited early'];
+  // The list group of a trade: skipped and expired share one.
+  const tradeGroup = (t) => { const s = tradeStatus(t); return s === 'planned' || s === 'open' || s === 'closed' ? s : 'skipped'; };
+  const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  // "Filled": the fill price and time, status open. Null when either is missing.
+  function fillPatch(price, time) {
+    const p = numOrNull(price);
+    return p == null || !time ? null : { status: 'open', fillPrice: p, fillTime: time };
+  }
+  // "Close": v = { exit, exitTime, followedPlan ('yes'|'no'|''), wentRight, change, tag, afterChart } as typed. Null without exit price or time.
+  // `exit` and `closed` (date of exitTime) are what older readers and the stats use.
+  function closePatch(v) {
+    const exit = numOrNull(v.exit), time = v.exitTime || '';
+    if (exit == null || !time) return null;
+    const s = (k) => String(v[k] ?? '').trim();
+    return { status: 'closed', exit, exitTime: time, closed: time.slice(0, 10),
+      ...(v.followedPlan === 'yes' ? { followedPlan: true } : v.followedPlan === 'no' ? { followedPlan: false } : {}),
+      wentRight: s('wentRight'), change: s('change'), tag: s('tag'), afterChart: s('afterChart') };
+  }
+  // The manage list with one dated note added (new array); null for a blank note.
+  const addNote = (t, text, date) => (String(text ?? '').trim() ? [...(t?.manage || []), { date, text: String(text).trim() }] : null);
+  // The setup to save: the list choice, or for Other ('__other') the text typed.
+  const setupValue = (choice, other) => (choice === '__other' ? String(other ?? '').trim() : choice || '');
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dayMonth = (ymd) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}`;
   const levelLabel = (l) => `Level ${l.instrument}${l.level != null && l.level !== '' ? ' ' + l.level : ''}`;
@@ -333,6 +358,7 @@
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
     tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine, ksCurrency,
+    TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;
   else Object.assign(window, DeskLogic);

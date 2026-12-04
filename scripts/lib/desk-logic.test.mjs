@@ -518,3 +518,53 @@ describe('ksCurrency', () => {
     assert.equal(L.ksCurrency(undefined), '');
   });
 });
+
+describe('trade journal logic', () => {
+  test('tradeGroup: lifecycle groups, old trades by the legacy rule, skipped and expired together', () => {
+    assert.equal(L.tradeGroup({ status: 'planned' }), 'planned');
+    assert.equal(L.tradeGroup({ status: 'open' }), 'open');
+    assert.equal(L.tradeGroup({ status: 'closed' }), 'closed');
+    assert.equal(L.tradeGroup({ status: 'skipped' }), 'skipped');
+    assert.equal(L.tradeGroup({ status: 'expired' }), 'skipped');
+    assert.equal(L.tradeGroup({ entry: 1, stop: 2 }), 'open');                // legacy, no exit
+    assert.equal(L.tradeGroup({ closed: '2026-11-01', exit: 1 }), 'closed');   // legacy, closed
+  });
+  test('fillPatch: price and time, status open; null without a usable price or time', () => {
+    assert.deepEqual(L.fillPatch('1.0850', '2026-12-04T09:30'), { status: 'open', fillPrice: 1.085, fillTime: '2026-12-04T09:30' });
+    assert.equal(L.fillPatch('', '2026-12-04T09:30'), null);
+    assert.equal(L.fillPatch('abc', '2026-12-04T09:30'), null);
+    assert.equal(L.fillPatch('1.1', ''), null);
+  });
+  test('closePatch: sets status, exit, exitTime and closed (date part) so old readers and stats work', () => {
+    const p = L.closePatch({ exit: '1.09', exitTime: '2026-12-05T14:10', followedPlan: 'yes', wentRight: ' held the level ', change: '', tag: 'Early entry', afterChart: '' });
+    assert.deepEqual(p, { status: 'closed', exit: 1.09, exitTime: '2026-12-05T14:10', closed: '2026-12-05', followedPlan: true, wentRight: 'held the level', change: '', tag: 'Early entry', afterChart: '' });
+    assert.equal(L.closePatch({ exit: '1.09', exitTime: '2026-12-05T14:10', followedPlan: 'no' }).followedPlan, false);
+    assert.equal('followedPlan' in L.closePatch({ exit: '1.09', exitTime: '2026-12-05T14:10', followedPlan: '' }), false);
+    assert.equal(L.closePatch({ exit: '', exitTime: '2026-12-05T14:10' }), null);
+    assert.equal(L.closePatch({ exit: '1.09', exitTime: '' }), null);
+  });
+  test('closePatch feeds tradeStats byMonth through closed, and R uses the fill', () => {
+    const BM = require('../../dashboard/desk/assets/book-math.js');
+    const t = { entry: 1.1, stop: 1.09, direction: 'long', fillPrice: 1.105, status: 'open' };
+    const closed = { ...t, ...L.closePatch({ exit: '1.115', exitTime: '2026-12-05T14:10' }) };
+    assert.equal(BM.tradeStats([closed]).byMonth[0].month, '2026-12');
+    assert.ok(Math.abs(BM.tradeR(closed).resultR - 1) < 1e-9);
+  });
+  test('addNote: appends {date, text}, trims, ignores blank, keeps old notes, does not mutate', () => {
+    const t = { manage: [{ date: '2026-12-04T10:00', text: 'a' }] };
+    assert.deepEqual(L.addNote(t, '  moved stop  ', '2026-12-04T11:00'), [{ date: '2026-12-04T10:00', text: 'a' }, { date: '2026-12-04T11:00', text: 'moved stop' }]);
+    assert.equal(t.manage.length, 1);
+    assert.equal(L.addNote({}, 'x', 'd').length, 1);
+    assert.equal(L.addNote(t, '   ', 'd'), null);
+  });
+  test('setupValue: a list choice is saved as is, Other saves the typed text', () => {
+    assert.equal(L.setupValue('AAA liquidity', ''), 'AAA liquidity');
+    assert.equal(L.setupValue('__other', '  my sweep  '), 'my sweep');
+    assert.equal(L.setupValue('__other', ''), '');
+    assert.equal(L.setupValue('', 'x'), '');
+  });
+  test('defaults exist for setups and tags', () => {
+    assert.deepEqual(L.TRADE_SETUPS, ['Liquidity entry A', 'Liquidity entry B', 'AAA liquidity']);
+    assert.equal(L.TRADE_TAGS.length, 9);
+  });
+});
