@@ -235,7 +235,8 @@
     const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
     if (ok(hash)) return hash;
     if (ok(asked)) return asked;
-    const mon = weekMonday(today);
+    // The trading week: on Saturday and Sunday the coming Monday (same rule as the scorecard's scMonday).
+    const dow = new Date(today + 'T12:00:00Z').getUTCDay(), mon = dow === 6 || dow === 0 ? addDays(weekMonday(today), 7) : weekMonday(today);
     return weeks.some((w) => w.monday === mon) ? mon : weeks[0]?.monday || mon;
   }
   // Everything in the book that points at a bias, idea, level ('level'), kill switch ('killswitch') or trade ('trade').

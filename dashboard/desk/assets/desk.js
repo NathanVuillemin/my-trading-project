@@ -721,7 +721,9 @@ render.scorecard = async (main) => {
   const posMap = () => (!pos ? '' : `<section class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Positioning · COT of ${fmtDate(pos.cotDate)}</h2><a href="positioning.html">Positioning →</a></div>
     <div class="pos-map">${CCYS.filter((c) => PC[c]).sort((a, b) => (posGrp(PC[b], 'slow')?.index ?? 0) - (posGrp(PC[a], 'slow')?.index ?? 0)).map((c) => `<div class="pos-map-row ${card.active.includes(c) ? '' : 'dim'}"><span class="ccy">${c}</span>${posGauge(PC[c], { compact: true })}</div>`).join('')}</div>
     <p class="small faint" style="margin:6px 0 0">● asset managers (slow) · ◆ leveraged funds (fast) · hollow = 4 weeks ago · shaded ends = crowded. "COT crowded my way" in each currency fills itself from this once I make a call; ticking it myself overrides.</p>${asOfStamp(sd(pos.cotDate, 'cftc'))}</section>`);
-  dirty = applyCot() || dirty;
+  // On load the COT value is applied to the card without marking it dirty (only typed edits count); the card in memory
+  // carries it, so the next real save writes it.
+  applyCot();
 
   // The course's five layers against my call for this currency. Each layer reads one thing already on the card:
   //   Country = context only (link). Data = growth, inflation, unemployment directions (rising growth and inflation,
@@ -891,7 +893,7 @@ render.scorecard = async (main) => {
       (fileMissing ? `<p class="empty">No data yet: could not load scorecard-${esc(monday)}.json. Saving writes a new file for this week.</p>` : '') +
       (canSave() ? '' : connectPanel()) +
       (card.autoFill ? `<div class="note"><b>Data fields filled from ${esc(card.autoFill.source)}</b>, read ${new Date(card.autoFill.readAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, for ${esc((card.autoFill.currencies || []).join(', '))}.
-        Level and direction for inflation, growth and unemployment, and the bank's lean, are ${esc(card.autoFill.source)}'s own labels, copied as they stood. Check them, then make the call yourself. My view of each economy is written on Countries.${(card.autoFill.missing || []).length ? ` <span class="warn-t">Not filled: ${esc(card.autoFill.missing.join('; '))}.</span>` : ''}</div>` : '') +
+        Level and direction for inflation, growth and unemployment, and the bank's lean, are ${esc(card.autoFill.source)}'s own labels, copied as they stood. Check them, then make the call yourself. My bias for each economy is written on Bias.${(card.autoFill.missing || []).length ? ` <span class="warn-t">Not filled: ${esc(card.autoFill.missing.join('; '))}.</span>` : ''}</div>` : '') +
       `<div class="filters"><span class="small muted">Currencies in this build</span>${CCYS.map((c) => `<button class="chip ${card.active.includes(c) ? 'on' : ''}" data-act="toggle" data-ccy="${c}">${c}</button>`).join('')}</div>
       ${posMap()}${regimePanel()}<div class="grid sc-grid">${card.active.map(rowPanel).join('')}</div>
       <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Rank and pairs</h2></div><div id="sc-rank">${rankBody()}</div></section>` +

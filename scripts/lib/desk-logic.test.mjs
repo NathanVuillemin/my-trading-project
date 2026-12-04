@@ -597,6 +597,13 @@ describe('scorecardWeek', () => {
     assert.equal(pick({ today: '2026-12-08' }), '2026-11-30');
     assert.equal(pick({ weeks: weeks.slice(1), today: '2026-12-04' }), '2026-11-23');
   });
+  test('Saturday and Sunday open the coming Monday when indexed, else the newest week', () => {
+    const next = [{ monday: '2026-12-07' }, ...weeks];
+    assert.equal(pick({ today: '2026-12-05', weeks: next }), '2026-12-07');
+    assert.equal(pick({ today: '2026-12-06', weeks: next }), '2026-12-07');
+    assert.equal(pick({ today: '2026-12-05' }), '2026-11-30');
+    assert.equal(pick({ today: '2026-12-07', weeks: next }), '2026-12-07');
+  });
   test('junk hash or ?week= is ignored; nothing at all gives this week', () => {
     assert.equal(pick({ hash: 'nope', asked: 'x' }), '2026-11-30');
     assert.equal(pick({ weeks: [] }), '2026-11-30');
