@@ -1081,6 +1081,9 @@ render.levels = async (main) => {
     + (data.statuses ? panel('Status', `<ul class="list">${Object.entries(data.statuses).map(([k, v]) => `<li><span class="pill ${stTone[k] || 'flat'}">${esc(k)}</span><span class="grow small muted">${esc(v)}${LV_LIQ_STATUS[k] ? ` <span class="faint">· on a liquidity level: <b>${LV_LIQ_STATUS[k][0]}</b>, ${esc(LV_LIQ_STATUS[k][1].toLowerCase())}</span>` : ''}</span></li>`).join('')}</ul>`) : '');
 
   const draw = () => {
+    // No hash: pin the nearest level now. Distances change every minute, so "first" must not be recomputed later
+    // (save, delete and the refresh would otherwise act on a different level than the one on screen).
+    if (!item) item = firstId();
     const sel = selected(), cur = current();
     let mid;
     if (missing) mid = '<p class="empty">No data yet: could not load levels.json.</p>';
