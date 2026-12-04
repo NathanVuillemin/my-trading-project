@@ -461,8 +461,8 @@ render.hub = async (main) => {
   const pairs = biasFile ? pairsToLook(biases, card) : [];
   // Where the pairs come from: the newest currency bias behind the gaps, and the scorecard week (amber unless it is this week's).
   const gapDate = biases.filter((b) => b.group === 'currency').map((b) => b.history?.[0]?.date).filter(Boolean).sort().at(-1);
-  const pairsFrom = () => [dateTag('biases', gapDate), card ? `<span class="${card.monday === target ? 'small muted' : 'pill warn'}">scorecard wk ${esc(fmtDate(card.monday))}</span>` : ''].filter(Boolean).join(' · ');
-  const FROM = { gap: 'score gap', scorecard: 'this week\'s scorecard' };
+  const pairsFrom = () => [dateTag('biases', gapDate), card ? `<span class="${card.monday === target ? 'small muted' : 'pill warn'}">scorecard wk ${esc(dateOr(card.monday))}</span>` : ''].filter(Boolean).join(' · ');
+  const FROM = { gap: 'score gap', scorecard: 'scorecard' };
   const lookPairsHtml = () => (!biasFile ? noData : !pairs.length ? '<span class="muted">No pair stands out.</span>' : `<div class="tdy-rows">${pairs.map((p) => { const st = prices?.pairs?.[p.pair];
     return `<a class="tdy-row" href="bias.html#${esc(p.pair)}"><span class="ccy">${esc(p.pair)}</span><span class="pill ${p.dir === 'LONG' ? 'bull' : 'bear'}">${esc(p.dir)}</span>
       <span class="num">gap ${Math.abs(p.gap)}</span><span class="small muted">${p.from.map((f) => FROM[f]).join(' + ')}</span>
@@ -1384,6 +1384,7 @@ function biasNavHtml(biases, sel) {
     ${other.map((b) => row(b.id, b.instrument, scoreHtml(entryScore(b.history[0])))).join('')}
     ${row('new', '+ New', '')}</nav>`;
 }
+const dateOr = (d) => (d ? fmtDate(d) : 'no date');
 const capFirst = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 const ageOf = (d) => Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 864e5);
 function biasHeadHtml(ccy, e) {
@@ -1396,8 +1397,11 @@ const biasRowHtml = (title, text) => `<details class="bias-row"><summary><span c
 // This week's scorecard line for one currency. ccy names it when two are shown together.
 function biasWeekHtml(week, ccy) {
   if (!week) return `<p class="small faint bias-week">${ccy ? `${esc(ccy)}: no` : 'No'} scorecard this week</p>`;
-  return `<a class="bias-week" href="scorecard.html"><b>This week</b> <span class="small muted">(${ccy ? `${esc(ccy)} ` : ''}scorecard ${esc(fmtDate(week.monday))})</span>
-    ${week.line ? `<span class="bias-week-line">${esc(week.line)}</span>` : ''}${week.ifThens.map((t) => `<span class="small muted">${esc(fmtDate(t.date))}: ${esc(t.text)}</span>`).join('')}</a>`;
+  // An older card is shown as the fallback, never as "this week": amber, with its own week.
+  const label = week.monday === scMonday() ? `<b>This week</b> <span class="small muted">(${ccy ? `${esc(ccy)} ` : ''}scorecard ${esc(dateOr(week.monday))})</span>`
+    : `<b>Last scorecard</b> <span class="pill warn">${ccy ? `${esc(ccy)}, ` : ''}week of ${esc(dateOr(week.monday))}</span>`;
+  return `<a class="bias-week" href="scorecard.html">${label}
+    ${week.line ? `<span class="bias-week-line">${esc(week.line)}</span>` : ''}${week.ifThens.map((t) => `<span class="small muted">${t.date ? `${esc(fmtDate(t.date))}: ` : ''}${esc(t.text)}</span>`).join('')}</a>`;
 }
 const historyLine = (e) => { const first = e.text || e.sections?.economy || Object.values(econOf(e)).find(Boolean) || ''; return first ? summaryLine(first) : ''; };
 // The opened item's reading view: header, a line per section, watch, buttons, history, week. `pre` goes under the header
@@ -1438,13 +1442,13 @@ function biasPairHtml(pair, biases, pairBias, checklist, weeks) {
     <div class="pair-weeks">${biasWeekHtml(weeks.base, base)}${biasWeekHtml(weeks.quote, quote)}</div>
     ${drift.length ? `<p>${drift.map((d) => `<span class="pill warn">${esc(d)}</span>`).join(' ')}</p>` : ''}
     ${sug ? `<div class="pair-suggest"><p>Suggested: <span class="pill ${BIAS_DIR[sug.dir]}">${sug.dir === 'bullish' ? 'long' : 'short'}</span> conviction ${sug.conviction}/5 (the two views are ${gap} apart).</p>
-      <button type="button" data-act="confirm" data-pair="${esc(pair)}">Confirm as pair bias</button></div>` : ''}`;
+      <button type="button" data-act="confirm" data-pair="${esc(pair)}"${canSave() ? '' : ' disabled'}>Confirm as pair bias</button></div>` : ''}`;
   return biasViewHtml(pairBias, pair, checklist, { pre });
 }
 // ---- right pane ----
 const linkValue = (v, kind) => (kind !== 'yield' && Math.abs(v) < 10 ? v.toFixed(4) : v.toFixed(2));
 const linkChange = (v, kind) => (v == null ? '' : `${v > 0 ? '+' : ''}${v.toFixed(2)}${kind === 'yield' ? '' : '%'}`);
-const linkSide = (label, last, kind) => (last ? `<span class="link-side">${esc(label)} <b>${linkValue(last.value, kind)}</b> ${linkChange(last.chg1d, kind)} <span class="faint">(${esc(fmtDate(last.asOf))})</span></span>` : `<span class="link-side">${esc(label)} <span class="faint">no value</span></span>`);
+const linkSide = (label, last, kind) => (last ? `<span class="link-side">${esc(label)} <b>${linkValue(last.value, kind)}</b> ${linkChange(last.chg1d, kind)} <span class="faint">(${esc(dateOr(last.asOf))})</span></span>` : `<span class="link-side">${esc(label)} <span class="faint">no value</span></span>`);
 // -1..1 bar: the usual range (p10 to p90) shaded, the 20-day reading as a dot (amber when it needs a look).
 function linkMeter(r, normal, warn) {
   const x = (v) => ((Math.max(-1, Math.min(1, v)) + 1) / 2) * 200;
@@ -1458,7 +1462,7 @@ function printsHtml(ccy, label, reads) {
   if (!rows.length) return '';
   return `${label ? `<h3 class="bias-sub">${esc(label)}</h3>` : ''}<ul class="print-list">${rows.map(([k, name]) => { const x = p[k];
     return `<li><b>${esc(x.series)}</b> <span class="muted">${esc(x.period)}</span><div>${esc(x.actual)} vs ${x.consensus == null ? 'no consensus' : `${esc(x.consensus)} expected`} · previous ${esc(x.previous)}</div>
-      <div class="small muted">${name} · released ${esc(fmtDate(x.released))}</div></li>`; }).join('')}</ul>`;
+      <div class="small muted">${name} · released ${esc(dateOr(x.released))}</div></li>`; }).join('')}</ul>`;
 }
 // ids: link ids from bias-checklist.json links[CCY], joined over both legs for a pair.
 function linkedMarketsHtml(ccys, ids, corr) {
@@ -1507,7 +1511,7 @@ function biasFormHtml(f, checklist) {
       ${row(isCcy ? step('week')?.title || 'Week ahead' : 'Watch', isCcy ? step('week')?.question : '', ta('watch', 'Watch', v.watch, 'The releases and meetings that confirm or kill this view.'), 'week')}
       ${f.err ? `<p class="error" role="alert">${esc(f.err)}</p>` : ''}
       <div class="form-actions"><button type="submit" class="btn primary"${!canSave() || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : localMode() ? 'Save (local test)' : 'Save'}</button>
-        <button type="button" class="btn" data-act="cancel">Cancel</button>${f.biasId ? `<button type="button" class="btn danger" data-act="delete"${f.busy ? ' disabled' : ''}>Delete</button>` : ''}
+        <button type="button" class="btn" data-act="cancel">Cancel</button>${f.biasId ? `<button type="button" class="btn danger" data-act="delete"${!canSave() || f.busy ? ' disabled' : ''}>Delete</button>` : ''}
         <span class="small muted">Saving replaces today's entry if there is one; earlier days are kept.</span></div></form>`;
 }
 
@@ -1531,7 +1535,8 @@ render.bias = async (main) => {
     form = { instrument, group, current, biasId, isPair, baseSnap: biasFormSnap(base), vals: biasFormDraft(base, draftLoad(instrument)), err: '', auth: false, busy: false };
   };
   // Another item or the page being left: with unsaved text, ask first. Returns false when the user stays.
-  const leave = () => { if (dirty() && !confirm(LEAVE_TEXT)) return false; if (form) draftClear(form.instrument); form = null; return true; };
+  // A save in flight is the exception: no prompt and the draft stays, so a failed save can still be recovered (its outcome shows in msg).
+  const leave = () => { if (form?.busy) { form = null; return true; } if (dirty() && !confirm(LEAVE_TEXT)) return false; if (form) draftClear(form.instrument); form = null; return true; };
   const goTo = (id) => { item = id; picked = null; history.replaceState(null, '', `#${encodeURIComponent(id)}`); shownHash = location.hash; };
 
   const msgHtml = () => (!msg ? '' : msg.bad ? `<p class="error" role="alert">${esc(msg.text)}</p>${msg.auth ? connectPanel() : ''}` : `<div class="note" role="status">${esc(msg.text)}</div>`);
@@ -1578,23 +1583,34 @@ render.bias = async (main) => {
     try {
       const { data, commit } = await ghUpdate('biases', (d) => upsertBias(d, f.instrument, f.group,
         f.isPair ? { ...entry, legs: { base: legOf(d?.biases || [], f.instrument.slice(0, 3)), quote: legOf(d?.biases || [], f.instrument.slice(3)) } } : entry), `Bias: update ${f.instrument} (desk)`);
-      draftClear(f.instrument); form = null; store(data); msg = { text: savedText(commit) };
-      if (item === 'new') { newPick = { group: 'equity', name: '', started: false }; goTo(biases.find((b) => b.instrument === f.instrument).id); } else picked = 'read';
-    } catch (e) { f.err = e.message; f.auth = isAuthError(e); f.busy = false; }
+      draftClear(f.instrument); store(data);
+      if (form !== f) msg = { text: `${f.instrument}: ${savedText(commit)}` };   // left the page mid-save: leave the open form and item alone
+      else { form = null; msg = { text: savedText(commit) };
+        if (item === 'new') { newPick = { group: 'equity', name: '', started: false }; goTo(biases.find((b) => b.instrument === f.instrument).id); } else picked = 'read'; }
+    } catch (e) {
+      if (form !== f) msg = { text: `${f.instrument} was not saved: ${e.message} Your text is kept as a draft.`, bad: true, auth: isAuthError(e) };
+      else { f.err = e.message; f.auth = isAuthError(e); f.busy = false; }
+    }
     draw();
   };
   const deleteBias = async () => {
     if (!form?.biasId || form.busy) return;
+    if (!canSave()) { msg = { text: 'Connect GitHub first, or use local test mode.', bad: true, auth: true }; draw(); return; }
     const f = form, id = f.biasId;
     if (!confirm(`Delete the ${f.instrument} bias and its history? This can't be undone from the desk.${linkedCountText('biasId', id, book)}`)) return;
     f.err = ''; f.auth = false; f.busy = true; draw();
     try {
       const { data } = await ghUpdate('biases', (d) => ({ ...d, biases: (d?.biases || []).filter((x) => x.id !== id) }), `Bias: delete ${f.instrument} (desk)`);
-      draftClear(f.instrument); form = null; store(data); msg = { text: `Deleted ${f.instrument}.` }; goTo('USD'); window.scrollTo(0, 0);
-    } catch (e) { f.err = e.message; f.auth = isAuthError(e); f.busy = false; }
+      draftClear(f.instrument); store(data); msg = { text: `Deleted ${f.instrument}.` };
+      if (form === f) { form = null; goTo('USD'); window.scrollTo(0, 0); }
+    } catch (e) {
+      if (form !== f) msg = { text: `${f.instrument} was not deleted: ${e.message}`, bad: true, auth: isAuthError(e) };
+      else { f.err = e.message; f.auth = isAuthError(e); f.busy = false; }
+    }
     draw();
   };
   const confirmPair = async (pair) => {
+    if (!canSave()) { msg = { text: 'Connect GitHub first, or use local test mode.', bad: true, auth: true }; draw(); return; }
     try {
       const { data, commit } = await ghUpdate('biases', (d) => {
         const s = pairSuggestions(d?.biases || []).find((x) => x.pair === pair);
@@ -1630,7 +1646,7 @@ render.bias = async (main) => {
     else if (act === 'discard') { draftClear(biasItem(biases, item).instrument); draw(); }
     else if (act === 'check') { picked = 'checklist'; draw(); }
     else if (act === 'back') { picked = 'read'; draw(); }
-    else if (act === 'cancel') { if (dirty() && !confirm(LEAVE_TEXT)) return; if (form) draftClear(form.instrument); form = null; picked = 'read'; if (item === 'new') newPick.started = false; draw(); }
+    else if (act === 'cancel') { if (form?.busy) return; if (dirty() && !confirm(LEAVE_TEXT)) return; if (form) draftClear(form.instrument); form = null; picked = 'read'; if (item === 'new') newPick.started = false; draw(); }
     else if (act === 'delete') deleteBias();
     else if (act === 'confirm') { b.disabled = true; confirmPair(b.dataset.pair); }
     else if (act === 'new-change') {
