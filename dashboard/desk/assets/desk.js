@@ -2050,7 +2050,7 @@ render.trades = async (main) => {
       ${bookFactsHtml(rows)}
       ${open || closed || (t.manage || []).length ? manageHtml(t, open) : ''}
       ${sub === 'fill' && planned ? fillForm(t) : sub === 'close' && open ? closeForm(t) : ''}
-      <div class="form-actions">${sub ? '' : buttons}${btn('edit', 'Edit')}${btn('delete', 'Delete', 'danger')}</div></div>`;
+      <div class="form-actions">${sub ? '' : buttons + btn('edit', 'Edit') + btn('delete', 'Delete', 'danger')}</div></div>`;
   };
 
   const draw = () => {
@@ -2077,14 +2077,20 @@ render.trades = async (main) => {
     const f = $('form.tr-guard'); if (f && !vals) vals = readForm(f);
     busy = true; msg = null; draw();
     try { const res = await ghUpdate('trades', (d) => change(d || { trades: [] }), `Trade: ${label} (desk)`); data = res.data; msg = { text: savedText(res.commit) }; return true; }
-    catch (e) { msg = { text: e.message, bad: true, auth: isAuthError(e) }; return false; }
+    catch (e) { if (e.stale) { data = e.stale; vals = null; sub = null; } msg = { text: e.message, bad: true, auth: isAuthError(e) }; return false; }
     finally { busy = false; }
   };
-  const patchOne = (id, patch) => (d) => ({ ...d, trades: (d.trades || []).map((x) => (x.id === id ? { ...x, ...patch, edited: today() } : x)) });
+  // A journal action: the patch is built from the freshly read trade (so nothing another device saved is overwritten), and only
+  // when the trade is still at a stage the action starts from; else nothing is saved and the page redraws from the fresh file.
+  const patchOne = (id, action, makePatch) => (d) => {
+    const x = (d.trades || []).find((y) => y.id === id);
+    if (!x || !actionAllowed(action, tradeStatus(x))) throw Object.assign(new Error('This trade changed elsewhere — reloaded.'), { stale: d });
+    return { ...d, trades: d.trades.map((y) => (y.id === id ? { ...y, ...makePatch(y), edited: today() } : y)) };
+  };
   const fail = (text) => { msg = { text, bad: true }; draw(); };
   // keep: a note leaves an open fill / close form and its typed text as they are.
-  const act = async (patch, label, keep = false) => { const t = current(); if (!t || busy) return;
-    if (await run(patchOne(t.id, patch), `${label} ${t.instrument}`)) { if (keep) noteDraft = ''; else { vals = null; sub = null; } } draw(); };
+  const act = async (action, makePatch, label, keep = false) => { const t = current(); if (!t || busy) return;
+    if (await run(patchOne(t.id, action, makePatch), `${label} ${t.instrument}`)) { if (keep) noteDraft = ''; else { vals = null; sub = null; } } draw(); };
 
   const saveForm = async (f) => {
     if (busy) return;
@@ -2117,13 +2123,13 @@ render.trades = async (main) => {
   };
   const doFill = (f) => { const v = readForm(f), p = fillPatch(v.fillPrice, v.fillTime); vals = v;
     if (!p) return fail('Give the fill price and time.');
-    return act({ ...p, opened: p.fillTime.slice(0, 10) }, 'fill'); };
+    return act('fill', () => ({ ...p, opened: p.fillTime.slice(0, 10) }), 'fill'); };
   const doClose = (f) => { const v = readForm(f), p = closePatch(v); vals = v;
     if (!p) return fail('Give the exit price and time.');
-    return act(p, 'close'); };
+    return act('close', () => p, 'close'); };
   const doNote = (f) => { const t = current(), text = String(new FormData(f).get('noteText') || '').trim(), date = nowLocal(); noteDraft = text;
     if (!t || busy || !text) return;
-    return act({ manage: addNote(t, text, date) }, 'note', true); };
+    return act('note', (x) => ({ manage: addNote(x, text, date) }), 'note', true); };
   const remove = async () => {
     const t = current(); if (!t || busy) return;
     const n = usedBy('trade', t.id, usedBook()).length;
@@ -2135,14 +2141,14 @@ render.trades = async (main) => {
   main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     const a = b.dataset.act;
-    if (a === 'edit') { editing = true; sub = null; msg = null; vals = null; draw(); }
-    else if (a === 'fill' || a === 'close') { sub = a; msg = null; vals = null; draw(); }
+    if (a === 'edit') { if (busy || (guard.dirty() && !confirm(LEAVE_TEXT))) return; guard.clear(); editing = true; sub = null; msg = null; vals = null; draw(); }
+    else if (a === 'fill' || a === 'close') { if (busy || (guard.dirty() && !confirm(LEAVE_TEXT))) return; guard.clear(); sub = a; msg = null; vals = null; draw(); }
     else if (a === 'cancel') {
       if (busy || (guard.dirty() && !confirm(LEAVE_TEXT))) return;
       guard.clear(); editing = false; sub = null; vals = null; msg = null;
       if (item === 'new') { item = ''; goTo(''); }
       draw();
-    } else if (a === 'skipped' || a === 'expired' || a === 'planned') act({ status: a }, a === 'planned' ? 'back to planned' : `mark ${a}`);
+    } else if (a === 'skipped' || a === 'expired' || a === 'planned') act(a, () => ({ status: a }), a === 'planned' ? 'back to planned' : `mark ${a}`);
     else if (a === 'delete') remove();
   });
   main.addEventListener('submit', (ev) => { ev.preventDefault(); const id = ev.target.id;

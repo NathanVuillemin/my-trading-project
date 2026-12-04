@@ -563,6 +563,21 @@ describe('trade journal logic', () => {
     assert.equal(L.setupValue('__other', ''), '');
     assert.equal(L.setupValue('', 'x'), '');
   });
+  test('actionAllowed: each action only from the stage it belongs to', () => {
+    const ok = L.actionAllowed;
+    assert.equal(ok('fill', 'planned'), true);
+    assert.equal(ok('fill', 'closed'), false);
+    assert.equal(ok('skipped', 'planned'), true);
+    assert.equal(ok('expired', 'open'), false);
+    assert.equal(ok('planned', 'skipped'), true);
+    assert.equal(ok('planned', 'expired'), true);
+    assert.equal(ok('planned', 'closed'), false);
+    assert.equal(ok('close', 'open'), true);
+    assert.equal(ok('close', 'closed'), false);
+    assert.equal(ok('note', 'open'), true);
+    assert.equal(ok('note', 'planned'), false);
+    assert.equal(ok('bogus', 'open'), false);
+  });
   test('defaults exist for setups and tags', () => {
     assert.deepEqual(L.TRADE_SETUPS, ['Liquidity entry A', 'Liquidity entry B', 'AAA liquidity']);
     assert.equal(L.TRADE_TAGS.length, 9);

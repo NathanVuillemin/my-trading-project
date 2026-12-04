@@ -206,6 +206,9 @@
   const addNote = (t, text, date) => (String(text ?? '').trim() ? [...(t?.manage || []), { date, text: String(text).trim() }] : null);
   // The setup to save: the list choice, or for Other ('__other') the text typed.
   const setupValue = (choice, other) => (choice === '__other' ? String(other ?? '').trim() : choice || '');
+  // Which stage a journal action may start from (checked against the freshly read trade before it is saved).
+  const ACTION_FROM = { fill: ['planned'], skipped: ['planned'], expired: ['planned'], planned: ['skipped', 'expired'], close: ['open'], note: ['open'] };
+  const actionAllowed = (action, status) => (ACTION_FROM[action] || []).includes(status);
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dayMonth = (ymd) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}`;
   const levelLabel = (l) => `Level ${l.instrument}${l.level != null && l.level !== '' ? ' ' + l.level : ''}`;
@@ -358,7 +361,7 @@
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
     tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine, ksCurrency,
-    TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
+    actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;
   else Object.assign(window, DeskLogic);
