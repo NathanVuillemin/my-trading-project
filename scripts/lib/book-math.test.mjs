@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { rOf, tradeR, isOpen, liveR, againstBias, tradeStats, linkCounts } = require('../../dashboard/desk/assets/book-math.js');
+const { rOf, tradeR, statusOf, isOpen, liveR, againstBias, tradeStats, linkCounts } = require('../../dashboard/desk/assets/book-math.js');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
 
 test('tradeR: long and short results, planned R, zero risk', () => {
@@ -72,6 +72,25 @@ test('biasViewAt: the view in force on a date, oldest when the trade predates th
   assert.equal(biasViewAt(b, '').direction, 'bullish');
   assert.equal(biasViewAt({ history: [] }, '2026-11-12'), null);
   assert.equal(biasViewAt(null, '2026-11-12'), null);
+});
+
+test('isOpen follows status; old trades without status keep the old rule', () => {
+  for (const status of ['planned', 'skipped', 'expired', 'closed']) assert.equal(isOpen({ status, entry: 1 }), false, status);
+  assert.equal(isOpen({ status: 'open', entry: 1 }), true);
+  assert.equal(isOpen({ status: 'open', entry: 1, exit: 1.1 }), true);
+  assert.equal(isOpen({ entry: 1 }), true);
+  assert.equal(isOpen({ entry: 1, exit: 1.1 }), false);
+  assert.equal(isOpen({ entry: 1, closed: '2026-11-20' }), false);
+});
+
+test('statusOf and DeskLogic.tradeStatus agree', () => {
+  const { tradeStatus } = require('../../dashboard/desk/assets/desk-logic.js');
+  const cases = [
+    {}, { entry: 1 }, { exit: 1.1 }, { exit: 0 }, { exit: '' }, { exit: null }, { exit: 'x' }, { closed: '2026-11-20' },
+    { status: 'planned' }, { status: 'open' }, { status: 'closed' }, { status: 'skipped' }, { status: 'expired' },
+    { status: 'open', exit: 1.1 }, { status: 'planned', closed: '2026-11-20' },
+  ];
+  for (const t of cases) assert.equal(statusOf(t), tradeStatus(t), JSON.stringify(t));
 });
 
 test('rOf and tradeR use fillPrice over entry; risk stays the planned distance', () => {

@@ -168,7 +168,8 @@
 
   // ---------- journal, week and "used by" ----------
   // A trade's stage. Old trades have no status: closed when exit or closed is set, else open.
-  const tradeStatus = (t) => t.status || (t.exit != null && t.exit !== '' || t.closed ? 'closed' : 'open');
+  // Same legacy rule as BookMath.statusOf (a test keeps them equal).
+  const tradeStatus = (t) => t.status || (t.closed || (t.exit != null && t.exit !== '' && Number.isFinite(Number(t.exit))) ? 'closed' : 'open');
   // Monday (ymd) of the week a date falls in. Weeks run Monday to Sunday.
   const weekMonday = (ymd) => addDays(ymd, -((new Date(ymd + 'T12:00:00Z').getUTCDay() + 6) % 7));
   const inWeek = (ymd, monday) => !!ymd && ymd >= monday && ymd <= addDays(monday, 6);

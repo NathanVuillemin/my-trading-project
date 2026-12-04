@@ -22,12 +22,13 @@
     return { risk, resultR: rOf(t, t.exit), plannedR: rOf(t, t.target) };
   }
 
-  const isOpen = (t) => !t.closed && num(t.exit) == null;
+  // A trade's stage. Same rule as DeskLogic.tradeStatus (kept here so this file stands alone; a test keeps them equal):
+  // an explicit status wins, else closed when exit or closed is set, else open.
+  const statusOf = (t) => t.status || (t.closed || num(t.exit) != null ? 'closed' : 'open');
+  // Open = filled and running. Planned, skipped and expired trades are not open.
+  const isOpen = (t) => statusOf(t) === 'open';
   const liveR = (t, last) => rOf(t, last);
   const againstBias = (t) => (t.direction === 'long' && t.biasDirection === 'bearish') || (t.direction === 'short' && t.biasDirection === 'bullish');
-
-  // Same rule as DeskLogic.tradeStatus (kept here so this file stands alone).
-  const statusOf = (t) => t.status || (!isOpen(t) ? 'closed' : 'open');
 
   // Closed trades with a result only. Win = result above 0 R. Months by close date, newest first.
   // Skipped and expired trades are listed apart (newest planned week first), without R.
@@ -75,7 +76,7 @@
     return { ks: n(killSwitches), lv: n(levels), tr: n(trades) };
   }
 
-  const BookMath = { rOf, tradeR, isOpen, liveR, againstBias, tradeStats, biasViewAt, linkCounts };
+  const BookMath = { rOf, tradeR, statusOf, isOpen, liveR, againstBias, tradeStats, biasViewAt, linkCounts };
   if (typeof module !== 'undefined' && module.exports) module.exports = BookMath;
   else Object.assign(window, BookMath);
 })();
