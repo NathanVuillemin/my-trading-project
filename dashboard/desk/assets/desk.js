@@ -4,13 +4,13 @@
 // ideas) is saved to ./data/ through GitHub; the one thing it reads is a small live price file, used
 // to hold his entries against the market. It shows no data he is already sent elsewhere.
 
-// Four sections: Today (the brief), Markets (what the data says, to back an idea), My Book (building my biases
-// and ideas) and Knowledge (what I am learning: the course framework, my technical rules). Markets, My Book and
+// Four sections: Today (the brief), My Book (building my biases and ideas), Markets (what the data says, to back an
+// idea) and Knowledge (what I am learning: the course framework, my technical rules). My Book, Markets and
 // Knowledge open their row of pages in the bar; Today is one page.
 const SECTIONS = [
   { id: 'today', label: 'Today' },
-  { id: 'markets', label: 'Markets' },
   { id: 'book', label: 'My Book' },
+  { id: 'markets', label: 'Markets' },
   { id: 'knowledge', label: 'Knowledge' },
 ];
 const PAGES = [
@@ -239,12 +239,6 @@ const histUsd = (c, i) => (c === 'USD' ? 1 : prices.history.usd[c][i]);
 // ---------- small shared pieces ----------
 const pad2 = (n) => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-// Links Nathan opens daily (his coach's Markets Desk) are private: kept in this browser only, never in the repo.
-const LINKS_KEY = 'desk.links';
-const links = {
-  get() { try { return JSON.parse(localStorage.getItem(LINKS_KEY) || '{}'); } catch { return {}; } },
-  set(v) { try { localStorage.setItem(LINKS_KEY, JSON.stringify(v)); } catch { /* storage blocked */ } },
-};
 const SESSIONS = [['Tokyo', 'Asia/Tokyo', 9, 18], ['London', 'Europe/London', 8, 17], ['New York', 'America/New_York', 8, 17]];
 function sessionState(now = new Date()) {
   return SESSIONS.map(([name, timeZone, open, close]) => {
@@ -400,21 +394,13 @@ function strengthBars(currencies) {
 const render = {};
 
 // ---------- hub: today ----------
-// Nothing here repeats what Nathan is sent. It shows his pairs and calls against live prices,
-// the daily read as a checklist, his three lines for the day, and his kill switches.
-const DAILY_QUESTIONS = [
-  ['What happened, in one story?', 'Markets Desk, Morning debrief: the summary paragraph', 'md'],
-  ['Did pricing move towards or away from my gap?', 'Markets Desk, Morning debrief: what\'s priced for each central bank, my currencies only', 'md'],
-  ['What happened to my pairs, and why?', 'Markets Desk, Morning debrief: currencies in depth, my pairs only', 'md'],
-  ['What is due today and tomorrow, and what would each outcome do?', 'Markets Desk, Morning debrief: scenarios for this week\'s big events; Market Context: Today', 'md'],
-  ['Where are the levels?', 'Markets Desk, Morning debrief: levels to watch, my pairs', 'md'],
-  ['Anything I missed?', 'Market Context: Today, Shifts; alert emails', 'mc'],
-  ['Are my biases still valid?', 'My kill switches against 1 to 6', 'ks'],
-];
-
+// Nothing here repeats what Nathan is sent. The top is the summary (overnight releases, my biases, pairs to look
+// at, daily numbers); below it his pairs and calls against live prices and his kill switches.
 render.hub = async (main) => {
   const today = ymd(), target = scMonday();
-  const [index, ks, lv, notes, news, drv] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), loadLive('daily-notes', true), loadLive('news', true).catch(() => null), loadLive('drivers', true).catch(() => null), loadPrices()]);
+  const since = lastSession(new Date());
+  const opt = (name) => loadLive(name, true).catch(() => null);
+  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), loadPrices().catch(() => null)]);
   let attrKey = 'wtdPct', moveKey = 'z5d';
   // Unusual moves (Alfie's vol-adjusted ranking): each market's move against its own normal day, biggest first.
   const movesHtml = (k) => {
@@ -448,12 +434,61 @@ render.hub = async (main) => {
   const card = wk ? await loadLive(`scorecard-${wk.monday}`, true) : null;
   const myPairs = card?.pairs || [], events = card?.events || [];
   const kills = ks?.killSwitches || [], levels = lv?.levels || [];
-  let days = notes?.days || {};
-  const note = { story: '', ifThen: '', biasCheck: '', done: [], ...(days[today] || {}) };
-  let msg = '';
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   const wayPill = (way) => `<span class="pill ${way > 0 ? 'bull' : way < 0 ? 'bear' : 'flat'}">${way > 0 ? 'with me' : way < 0 ? 'against me' : 'flat'}</span>`;
   const signOf = (n) => (Math.abs(n) < 0.05 ? 0 : Math.sign(n));
+
+  // ---------- summary at the top: overnight releases, my biases, pairs to look at, daily numbers ----------
+  // Each box shows the date of its newest data; amber only when that date is older than today. A missing file
+  // gives "No data yet" in its own box and the rest still draws.
+  const biases = biasFile?.biases || [];
+  const dayOf = (iso) => (iso ? String(iso).slice(0, 10) : '');
+  const dateTag = (label, iso) => (iso ? `<span class="${dayOf(iso) < today ? 'pill warn' : 'small muted'}">${label} ${esc(fmtDate(dayOf(iso)))}</span>` : '');
+  const noData = '<span class="muted">No data yet</span>';
+  const weekday = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
+  const ov = overnight(reads, biases, since);
+  const overnightLine = () => `<button type="button" class="tdy-line" data-act="overnight" aria-expanded="false">${reads
+    ? `${ov.rows.length} ${ov.rows.length === 1 ? 'release' : 'releases'} since ${weekday(since)}, ${ov.touching} touch my biases` : 'No data yet on releases'}${reads?.updated ? ` · ${dateTag('reads', reads.updated)}` : ''} · News brief</button>`;
+  const overnightDetail = () => {
+    const releases = !reads ? noData : !ov.rows.length ? `<div class="muted">Nothing new since ${esc(weekday(since))}.</div>`
+      : `<ul class="list">${ov.rows.map((r) => `<li><span class="ccy">${esc(r.ccy)}</span><span class="grow">${esc(r.print.series)} <span class="muted">${esc(r.print.period)}</span> <b class="num">${esc(r.print.actual)}</b>
+          <span class="muted">${r.print.consensus === null || r.print.consensus === undefined ? '(no consensus)' : `vs ${esc(r.print.consensus)}`} · previous ${esc(r.print.previous)}</span></span>${r.touchesBias ? '<span class="pill flat">my bias</span>' : ''}</li>`).join('')}</ul>`;
+    return `<div class="pc-h">Releases ${reads?.updated ? `<span class="small muted">· country reads updated ${esc(fmtDate(dayOf(reads.updated)))}</span>` : ''}</div>${releases}<div class="tdy-news">${newsHtml()}</div>`;
+  };
+  const biasRowsHtml = () => (!biasFile ? noData : `<div class="tdy-rows">${biasRows(biases, checklist, corr?.links || [], reads, today, since).map((r) => `<a class="tdy-row" href="bias.html#${esc(r.ccy)}">
+      <span class="ccy">${esc(r.ccy)}</span>${r.score === null ? '' : scoreChip(r.score)}${r.age === null ? '' : `<span class="pill ${r.age > 7 ? 'warn' : 'flat'}">${ageWords(r.age)}</span>`}
+      ${r.flag === 'no bias' ? '<span class="muted small">no bias yet</span>' : `<span class="small ${r.flag === 'not holding' ? 'warn-t' : r.flag === 'new data' ? 'tdy-new' : 'muted'}">${esc(r.flag)}</span>${r.detail ? `<span class="small muted">${esc(r.detail)}</span>` : ''}`}</a>`).join('')}</div>`);
+  const pairs = biasFile ? pairsToLook(biases, card) : [];
+  const FROM = { gap: 'score gap', scorecard: 'this week\'s scorecard' };
+  const pairsHtml2 = () => (!biasFile ? noData : !pairs.length ? '<span class="muted">No pair stands out.</span>' : `<div class="tdy-rows">${pairs.map((p) => { const st = prices?.pairs?.[p.pair];
+    return `<a class="tdy-row" href="bias.html#${esc(p.pair)}"><span class="ccy">${esc(p.pair)}</span><span class="pill ${p.dir === 'LONG' ? 'bull' : 'bear'}">${esc(p.dir)}</span>
+      <span class="num">gap ${Math.abs(p.gap)}</span><span class="small muted">${p.from.map((f) => FROM[f]).join(' + ')}</span>
+      ${st ? `<span class="tdy-px num">${pxFmt(p.pair, st.last)} ${pctHtml(st.dayPct)}</span>` : prices ? '' : '<span class="small muted tdy-px">prices not reachable</span>'}</a>`; }).join('')}</div>`);
+  const cell = (label, body, dateText, href) => `<${href ? `a href="${href}"` : 'div'} class="tdy-cell"><div class="small muted">${label}</div><div>${body}</div><div class="small muted">${dateText || '&nbsp;'}</div></${href ? 'a' : 'div'}>`;
+  const dayText = (iso) => (iso ? esc(fmtDate(dayOf(iso))) : '');
+  const latestCell = (label, l, digits) => cell(label, l ? `<span class="num">${l.value.toFixed(digits)}</span> ${l.chg1d == null ? '' : pctHtml(l.chg1d)}` : noData, dayText(l?.asOf));
+  const bpTone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'muted');
+  const rateCell = (label, r) => cell(label, r?.value == null ? noData : `<span class="num">${r.value.toFixed(2)}%</span> ${r.chg21bp == null ? '' : `<span class="num small ${bpTone(r.chg21bp)}">${r.chg21bp > 0 ? '+' : ''}${r.chg21bp}bp 21d</span>`}`, dayText(r?.asOf));
+  const dailyHtml = () => {
+    const link = (id) => corr?.links?.find((l) => l.id === id);
+    const nom = corr?.rates?.nominal, vix = corr?.vol?.gauges?.find((g) => g.key === 'vix'), ratio = corr?.vol?.term?.vixOverVix3m;
+    const priced = pricedRows(card).filter((r) => r.priced12m !== null), bp = (n) => `${n > 0 ? '+' : ''}${n}bp`;
+    const scDate = card ? (card.updated ? dayOf(card.updated) : card.monday) : '';
+    const cot = cotLine(pos, today), st = stressRead(corr, drv);
+    const stDates = st.ratio?.asOf && st.hy?.asOf && dayOf(st.ratio.asOf) !== dayOf(st.hy.asOf) ? `ratio ${dayText(st.ratio.asOf)} · HY ${dayText(st.hy.asOf)}` : dayText(st.ratio?.asOf || st.hy?.asOf);
+    return `<div class="tdy-cells">${latestCell('DXY', link('dxy-us2y')?.lastT, 2)}${rateCell('US 2Y', nom?.y2)}${rateCell('US 10Y', nom?.y10)}
+      ${cell('VIX', vix?.value == null ? noData : `<span class="num">${vix.value.toFixed(2)}</span>`, dayText(vix?.asOf))}
+      ${cell('VIX/VIX3M', ratio?.value == null ? noData : `<span class="num">${ratio.value.toFixed(2)}</span>`, dayText(ratio?.asOf))}
+      ${latestCell('Gold', link('gold-dxy')?.lastT, 1)}${latestCell('Oil', link('usdcad-wti')?.lastD, 2)}
+      ${cell('Priced per bank', !card ? noData : priced.length ? priced.map((r) => `${esc(r.ccy)} <span class="num">${bp(r.priced12m)}</span>${r.weekChange === null ? '' : `, wk <span class="num">${bp(r.weekChange)}</span>`}`).join(' · ') : 'not filled', priced.length ? dayText(scDate) : '', !priced.length && card ? 'scorecard.html' : '')}
+      ${cell('COT', cot.fresh ? `COT ${esc(fmtDate(cot.date))}` : pos ? esc(cot.text) : noData, cot.fresh ? '' : dayText(pos?.cotDate), cot.fresh ? 'positioning.html' : '')}
+      ${cell('Stress', st.word === 'no data yet' ? noData : `${esc(st.word)}${st.ratio ? ` · ratio <span class="num">${st.ratio.value.toFixed(2)}</span>` : ''}${st.hy ? ` · HY <span class="num">${st.hy.value.toFixed(2)}%</span> (${st.hy.chg4w > 0 ? '+' : st.hy.chg4w < 0 ? '−' : ''}${Math.abs(st.hy.chg4w).toFixed(2)}pp 4w)` : ''}`, stDates, 'regime.html')}</div>`;
+  };
+  const summaryHtml = () => `<div class="tdy">
+      <section class="panel tdy-overnight"><div id="tdy-line">${overnightLine()}</div><div class="tdy-detail" id="tdy-detail" hidden>${overnightDetail()}</div></section>
+      <div class="grid sc-grid"><section class="panel"><div class="panel-head"><h2>My biases</h2><span class="small">${[dateTag('links', corr?.asOf), dateTag('prints', reads?.updated)].filter(Boolean).join(' · ')}</span></div>${biasRowsHtml()}</section>
+        <section class="panel"><div class="panel-head"><h2>Pairs to look at</h2><span id="tdy-age">${priceAge()}</span></div><div id="tdy-pairs">${pairsHtml2()}</div></section></div>
+      <section class="panel"><div class="panel-head"><h2>Daily numbers</h2></div>${dailyHtml()}</section></div>`;
 
   const statusHtml = () => {
     const next = events.filter((e) => e.date >= today).sort(byDate)[0];
@@ -501,60 +536,42 @@ render.hub = async (main) => {
     <p class="small faint" style="margin:8px 0 0">Each currency against the other seven, averaged. Strongest this week first.</p>`;
   };
 
-  const linkFor = (kind) => ({ md: links.get().marketsDesk, mc: links.get().mc || 'https://marketcontext.com/market-flow', ks: 'kill-switches.html' }[kind]);
-  const prev = Object.keys(days).filter((d) => d < today).sort().at(-1);
-  const readHtml = () => `<ul class="checks">${DAILY_QUESTIONS.map(([q, where, kind], i) => `<li>
-      <input type="checkbox" data-q="${i + 1}" ${note.done.includes(i + 1) ? 'checked' : ''}>
-      <span class="grow"><b>${i + 1}. ${esc(q)}</b><div class="small muted">${linkFor(kind) ? `<a href="${esc(linkFor(kind))}" ${kind === 'ks' ? '' : 'target="_blank" rel="noopener"'}>${esc(where)} ↗</a>` : esc(where)}</div></span></li>`).join('')}</ul>
-    <div class="form-grid">
-      <label class="full">The day in one sentence<textarea rows="2" id="dn-story" placeholder="What happened, as one story">${esc(note.story)}</textarea></label>
-      <label class="full">Today's event and my if / then<textarea rows="2" id="dn-ifthen" placeholder="If __ prints above __, pricing moves __, my pair should __">${esc(note.ifThen)}</textarea></label>
-      <label class="full">Bias check<textarea rows="2" id="dn-bias" placeholder="Holds / a kill switch fired / the gap is closing">${esc(note.biasCheck)}</textarea></label>
-    </div>
-    <div class="form-actions"><button class="btn primary" data-act="save-note">${localMode() ? 'Save today (local test)' : ghToken.get() ? 'Save today to GitHub' : 'Save today (connect GitHub first)'}</button>
-      ${days[today]?.saved ? `<span class="small faint">saved ${new Date(days[today].saved).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>` : ''}</div>
-    ${prev ? `<div class="note" style="margin:12px 0 0"><b>${fmtDate(prev)}:</b> ${esc(days[prev].story || '—')}<br><span class="small">Bias check: ${esc(days[prev].biasCheck || '—')}</span></div>` : ''}
-    <details class="small" style="margin-top:12px"><summary class="muted">Links for the checklist (kept in this browser only)</summary>
-      <div class="form-grid" style="margin-top:8px">
-        <label class="wide">Markets Desk link<input id="ln-md" value="${esc(links.get().marketsDesk || '')}" placeholder="https://claude.ai/…"></label>
-      </div><div class="form-actions"><button class="btn" data-act="save-links">Save links on this device</button></div></details>`;
-
   const hot = kills.filter((x) => x.status !== 'armed');
   const draw = () => {
-    main.innerHTML = head(`Today · ${fmtDate(today)}`, 'My pairs and calls against live prices, the daily read, my three lines. What I am sent stays where I read it.',
+    main.innerHTML = head(`Today · ${fmtDate(today)}`, 'What changed overnight, my biases, the pairs to look at and the daily numbers; then my pairs and calls against live prices. What I am sent stays where I read it.',
         `<a class="btn" href="scorecard.html?week=${target}">Weekly build →</a>`) +
-      `<div id="hub-msg">${msg ? `<div class="note">${msg}</div>` : ''}</div>` + (canSave() ? '' : connectPanel()) +
+      summaryHtml() +
       `<div class="statusbar" id="hub-status">${statusHtml()}</div>
       <div class="panel-head"><h2>My pairs${wk ? ` · week of ${fmtDate(wk.monday)}` : ''}</h2>${wk && wk.monday !== target ? `<a href="scorecard.html?week=${target}">No build yet for the week of ${fmtDate(target)} →</a>` : ''}</div>
       <div id="hub-pairs">${pairsHtml()}</div>
       <div class="grid sc-grid" style="margin-top:14px">
-        ${panel('The daily read', readHtml())}
-        <div>${panel('My calls against price', `<div id="hub-calls">${callsHtml()}</div>`, { href: 'review.html', label: 'Review' }, '', sd(priceDay(), 'coinbase'))}
-          <div style="height:14px"></div>
-          ${panel('Kill switches fired or near', `<ul class="list">${hot.map((x) => `<li><span class="ccy">${esc(x.currency)}</span><span class="grow">${esc(x.condition)}<div class="small faint">${esc(x.now || '')}</div></span>${trigPill(x.status)}</li>`).join('') || `<div class="empty">None. ${kills.length} armed.</div>`}</ul>`, { href: 'kill-switches.html', label: 'Kill switches' })}</div>
+        ${panel('My calls against price', `<div id="hub-calls">${callsHtml()}</div>`, { href: 'review.html', label: 'Review' }, '', sd(priceDay(), 'coinbase'))}
+        ${panel('Kill switches fired or near', `<ul class="list">${hot.map((x) => `<li><span class="ccy">${esc(x.currency)}</span><span class="grow">${esc(x.condition)}<div class="small faint">${esc(x.now || '')}</div></span>${trigPill(x.status)}</li>`).join('') || `<div class="empty">None. ${kills.length} armed.</div>`}</ul>`, { href: 'kill-switches.html', label: 'Kill switches' })}
       </div>
       <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Whose story is it? Each currency against each other</h2>
         <span>${[['dayPct', 'Today'], ['wtdPct', 'This week'], ['m1Pct', '1 month']].map(([k, l]) => `<button class="chip ${attrKey === k ? 'on' : ''}" data-act="attr" data-k="${k}">${l}</button>`).join('')}</span></div>
         <div id="hub-attr">${attributionHtml(attrKey)}</div>${asOfStamp(sd(priceDay(), 'coinbase'))}</section>
       <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Unusual moves: what moved more than it normally does</h2>
         <span>${[['z1d', 'Last day'], ['z5d', '5 days']].map(([k, l]) => `<button class="chip ${moveKey === k ? 'on' : ''}" data-act="moves" data-k="${k}">${l}</button>`).join('')}</span></div>
-        <div id="hub-moves">${movesHtml(moveKey)}</div>${asOfStamp(sd(drv?.moves?.asOf, 'yahoo:^GSPC', 'yahoo:GC=F', 'yahoo:CL=F'))}</section>
-      ${panel('News: summary and where to read it', newsHtml(), null, '', news?.brief?.date || '')}`;
+        <div id="hub-moves">${movesHtml(moveKey)}</div>${asOfStamp(sd(drv?.moves?.asOf, 'yahoo:^GSPC', 'yahoo:GC=F', 'yahoo:CL=F'))}</section>`;
     main.querySelectorAll('.tv[data-symbol]').forEach((el) => tvMini(el, el.dataset.symbol));
   };
   // Live parts only: the forms and the charts are left alone.
   const paint = () => {
     $('#hub-status').innerHTML = statusHtml();
+    $('#tdy-age').innerHTML = priceAge(); $('#tdy-pairs').innerHTML = pairsHtml2();
     main.querySelectorAll('.pcard').forEach((el) => { const p = myPairs.find((x) => x.pair === el.dataset.pair); if (p) $('[data-live]', el).innerHTML = pairLive(p); });
     $('#hub-calls').innerHTML = callsHtml();
     $('#hub-attr').innerHTML = attributionHtml(attrKey);
   };
-  const say = (html) => { msg = html; $('#hub-msg').innerHTML = html ? `<div class="note">${html}</div>` : ''; };
 
   main.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
     ev.preventDefault();
-    if (b.dataset.act === 'attr') {
+    if (b.dataset.act === 'overnight') {
+      const open = $('#tdy-detail').hidden;
+      $('#tdy-detail').hidden = !open; b.setAttribute('aria-expanded', String(open));
+    } else if (b.dataset.act === 'attr') {
       attrKey = b.dataset.k;
       b.parentElement.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
       $('#hub-attr').innerHTML = attributionHtml(attrKey);
@@ -562,20 +579,6 @@ render.hub = async (main) => {
       moveKey = b.dataset.k;
       b.parentElement.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
       $('#hub-moves').innerHTML = movesHtml(moveKey);
-    } else if (b.dataset.act === 'save-links') {
-      links.set({ ...links.get(), marketsDesk: $('#ln-md').value.trim() });
-      Object.assign(note, { story: $('#dn-story').value, ifThen: $('#dn-ifthen').value, biasCheck: $('#dn-bias').value, done: [...main.querySelectorAll('[data-q]:checked')].map((x) => Number(x.dataset.q)) });
-      msg = 'Links saved on this device.'; draw();
-    } else if (b.dataset.act === 'save-note') {
-      if (!canSave()) { say('<span class="error">Connect GitHub first, or use local test mode.</span>'); return; }
-      const entry = { story: $('#dn-story').value.trim(), ifThen: $('#dn-ifthen').value.trim(), biasCheck: $('#dn-bias').value.trim(), done: [...main.querySelectorAll('[data-q]:checked')].map((x) => Number(x.dataset.q)), saved: new Date().toISOString() };
-      say('Saving…');
-      try {
-        const res = await ghUpdate('daily-notes', (d) => { const x = d || { days: {} }; x.days = { ...(x.days || {}), [today]: entry }; return x; }, `Daily note ${today} (desk)`);
-        days = res.data.days; Object.assign(note, entry);
-        msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
-      } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
-      draw();
     }
   });
   draw();
@@ -629,7 +632,8 @@ function viewFor(views, code, monday) {
   const fri = new Date(Date.parse(monday + 'T12:00:00Z') + 4 * 864e5).toISOString().slice(0, 10);
   return (views?.views?.[code] || []).find((v) => v.date <= fri) || null;
 }
-const viewAge = (date) => { const n = Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(date + 'T12:00:00Z')) / 864e5); return n <= 0 ? 'today' : n === 1 ? '1 day old' : `${n} days old`; };
+const ageWords = (n) => (n <= 0 ? 'today' : n === 1 ? '1 day old' : `${n} days old`);
+const viewAge = (date) => ageWords(Math.round((Date.parse(ymd() + 'T12:00:00Z') - Date.parse(date + 'T12:00:00Z')) / 864e5));
 const saveView = (code, text) => ghUpdate('views', (d) => {
   const next = { views: {}, ...(d || {}) }, date = ymd();
   next.views[code] = [{ date, text }, ...(next.views[code] || []).filter((v) => v.date !== date)];
