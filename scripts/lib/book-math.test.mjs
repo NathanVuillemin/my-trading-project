@@ -129,3 +129,16 @@ test('tradeStats: bySetup, bySession, byBiasSide, byPlan over closed trades; ski
   assert.deepEqual(tradeStats([]).skipped, []);
   assert.deepEqual(tradeStats([]).bySetup, []);
 });
+
+test('tradeStats: by* rows carry wins and winRate', () => {
+  const base = { direction: 'long', entry: 1, stop: 0.9, setup: 'S' };
+  const s = tradeStats([
+    { ...base, id: 'a', exit: 1.2, closed: '2026-11-20' },
+    { ...base, id: 'b', exit: 0.9, closed: '2026-11-21' },
+    { ...base, id: 'c', exit: 1.1, closed: '2026-11-22', setup: 'T' },
+  ]);
+  const row = s.bySetup.find((x) => x.setup === 'S');
+  assert.equal(row.wins, 1); assert.equal(row.winRate, 50);
+  assert.equal(s.bySetup.find((x) => x.setup === 'T').winRate, 100);
+  assert.equal(s.byPlan[0].wins, 2); close(s.byPlan[0].winRate, (2 / 3) * 100);
+});

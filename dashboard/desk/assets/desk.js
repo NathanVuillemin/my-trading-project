@@ -3403,7 +3403,32 @@ function tradesReviewPanel(trades, biases) {
       <div><div class="small muted" style="margin-bottom:4px">By bias, as it stood when the trade was logged</div>${table(['Bias', 'View', 'Trades', 'Total', 'Average'], st.byBias.map((b) => `<tr><td>${nameOf(b)}</td><td>${b.direction ? `<span class="pill ${BIAS_DIR[b.direction] || 'flat'}">${esc(b.direction)}</span>` : '—'}</td><td class="num">${b.n}</td><td>${rHtml(b.totalR)}</td><td>${rHtml(b.avgR)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No closed trades.</td></tr>')}</div>
     </div>
     ${open.length ? `<div class="small muted" style="margin:12px 0 4px">Open now</div><ul class="list">${open.map(({ t, r }) => `<li><span class="ccy">${esc(t.instrument)}</span> <span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span><span class="grow small muted">since ${t.opened ? fmtDate(t.opened) : '—'}</span>${rHtml(r)}${r == null ? ' <span class="small faint">no live price</span>' : ''}</li>`).join('')}</ul>` : ''}
-    <p class="small faint" style="margin:8px 0 0">R = what a trade made in units of what it risked (entry to stop). A win is a result above 0R. Trades with entry equal to stop have no R and are left out.</p>`, { href: 'trades.html', label: 'Trades' }, '', open.length ? sd(priceDay(), 'coinbase') : null);
+    <p class="small faint" style="margin:8px 0 0">R = what a trade made in units of what it risked (entry to stop). A win is a result above 0R. Trades with entry equal to stop have no R and are left out.</p>`, { href: 'trades.html', label: 'Trades' }, '', open.length ? sd(priceDay(), 'coinbase') : null)
+    + breakdownPanel(trades, st) + skippedPanel(st.skipped);
+}
+
+// Breakdowns of closed trades: which setup, session, bias side and plan habit pays. Dated by the newest closed trade.
+function breakdownPanel(trades, st) {
+  const newest = trades.filter((t) => statusOf(t) === 'closed').map((t) => t.closed || t.opened || '').sort().pop();
+  const SESS = Object.fromEntries(TR_SESSIONS.filter(([k]) => k).map(([k, l]) => [k, l]));
+  const none = (k, map) => (k === 'none' ? 'None' : map?.[k] || k);
+  const block = (title, label, rows, name) => `<div><div class="small muted" style="margin-bottom:4px">${title}</div>${st.closed ? `<div class="table-wrap"><table><thead><tr><th>${label}</th><th>Trades</th><th>Win rate</th><th>Total</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${name(r)}</td><td class="num">${r.n}</td><td class="num">${Math.round(r.winRate)}%</td><td>${rHtml(r.totalR)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No closed trades yet</div>'}</div>`;
+  const byN = (a, b) => b.n - a.n;
+  return panel('Review by setup, session, bias and plan', `<div class="grid sc-grid">
+    ${block('By setup', 'Setup', [...st.bySetup].sort(byN), (r) => esc(none(r.setup)))}
+    ${block('By session', 'Session', [...st.bySession].sort(byN), (r) => esc(none(r.session, SESS)))}
+    ${block('With or against my bias', 'Side', [...st.byBiasSide].sort(byN), (r) => ({ with: 'With bias', against: 'Against bias', none: 'No bias' })[r.side])}
+    ${block('Followed the plan?', 'Plan', [...st.byPlan].sort(byN), (r) => ({ followed: 'Followed plan', not: 'Broke plan', unset: 'Not recorded' })[r.plan])}
+    </div><p class="small faint" style="margin:8px 0 0">Closed trades only. A win is a result above 0R.</p>`, { href: 'trades.html', label: 'Trades' }, 'ts-gap', newest ? sd(newest) : null);
+}
+
+// Trades I planned and did not take: the reason is what to learn from. Dated by the newest of them.
+function skippedPanel(skipped) {
+  const dateOf = (t) => t.plannedWeek || t.opened || t.closed || '';
+  const when = (t) => (t.plannedWeek ? `Week of ${fmtDate(t.plannedWeek)}` : dateOf(t) ? fmtDate(dateOf(t)) : 'No date');
+  const rows = skipped.map((t) => `<li><a class="grow" href="trades.html#${encodeURIComponent(t.id)}"><span class="small nowrap muted">${esc(when(t))}</span> <span class="ccy">${esc(t.instrument)}</span> <span class="pill flat">${esc(t.status)}</span>${t.setup ? ` <span class="small">${esc(t.setup)}</span>` : ''}<div class="small muted">${t.reason ? esc(t.reason) : '<span class="faint">No reason written</span>'}</div></a></li>`).join('');
+  const newest = skipped.map(dateOf).filter(Boolean)[0];
+  return panel('Skipped and expired', skipped.length ? `<ul class="list">${rows}</ul>` : '<div class="empty">No skipped or expired trades yet</div>', { href: 'trades.html', label: 'Trades' }, 'ts-gap', newest ? sd(newest) : null);
 }
 
 render.review = async (main) => {

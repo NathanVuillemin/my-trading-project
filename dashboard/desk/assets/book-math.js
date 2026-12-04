@@ -39,7 +39,7 @@
     const group = (keyOf, make) => {
       const m = new Map();
       for (const x of done) { const k = keyOf(x.t); if (!m.has(k)) m.set(k, { ...make(x.t), items: [] }); m.get(k).items.push(x); }
-      return [...m.values()].map(({ items, ...g }) => ({ ...g, n: items.length, totalR: sum(items), avgR: sum(items) / items.length }));
+      return [...m.values()].map(({ items, ...g }) => ({ ...g, n: items.length, wins: items.filter((x) => x.r > 0).length, winRate: (items.filter((x) => x.r > 0).length / items.length) * 100, totalR: sum(items), avgR: sum(items) / items.length }));
     };
     const when = (t) => t.plannedWeek || t.opened || t.closed || '';
     const side = (t) => (!['bullish', 'bearish'].includes(t.biasDirection) ? 'none' : againstBias(t) ? 'against' : 'with');
