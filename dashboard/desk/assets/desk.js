@@ -452,15 +452,18 @@ render.hub = async (main) => {
   const overnightDetail = () => {
     const releases = !reads ? noData : !ov.rows.length ? `<div class="muted">Nothing new since ${esc(weekday(since))}.</div>`
       : `<ul class="list">${ov.rows.map((r) => `<li><span class="ccy">${esc(r.ccy)}</span><span class="grow">${esc(r.print.series)} <span class="muted">${esc(r.print.period)}</span> <b class="num">${esc(r.print.actual)}</b>
-          <span class="muted">${r.print.consensus === null || r.print.consensus === undefined ? '(no consensus)' : `vs ${esc(r.print.consensus)}`} · previous ${esc(r.print.previous)}</span></span>${r.touchesBias ? '<span class="pill flat">my bias</span>' : ''}</li>`).join('')}</ul>`;
+          <span class="muted">${r.print.consensus === null || r.print.consensus === undefined ? '(no consensus)' : `vs ${esc(r.print.consensus)}`} ${r.print.previous === null || r.print.previous === undefined ? '' : ` · previous ${esc(r.print.previous)}`}${r.print.released ? ` · released ${esc(fmtDate(dayOf(r.print.released)))}` : ''}</span></span>${r.touchesBias ? '<span class="pill flat">my bias</span>' : ''}</li>`).join('')}</ul>`;
     return `<div class="pc-h">Releases ${reads?.updated ? `<span class="small muted">· country reads updated ${esc(fmtDate(dayOf(reads.updated)))}</span>` : ''}</div>${releases}<div class="tdy-news">${newsHtml()}</div>`;
   };
   const biasRowsHtml = () => (!biasFile ? noData : `<div class="tdy-rows">${biasRows(biases, checklist, corr?.links || [], reads, today, since).map((r) => `<a class="tdy-row" href="bias.html#${esc(r.ccy)}">
       <span class="ccy">${esc(r.ccy)}</span>${r.score === null ? '' : scoreChip(r.score)}${r.age === null ? '' : `<span class="pill ${r.age > 7 ? 'warn' : 'flat'}">${ageWords(r.age)}</span>`}
       ${r.flag === 'no bias' ? '<span class="muted small">no bias yet</span>' : `<span class="small ${r.flag === 'not holding' ? 'warn-t' : r.flag === 'new data' ? 'tdy-new' : 'muted'}">${esc(r.flag)}</span>${r.detail ? `<span class="small muted">${esc(r.detail)}</span>` : ''}`}</a>`).join('')}</div>`);
   const pairs = biasFile ? pairsToLook(biases, card) : [];
+  // Where the pairs come from: the newest currency bias behind the gaps, and the scorecard week (amber unless it is this week's).
+  const gapDate = biases.filter((b) => b.group === 'currency').map((b) => b.history?.[0]?.date).filter(Boolean).sort().at(-1);
+  const pairsFrom = () => [dateTag('biases', gapDate), card ? `<span class="${card.monday === target ? 'small muted' : 'pill warn'}">scorecard wk ${esc(fmtDate(card.monday))}</span>` : ''].filter(Boolean).join(' · ');
   const FROM = { gap: 'score gap', scorecard: 'this week\'s scorecard' };
-  const pairsHtml2 = () => (!biasFile ? noData : !pairs.length ? '<span class="muted">No pair stands out.</span>' : `<div class="tdy-rows">${pairs.map((p) => { const st = prices?.pairs?.[p.pair];
+  const lookPairsHtml = () => (!biasFile ? noData : !pairs.length ? '<span class="muted">No pair stands out.</span>' : `<div class="tdy-rows">${pairs.map((p) => { const st = prices?.pairs?.[p.pair];
     return `<a class="tdy-row" href="bias.html#${esc(p.pair)}"><span class="ccy">${esc(p.pair)}</span><span class="pill ${p.dir === 'LONG' ? 'bull' : 'bear'}">${esc(p.dir)}</span>
       <span class="num">gap ${Math.abs(p.gap)}</span><span class="small muted">${p.from.map((f) => FROM[f]).join(' + ')}</span>
       ${st ? `<span class="tdy-px num">${pxFmt(p.pair, st.last)} ${pctHtml(st.dayPct)}</span>` : prices ? '' : '<span class="small muted tdy-px">prices not reachable</span>'}</a>`; }).join('')}</div>`);
@@ -473,21 +476,21 @@ render.hub = async (main) => {
     const link = (id) => corr?.links?.find((l) => l.id === id);
     const nom = corr?.rates?.nominal, vix = corr?.vol?.gauges?.find((g) => g.key === 'vix'), ratio = corr?.vol?.term?.vixOverVix3m;
     const priced = pricedRows(card).filter((r) => r.priced12m !== null), bp = (n) => `${n > 0 ? '+' : ''}${n}bp`;
-    const scDate = card ? (card.updated ? dayOf(card.updated) : card.monday) : '';
+    const scDate = card ? (card.updated ? dayText(card.updated) : `week of ${dayText(card.monday)}`) : '';
     const cot = cotLine(pos, today), st = stressRead(corr, drv);
     const stDates = st.ratio?.asOf && st.hy?.asOf && dayOf(st.ratio.asOf) !== dayOf(st.hy.asOf) ? `ratio ${dayText(st.ratio.asOf)} · HY ${dayText(st.hy.asOf)}` : dayText(st.ratio?.asOf || st.hy?.asOf);
     return `<div class="tdy-cells">${latestCell('DXY', link('dxy-us2y')?.lastT, 2)}${rateCell('US 2Y', nom?.y2)}${rateCell('US 10Y', nom?.y10)}
       ${cell('VIX', vix?.value == null ? noData : `<span class="num">${vix.value.toFixed(2)}</span>`, dayText(vix?.asOf))}
       ${cell('VIX/VIX3M', ratio?.value == null ? noData : `<span class="num">${ratio.value.toFixed(2)}</span>`, dayText(ratio?.asOf))}
       ${latestCell('Gold', link('gold-dxy')?.lastT, 1)}${latestCell('Oil', link('usdcad-wti')?.lastD, 2)}
-      ${cell('Priced per bank', !card ? noData : priced.length ? priced.map((r) => `${esc(r.ccy)} <span class="num">${bp(r.priced12m)}</span>${r.weekChange === null ? '' : `, wk <span class="num">${bp(r.weekChange)}</span>`}`).join(' · ') : 'not filled', priced.length ? dayText(scDate) : '', !priced.length && card ? 'scorecard.html' : '')}
-      ${cell('COT', cot.fresh ? `COT ${esc(fmtDate(cot.date))}` : pos ? esc(cot.text) : noData, cot.fresh ? '' : dayText(pos?.cotDate), cot.fresh ? 'positioning.html' : '')}
+      ${cell('Priced per bank', !card ? noData : priced.length ? priced.map((r) => `${esc(r.ccy)} <span class="num">${bp(r.priced12m)}</span>${r.weekChange === null ? '' : `, wk <span class="num">${bp(r.weekChange)}</span>`}`).join(' · ') : 'not filled', priced.length ? scDate : '', !priced.length && card ? 'scorecard.html' : '')}
+      ${cell('COT', cot.fresh ? 'Latest report in' : pos ? esc(cot.text) : noData, dayText(cot.fresh ? cot.date : pos?.cotDate), cot.fresh ? 'positioning.html' : '')}
       ${cell('Stress', st.word === 'no data yet' ? noData : `${esc(st.word)}${st.ratio ? ` · ratio <span class="num">${st.ratio.value.toFixed(2)}</span>` : ''}${st.hy ? ` · HY <span class="num">${st.hy.value.toFixed(2)}%</span> (${st.hy.chg4w > 0 ? '+' : st.hy.chg4w < 0 ? '−' : ''}${Math.abs(st.hy.chg4w).toFixed(2)}pp 4w)` : ''}`, stDates, 'regime.html')}</div>`;
   };
   const summaryHtml = () => `<div class="tdy">
       <section class="panel tdy-overnight"><div id="tdy-line">${overnightLine()}</div><div class="tdy-detail" id="tdy-detail" hidden>${overnightDetail()}</div></section>
       <div class="grid sc-grid"><section class="panel"><div class="panel-head"><h2>My biases</h2><span class="small">${[dateTag('links', corr?.asOf), dateTag('prints', reads?.updated)].filter(Boolean).join(' · ')}</span></div>${biasRowsHtml()}</section>
-        <section class="panel"><div class="panel-head"><h2>Pairs to look at</h2><span id="tdy-age">${priceAge()}</span></div><div id="tdy-pairs">${pairsHtml2()}</div></section></div>
+        <section class="panel"><div class="panel-head"><h2>Pairs to look at</h2><span class="small">${pairsFrom()}</span><span id="tdy-age">${priceAge()}</span></div><div id="tdy-pairs">${lookPairsHtml()}</div></section></div>
       <section class="panel"><div class="panel-head"><h2>Daily numbers</h2></div>${dailyHtml()}</section></div>`;
 
   const statusHtml = () => {
@@ -559,7 +562,7 @@ render.hub = async (main) => {
   // Live parts only: the forms and the charts are left alone.
   const paint = () => {
     $('#hub-status').innerHTML = statusHtml();
-    $('#tdy-age').innerHTML = priceAge(); $('#tdy-pairs').innerHTML = pairsHtml2();
+    $('#tdy-age').innerHTML = priceAge(); $('#tdy-pairs').innerHTML = lookPairsHtml();
     main.querySelectorAll('.pcard').forEach((el) => { const p = myPairs.find((x) => x.pair === el.dataset.pair); if (p) $('[data-live]', el).innerHTML = pairLive(p); });
     $('#hub-calls').innerHTML = callsHtml();
     $('#hub-attr').innerHTML = attributionHtml(attrKey);
