@@ -963,25 +963,29 @@ const LV_POOLS = ['prior day high/low', 'prior week high/low', 'prior month high
   'London session high/low', 'New York session high/low', 'swing high/low', 'trendline', 'other'];
 const isLiq = (type) => type === 'liquidity';
 const lvStatusLabel = (l) => (isLiq(l.type) && LV_LIQ_STATUS[l.status] ? LV_LIQ_STATUS[l.status][0] : l.status);
-function lvCatalystHtml(l) {
+// short = the list row: the date only (the full text is in the title and the middle pane).
+function lvCatalystHtml(l, short = false) {
   if (!l.catalyst && !l.catalystDate) return '';
   const days = l.catalystDate ? Math.round((Date.parse(l.catalystDate + 'T12:00:00Z') - Date.parse(ymd() + 'T12:00:00Z')) / 864e5) : null;
   const tone = days == null ? 'flat' : days < 0 ? 'flat faint' : days <= 2 ? 'warn' : 'flat';
-  return `<span class="pill ${tone}" title="Catalyst: what could push price to this level${days != null && days < 0 ? ' (passed)' : ''}">⚡ ${esc(l.catalyst || 'catalyst')}${l.catalystDate ? ` · ${esc(fmtDate(l.catalystDate))}` : ''}</span>`;
+  const text = short ? (l.catalystDate ? fmtDate(l.catalystDate) : 'catalyst') : `${l.catalyst || 'catalyst'}${l.catalystDate ? ` · ${fmtDate(l.catalystDate)}` : ''}`;
+  const title = `Catalyst: what could push price to this level${days != null && days < 0 ? ' (passed)' : ''}${short && l.catalyst ? `: ${l.catalyst}` : ''}`;
+  return `<span class="pill lv-cat ${tone}" title="${esc(title)}">⚡ ${esc(text)}</span>`;
 }
 render.levels = async (main) => {
-  const [lvData, biasesData, ideasData] = await Promise.all([loadLive('levels', true), loadLive('biases', true), loadLive('ideas', true), loadPrices()]);
+  const [lvData, biasesData, ideasData, book, index] = await Promise.all([loadLive('levels', true), loadLive('biases', true), loadLive('ideas', true), loadBook(), loadLive('scorecard-index', true)]);
   let data = lvData || { note: '', families: {}, types: {}, statuses: {}, levels: [] };
-  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
+  const missing = !lvData, biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
   const instruments = [...new Set([...ALL_PAIRS, ...biases.map((b) => b.instrument)])];
+  const q = new URLSearchParams(location.search);
   // A currency bias (USD) has no price of its own: the level goes on one of its pairs, so the instrument starts empty.
   const instrFor = (b) => (b && b.group !== 'currency' ? b.instrument : '');
-  const preset = () => { const q = new URLSearchParams(location.search), b = biases.find((x) => x.id === q.get('bias'));
+  // ?bias= / ?idea= prefill a new level (the "+ level" links from Bias and Ideas arrive as ?bias=<id>&new=1).
+  const preset = () => { const b = biases.find((x) => x.id === q.get('bias'));
     return { ideaId: q.get('idea') || '', ...(b ? { biasId: b.id, instrument: instrFor(b) } : {}) }; };
   const fams = data.families || {}, typeOf = (k) => data.types[k] || {};
   const stTone = { defended: 'bull', broken: 'bear', untested: 'flat', reference: 'flat', historical: 'flat' };
   const today = () => new Date().toISOString().slice(0, 10);
-  let editing = null, msg = '', draft = null;      // draft = what is typed in the form, kept across redraws
 
   const dist = (l) => {
     const s = prices?.pairs?.[l.instrument], lv = Number(l.level);
@@ -989,11 +993,53 @@ render.levels = async (main) => {
     const pct = (lv / s.last - 1) * 100;
     return { last: s.last, pct, days: s.typicalPct ? Math.abs(pct) / s.typicalPct : null };
   };
+  // Family filter: ?fam=<key>. An old family link (levels.html#<key>) lands here too; the hash itself names the opened level.
+  let fam = fams[q.get('fam')] ? q.get('fam') : 'all';
+  const takeFam = () => { const h = hashItem(); if (!fams[h]) return false; fam = h; return true; };
+  const famQuery = (f) => { const p = new URLSearchParams(location.search); p.delete('new'); if (f === 'all') p.delete('fam'); else p.set('fam', f); const s = p.toString(); return s ? `?${s}` : ''; };
+  const chipHref = (f) => location.pathname.split('/').pop() + famQuery(f);
+  const chips = () => (Object.keys(fams).length ? bookChipsHtml([['all', 'All'], ...Object.entries(fams)].map(([k, v]) => ({ label: v, href: chipHref(k), on: fam === k }))) : '');
+
+  const shown = () => data.levels.filter((l) => flt.keep(l) && (fam === 'all' || typeOf(l.type).family === fam)).map((l) => ({ l, d: dist(l) }))
+    .sort((a, b) => (a.d ? Math.abs(a.d.pct) : 1e9) - (b.d ? Math.abs(b.d.pct) : 1e9));
+  const firstId = () => shown()[0]?.l.id || '';
+  const usedBook = () => ({ ...book, levels: data.levels, weeks: index?.weeks || [] });
+
+  let item = takeFam() ? '' : hashItem(q.get('new') === '1' ? 'new' : ''), editing = false, vals = null, msg = null, busy = false, lastNav = '';
+  const guard = formGuard('#lv-form');
+  let goTo;
+  // A family hash becomes ?fam=<key> and the hash is cleared, so the hash only ever names a level.
+  const landFam = () => { history.replaceState(null, '', location.pathname + famQuery(fam)); goTo(''); };
+  goTo = bookRoute({ guard, onItem: () => { const wasFam = takeFam(); item = wasFam ? '' : hashItem(); if (wasFam) landFam(); editing = false; vals = null; msg = null; draw(); } });
+  if (!item && fam !== 'all' && fams[hashItem()]) landFam();
+  const selected = () => item || firstId();
+  const current = () => (selected() === 'new' ? null : data.levels.find((l) => l.id === selected()));
+
+  // ----- left list: nearest to price first. Rebuilt by the price refresh, so it holds no form.
+  const pctText = (p) => `${p > 0 ? '+' : ''}${p.toFixed(2)}%`;
+  const priceNote = () => (!prices ? ' · no prices' : prices.closed ? ' · at close' : !prices.quoteTime ? ' · not live' : '');
+  const navHtml = () => {
+    const cur = current();
+    const items = shown().map(({ l, d }) => ({ id: l.id, label: l.instrument, meta: `${l.level}${d ? ` · ${pctText(d.pct)}` : ''}`, pill: lvCatalystHtml(l, true) }));
+    const empty = missing ? 'No data yet' : data.levels.length ? 'None match this filter' : 'No levels yet';
+    return bookNavHtml([{ title: `Nearest first${priceNote()}`, items }], cur ? cur.id : '', { label: 'Key levels', empty });
+  };
+  // ----- right pane live price: the number, its distance to the level, and how old it is
+  const pxInner = (l) => {
+    if (!prices) return priceAge();
+    const d = dist(l);
+    const body = d ? `<div class="lv-px"><span class="num lv-px-v">${pxFmt(l.instrument, d.last)}</span><span class="small muted">to ${esc(l.level)}</span>${pctHtml(d.pct)}${d.days == null ? '' : ` <span class="small ${d.days < 1 ? 'warn-t' : 'faint'}">${d.days.toFixed(1)} typical days</span>`}</div>`
+      : `<p class="small faint">No price for ${esc(l.instrument)} here.</p>`;
+    return `${body}<div>${priceAge()}</div>${asOfStamp(sd(priceDay(), 'coinbase'))}`;
+  };
+  const pxPanel = (l) => panel(prices && prices.quoteTime && !prices.closed ? 'Live price' : 'Last price', pxInner(l));
+  const pxBox = (l) => `<div id="lv-price">${pxPanel(l)}</div>`;
+
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  const form = (k) => {
+  const form = (k, isEdit) => {
     const type = k.type || Object.keys(data.types)[0], liq = isLiq(type), cb = biases.find((x) => x.id === k.biasId && x.group === 'currency');
     const list = cb ? ALL_PAIRS.filter((p) => p.includes(cb.instrument)) : instruments;
-    return `<section class="panel ks-form" id="lv-form"><div class="panel-head"><h2>${k.id ? 'Edit level' : 'New level'}</h2></div>
+    return `<form class="panel ks-form" id="lv-form"><div class="panel-head"><h2>${isEdit ? 'Edit level' : 'New level'}</h2></div>
     <div class="form-grid">
       ${bookSelects(k, biases, ideas).replace('>For bias<', '>For bias (optional)<').replace('>For idea<', '>For idea (optional)<')}
       <label>Instrument<input name="instrument" list="lv-instr" value="${esc(k.instrument ?? 'USDJPY')}" placeholder="${cb ? `a ${esc(cb.instrument)} pair, e.g. ${esc(list[0] || '')}` : 'EURUSD, Gold'}"><datalist id="lv-instr">${list.map((p) => `<option value="${esc(p)}">`).join('')}</datalist></label>
@@ -1007,97 +1053,99 @@ render.levels = async (main) => {
       <label class="wide">Catalyst (optional)<input name="catalyst" value="${esc(k.catalyst || '')}" placeholder="Data print or event that could push price here, e.g. US CPI"></label>
       <label>Catalyst date<input type="date" name="catalystDate" value="${esc(k.catalystDate || '')}"></label>
       <label class="full">Evidence (why this level matters)<textarea name="evidence" rows="2" placeholder="${liq ? 'Which highs or lows, whose stops sit there, and what I expect when price gets there' : 'What happened here, and what I read into it'}">${esc(k.evidence || '')}</textarea></label>
-    </div>`;
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn primary"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
+      <button type="button" class="btn" data-act="cancel">Cancel</button>
+    </div></form>`;
   };
   // Only the fields the form currently shows, so a type switch keeps hidden ones (e.g. who) as they were.
   const readForm = () => { const f = $('#lv-form'), out = {};
     ['biasId', 'ideaId', 'instrument', 'level', 'type', 'side', 'who', 'pool', 'status', 'lastTouch', 'catalyst', 'catalystDate', 'evidence']
       .forEach((n) => { const el = f?.querySelector(`[name="${n}"]`); if (el) out[n] = el.value.trim(); });
     return out; };
-  const curItem = () => draft || (editing === 'new' ? preset() : data.levels.find((l) => l.id === editing));
-  const reform = (patch = {}) => { draft = { ...curItem(), ...readForm(), ...patch }; $('#lv-form').outerHTML = formHtml(draft); };
-  const formHtml = (k) => `${form(k)}
-    <div class="form-actions">
-      <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
-      <button class="btn" data-act="cancel">Cancel</button>${k.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
-    </div></section>`;
+  const reform = (patch = {}) => { const f = $('#lv-form'); if (!f) return;
+    vals = { ...(vals || (selected() === 'new' ? preset() : current())), ...readForm(), ...patch }; f.outerHTML = form(vals, selected() !== 'new'); };
 
-  const rows = () => {
-    const f = location.hash.slice(1), want = fams[f] ? f : 'all';
-    main.querySelectorAll('[data-fam]').forEach((a) => a.classList.toggle('on', a.dataset.fam === want));
-    const list = data.levels.filter((l) => flt.keep(l) && (want === 'all' || typeOf(l.type).family === want)).map((l) => ({ l, d: dist(l) }))
-      .sort((a, b) => (a.d ? Math.abs(a.d.pct) : 1e9) - (b.d ? Math.abs(b.d.pct) : 1e9));
-    $('#lv-rows').innerHTML = list.map(({ l, d }) => `<tr>
-        <td><span class="ccy">${esc(l.instrument)}</span></td><td class="num">${esc(l.level)}</td>
-        <td class="num muted">${d ? pxFmt(l.instrument, d.last) : '—'}</td>
-        <td class="nowrap">${d ? `${pctHtml(d.pct)} <span class="small ${d.days != null && d.days < 1 ? 'warn-t' : 'faint'}">${d.days == null ? '' : `${d.days.toFixed(1)} typical days`}</span>` : '<span class="faint">—</span>'}</td>
-        <td><span class="pill flat" title="${esc(typeOf(l.type).desc || '')}">${esc(l.type)}</span></td>
-        <td class="small">${esc(LV_ROLE_SHORT[l.side] || l.side || '')}</td>
-        <td class="small">${esc(isLiq(l.type) ? l.pool || '' : l.who || '')} ${lvCatalystHtml(l)}<div class="muted">${esc(l.evidence || '')}</div><div>${[bookRef('bias', l.biasId, biases, 'levels.html'), bookRef('idea', l.ideaId, ideas, 'levels.html')].filter(Boolean).join(' · ')}</div></td>
-        <td><span class="pill ${stTone[l.status] || 'flat'}" title="${esc(isLiq(l.type) ? LV_LIQ_STATUS[l.status]?.[1] || '' : data.statuses?.[l.status] || '')}">${esc(lvStatusLabel(l))}</span></td>
-        <td class="small nowrap">${/^\d{4}-/.test(l.lastTouch || '') ? fmtDate(l.lastTouch) : '—'}</td>
-        <td><button class="link-btn" data-act="edit" data-id="${esc(l.id)}">Edit</button></td>
-      </tr>`).join('') || `<tr><td colspan="10" class="empty">No levels yet. Add the ones you watch: intervention zones, forced-hand levels, cost-basis levels.</td></tr>`;
-    $('#lv-age').innerHTML = priceAge();
-  };
+  const view = (l) => `<div class="bias-view"><header class="bias-head"><h2>${esc(l.instrument)} ${esc(l.level)}</h2><span class="pill flat">${esc(LV_ROLE_SHORT[l.side] || l.side || '')}</span>
+      <span class="pill ${stTone[l.status] || 'flat'}" title="${esc(isLiq(l.type) ? LV_LIQ_STATUS[l.status]?.[1] || '' : data.statuses?.[l.status] || '')}">${esc(lvStatusLabel(l))}</span></header>
+    ${l.evidence ? `<p class="bias-text">${esc(l.evidence)}</p>` : ''}
+    ${bookFactsHtml([['Type', `<span class="pill flat">${esc(l.type)}</span> <span class="small muted">${esc(typeOf(l.type).desc || '')}</span>`],
+      [isLiq(l.type) ? 'Pool' : 'Who', esc(isLiq(l.type) ? l.pool : l.who)], ['Catalyst', lvCatalystHtml(l)],
+      ['Last touch', /^\d{4}-/.test(l.lastTouch || '') ? esc(fmtDate(l.lastTouch)) : ''],
+      ['Linked', [bookRef('bias', l.biasId, biases, 'bias.html'), bookRef('idea', l.ideaId, ideas, 'ideas.html')].filter(Boolean).join(' · ')],
+      ['Added', l.created ? esc(fmtDate(l.created)) : ''], ['Edited', l.edited ? esc(fmtDate(l.edited)) : '']])}
+    <div class="form-actions"><button type="button" class="btn" data-act="edit">Edit</button><button type="button" class="btn danger" data-act="delete"${busy ? ' disabled' : ''}>Delete</button></div></div>`;
+
+  const reference = () => Object.entries(fams).map(([f, label]) => panel(label, `<ul class="list">${Object.entries(data.types).filter(([, t]) => t.family === f).map(([k, t]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(t.desc)}</span></li>`).join('')}</ul>`)).join('')
+    + (data.statuses ? panel('Status', `<ul class="list">${Object.entries(data.statuses).map(([k, v]) => `<li><span class="pill ${stTone[k] || 'flat'}">${esc(k)}</span><span class="grow small muted">${esc(v)}${LV_LIQ_STATUS[k] ? ` <span class="faint">· on a liquidity level: <b>${LV_LIQ_STATUS[k][0]}</b>, ${esc(LV_LIQ_STATUS[k][1].toLowerCase())}</span>` : ''}</span></li>`).join('')}</ul>`) : '');
 
   const draw = () => {
-    const cur = editing ? curItem() : null;
+    const sel = selected(), cur = current();
+    let mid;
+    if (missing) mid = '<p class="empty">No data yet: could not load levels.json.</p>';
+    else if (sel === 'new') mid = form(vals || preset(), false);
+    else if (cur) mid = editing ? form(vals || cur, true) : view(cur);
+    else if (sel) mid = '<p>No level with that name. <a href="#">Back to the list</a></p>';
+    else mid = `<p class="empty">${data.levels.length ? 'No level matches this filter.' : 'No levels yet. Add the ones you watch: intervention zones, forced-hand levels, cost-basis levels.'}</p><a class="btn primary" href="#new">+ New level</a>`;
+    lastNav = navHtml();
     main.innerHTML = head('Key Levels', `My own levels: where big players showed their hand, their cost basis, their reference points, levels that force a central bank's hand, and the liquidity I trade around. Nearest to price first.${flt.note}`,
-        '<button class="btn primary" data-act="new">+ New level</button>') +
-      (msg ? `<div class="note">${msg}</div>` : '') + (canSave() ? '' : connectPanel()) + (cur ? formHtml(cur) : '') +
-      `<div class="filters tabs" id="lv-fams">${[['all', 'All'], ...Object.entries(fams)].map(([k, v]) => `<a class="chip" data-fam="${k}" href="#${k === 'all' ? '' : k}">${esc(v)}</a>`).join('')}<span class="grow"></span><span id="lv-age"></span></div>
-      <section class="panel"><div class="table-wrap"><table>
-        <thead><tr><th>Instrument</th><th>Level</th><th>Price now</th><th>Distance</th><th>Type</th><th>Role</th><th>Who or pool / evidence</th><th>Status</th><th>Last touch</th><th></th></tr></thead>
-        <tbody id="lv-rows"></tbody></table></div>${asOfStamp(sd(priceDay(), 'coinbase'))}</section>
-      <div class="grid hub-grid" style="margin-top:14px">
-        ${Object.entries(fams).map(([f, label]) => panel(label, `<ul class="list">${Object.entries(data.types).filter(([, t]) => t.family === f).map(([k, t]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(t.desc)}</span></li>`).join('')}</ul>`)).join('')}
-        ${data.statuses ? panel('Status', `<ul class="list">${Object.entries(data.statuses).map(([k, v]) => `<li><span class="pill ${stTone[k] || 'flat'}">${esc(k)}</span><span class="grow small muted">${esc(v)}${LV_LIQ_STATUS[k] ? ` <span class="faint">· on a liquidity level: <b>${LV_LIQ_STATUS[k][0]}</b>, ${esc(LV_LIQ_STATUS[k][1].toLowerCase())}</span>` : ''}</span></li>`).join('')}</ul>`) : ''}
-      </div>`;
-    rows();
-    if (cur) $('#lv-form').scrollIntoView({ block: 'nearest' });
+        missing ? '' : '<a class="btn primary" href="#new">+ New level</a>') +
+      bookPanesHtml({ top: chips(), nav: lastNav,
+        mid: (!canSave() || msg?.auth ? connectPanel() : '') + bookMsgHtml(msg) + mid,
+        side: missing ? '' : (cur ? bookUsedByHtml(usedBy('level', cur.id, usedBook())) + pxBox(cur) : '') + reference() });
+    if ($('#lv-form')) guard.arm(); else guard.clear();
   };
 
-  const save = async (change, label) => {
-    if (!canSave()) { msg = '<span class="error">Connect GitHub first, or use local test mode.</span>'; draw(); return; }
-    msg = 'Saving…'; draw();
-    try {
-      const res = await ghUpdate('levels', change, `Key level: ${label} (desk)`);
-      data = res.data; editing = null; draft = null;
-      msg = res.commit === 'local' ? 'Saved in this browser (local test mode). Nothing was committed.' : `Saved to GitHub (commit ${esc(res.commit || '')}).`;
-    } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
+  // Each save re-reads the file, changes one thing and commits it (ghUpdate). Returns true when it saved; on a failure the form keeps its text.
+  const run = async (change, label) => {
+    if (!canSave()) { msg = { text: 'Connect GitHub first, or use local test mode.', bad: true, auth: true }; draw(); return false; }
+    busy = true; msg = null; draw();
+    try { const res = await ghUpdate('levels', change, `Key level: ${label} (desk)`); data = res.data; msg = { text: savedText(res.commit) }; return true; }
+    catch (e) { msg = { text: e.message, bad: true, auth: isAuthError(e) }; return false; }
+    finally { busy = false; }
+  };
+  const save = async () => {
+    if (busy) return;
+    const isNew = selected() === 'new', id = selected();
+    const k = { ...(vals || (isNew ? preset() : current())), ...readForm() };
+    vals = k;                                                // kept if a check below fails, so nothing typed is lost
+    const instrument = String(k.instrument || '').toUpperCase().replace(/[\s/]/g, '');
+    const fail = (text) => { msg = { text, bad: true }; draw(); };
+    if (k.level === '' || k.level == null || !Number.isFinite(Number(k.level))) return fail('Give the level as a number.');
+    if (!instrument) return fail('Name the instrument.');
+    if (CCYS.includes(instrument)) return fail(`A level needs a price: pick a ${instrument} pair, e.g. ${ALL_PAIRS.find((p) => p.includes(instrument))}.`);
+    const liq = isLiq(k.type);
+    const fields = { biasId: k.biasId || null, ideaId: k.ideaId || null, instrument, level: Number(k.level), type: k.type, side: k.side, who: k.who || '',
+      pool: liq ? k.pool || null : null, status: k.status, lastTouch: k.lastTouch || null, catalyst: k.catalyst || '', catalystDate: k.catalystDate || null, evidence: k.evidence || '' };
+    const newId = isNew ? `l-${fields.instrument.toLowerCase()}-${Date.now().toString(36)}` : id;
+    const ok = await run(isNew
+      ? (d) => ({ ...d, levels: [...(d.levels || []), { id: newId, ...fields, created: today() }] })
+      : (d) => ({ ...d, levels: d.levels.map((l) => (l.id === id ? { ...l, ...fields, edited: today() } : l)) }),
+    isNew ? `add ${fields.instrument} ${fields.level}` : `edit ${id}`);
+    if (ok) { vals = null; editing = false; item = newId; goTo(newId); }
+    draw();
+  };
+  const remove = async () => {
+    const l = current(); if (!l || busy) return;
+    const n = usedBy('level', l.id, usedBook()).length;
+    if (!confirm(`Delete the ${l.instrument} ${l.level} level? This can't be undone from the desk.${n ? ` ${n} item${n > 1 ? 's use' : ' uses'} it; ${n > 1 ? 'they keep' : 'it keeps'} pointing at it.` : ''}`)) return;
+    if (await run((d) => ({ ...d, levels: d.levels.filter((x) => x.id !== l.id) }), `delete ${l.id}`)) { item = ''; goTo(''); }
     draw();
   };
 
-  main.addEventListener('click', async (ev) => {
+  main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-act]'); if (!b) return;
-    ev.preventDefault();
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; draft = null; msg = ''; draw(); }
-    else if (act === 'edit') { editing = b.dataset.id; draft = null; msg = ''; draw(); }
-    else if (act === 'cancel') { editing = null; draft = null; draw(); }
-    else if (act === 'delete') {
-      const id = editing;
-      if (!confirm('Delete this level?')) return;
-      await save((d) => ({ ...d, levels: d.levels.filter((l) => l.id !== id) }), `delete ${id}`);
-    } else if (act === 'save') {
-      draft = { ...curItem(), ...readForm() };                // kept if a check below fails, so nothing typed is lost
-      const k = draft, instrument = String(k.instrument || '').toUpperCase().replace(/[\s/]/g, '');
-      if (k.level === '' || k.level == null || !Number.isFinite(Number(k.level))) { msg = '<span class="error">Give the level as a number.</span>'; draw(); return; }
-      if (!instrument) { msg = '<span class="error">Name the instrument.</span>'; draw(); return; }
-      if (CCYS.includes(instrument)) { msg = `<span class="error">A level needs a price: pick a ${esc(instrument)} pair, e.g. ${esc(ALL_PAIRS.find((p) => p.includes(instrument)))}.</span>`; draw(); return; }
-      const liq = isLiq(k.type);
-      const fields = { biasId: k.biasId || null, ideaId: k.ideaId || null, instrument, level: Number(k.level), type: k.type, side: k.side, who: k.who || '',
-        pool: liq ? k.pool || null : null, status: k.status, lastTouch: k.lastTouch || null, catalyst: k.catalyst || '', catalystDate: k.catalystDate || null, evidence: k.evidence || '' };
-      if (editing === 'new') {
-        const id = `l-${fields.instrument.toLowerCase()}-${Date.now().toString(36)}`;
-        await save((d) => ({ ...d, levels: [...(d.levels || []), { id, ...fields, created: today() }] }), `add ${fields.instrument} ${fields.level}`);
-      } else {
-        const id = editing;
-        await save((d) => ({ ...d, levels: d.levels.map((l) => (l.id === id ? { ...l, ...fields, edited: today() } : l)) }), `edit ${id}`);
-      }
-    }
+    if (act === 'edit') { editing = true; msg = null; draw(); }
+    else if (act === 'cancel') {
+      if (busy || (guard.dirty() && !confirm(LEAVE_TEXT))) return;
+      guard.clear(); editing = false; vals = null; msg = null;
+      if (selected() === 'new') { item = ''; goTo(''); }
+      draw();
+    } else if (act === 'delete') remove();
   });
+  main.addEventListener('submit', (ev) => { ev.preventDefault(); if (ev.target.id === 'lv-form') save(); });
   main.addEventListener('change', (ev) => {
     if (!ev.target.closest('#lv-form')) return;
     // Type switch: redraw the form with that type's Role / Status / Pool choices, keeping what is typed.
@@ -1105,10 +1153,15 @@ render.levels = async (main) => {
     // Picking a bias fills its instrument; a currency bias empties it and lists that currency's pairs.
     else if (ev.target.name === 'biasId') { const b = biases.find((x) => x.id === ev.target.value); if (b) reform({ instrument: instrFor(b) }); }
   });
-  window.addEventListener('hashchange', rows);
-  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
   draw();
-  setInterval(async () => { await loadPrices(); if ($('#lv-rows')) rows(); }, 60000);
+  // Every minute: the left distances and the right live price only. The middle pane (an open form) is never redrawn.
+  setInterval(async () => {
+    try { await loadPrices(); } catch { /* keep the last prices; their age shows */ }
+    const nav = main.querySelector('.book-nav'), html = navHtml();
+    if (nav && html !== lastNav) { const { scrollLeft, scrollTop } = nav; nav.outerHTML = html; lastNav = html; const n = main.querySelector('.book-nav'); n.scrollLeft = scrollLeft; n.scrollTop = scrollTop; }
+    const box = $('#lv-price'), cur = current();
+    if (box && cur) box.innerHTML = pxPanel(cur);
+  }, 60000);
 };
 
 // ---------- shared My Book shell: three panes (list, item, evidence) ----------

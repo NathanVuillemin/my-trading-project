@@ -696,3 +696,9 @@ a.bias-week:hover { text-decoration: none; border-color: #34465d; }
 .tdy-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .tdy-cell { display: block; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 a.tdy-cell:hover { border-color: #34465d; text-decoration: none; }
+
+/* Key Levels in three panes: catalyst pill wraps in the middle pane, live price in the right pane */
+.pill.lv-cat { white-space: normal; text-transform: none; border-radius: 8px; overflow-wrap: anywhere; }
+.nav-row .pill.lv-cat { white-space: nowrap; }
+.lv-px { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 8px; }
+.lv-px-v { font-size: 20px; }
