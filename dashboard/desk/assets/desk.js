@@ -1111,19 +1111,82 @@ render.levels = async (main) => {
   setInterval(async () => { await loadPrices(); if ($('#lv-rows')) rows(); }, 60000);
 };
 
+// ---------- shared My Book shell: three panes (list, item, evidence) ----------
+// For the My Book pages other than Bias, which keeps its own markup (the CSS grid is shared: .bias-page, .book-page).
+// The opened item lives in the hash (<page>.html#<id>, #new); no hash opens the first item. Pieces:
+//   bookPanesHtml({ nav, mid, side, top })  the grid; top (chips) sits above it
+//   bookNavHtml(groups, sel, { label, empty })  left list; groups = [{ title, items: [{ id, label, meta, pill }] }]
+//   bookChipsHtml(chips)  filter row; chips = [{ label, href, on }]
+//   bookFactsHtml(rows)  label / value list; rows = [[label, html]], empty values left out
+//   bookUsedByHtml(list)  right-pane "Used by" box from usedBy()
+//   bookMsgHtml(msg)  status line; msg = { text, bad } (bad = error)
+//   hashItem(fallback)  the opened item's name from the hash
+//   formGuard(selector) + bookRoute({ guard, onItem })  unsaved-text prompt and hash routing, see below
+const bookPanesHtml = ({ nav = '', mid = '', side = '', top = '' }) => `${top}<div class="book-page">${nav}<div class="book-mid">${mid}</div><aside class="book-side">${side}</aside></div>`;
+const hashItem = (fallback = '') => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* bad escape */ } return h || fallback; };
+// Item text is escaped here; pill is ready-made html (trigPill and the like).
+function bookNavHtml(groups, sel, { label = 'Items', empty = 'No data yet' } = {}) {
+  const row = (it) => `<a class="nav-row${sel === it.id ? ' on' : ''}" href="#${encodeURIComponent(it.id)}"${sel === it.id ? ' aria-current="page"' : ''}><span class="ccy">${esc(it.label)}</span>${it.meta ? `<span class="small muted grow">${esc(it.meta)}</span>` : ''}${it.pill || ''}</a>`;
+  const body = groups.filter((g) => g.items.length).map((g) => `<div class="nav-title">${esc(g.title)}</div>${g.items.map(row).join('')}`).join('');
+  return `<nav class="book-nav" aria-label="${esc(label)}">${body || `<p class="empty">${esc(empty)}</p>`}</nav>`;
+}
+const bookChipsHtml = (chips) => `<div class="book-chips">${chips.map((c) => `<a class="chip${c.on ? ' on' : ''}" href="${esc(c.href)}"${c.on ? ' aria-current="true"' : ''}>${esc(c.label)}</a>`).join('')}</div>`;
+// Values are html: escape data text yourself.
+const bookFactsHtml = (rows) => { const r = rows.filter(([, v]) => v); return r.length ? `<dl class="book-facts">${r.map(([l, v]) => `<dt>${esc(l)}</dt><dd>${v}</dd>`).join('')}</dl>` : ''; };
+const BOOK_PAGE = { trade: 'trades.html', level: 'levels.html', killswitch: 'kill-switches.html', week: 'scorecard.html' };
+const BOOK_WORD = { trade: 'trade', level: 'level', killswitch: 'kill switch', week: 'week' };
+const bookUsedByHtml = (list) => panel('Used by', list.length
+  ? `<ul class="list">${list.map((u) => `<li><a href="${BOOK_PAGE[u.kind]}#${encodeURIComponent(u.id)}">${esc(u.label)}</a> <span class="small faint">${BOOK_WORD[u.kind]}</span></li>`).join('')}</ul>`
+  : '<p class="small faint">Not used yet</p>');
+const bookMsgHtml = (msg) => (!msg ? '' : msg.bad ? `<p class="error" role="alert">${esc(msg.text)}</p>` : `<div class="note" role="status">${esc(msg.text)}</div>`);
+// Unsaved text: remembers the form's values when it first shows (arm) and compares later. FormData skips disabled fields.
+// Call arm() after every draw that has the form, clear() when it is gone; arm() keeps the first snapshot until clear().
+function formGuard(selector) {
+  const snap = () => { const f = $(selector); return f ? JSON.stringify([...new FormData(f)]) : null; };
+  let base = null;
+  return { arm() { if (base === null) base = snap(); }, clear() { base = null; }, dirty() { const s = snap(); return base !== null && s !== null && s !== base; } };
+}
+// Hash routing with the unsaved-text prompt, once per page load (the pages are separate documents, so nothing to remove).
+// Another hash: with unsaved text, confirm, else put the old hash back. A link out of the page asks too; closing the tab
+// asks via beforeunload. onItem() runs after an accepted change (read hashItem() there and redraw).
+// Returns goTo(id): sets the hash without firing hashchange ('' clears it).
+function bookRoute({ guard, onItem }) {
+  let shown = location.hash, leaving = false;
+  window.addEventListener('hashchange', () => {
+    if (guard.dirty() && !confirm(LEAVE_TEXT)) { history.replaceState(null, '', location.pathname + location.search + shown); return; }
+    guard.clear(); shown = location.hash; onItem(); window.scrollTo(0, 0);
+  });
+  document.addEventListener('click', (ev) => {
+    if (!guard.dirty() || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const a = ev.target.closest('a[href]');
+    if (!a || (a.target && a.target !== '_self') || a.getAttribute('href').startsWith('#')) return;
+    if (confirm(LEAVE_TEXT)) { leaving = true; guard.clear(); } else { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+  window.addEventListener('beforeunload', (ev) => { if (!leaving && guard.dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
+  return (id) => { history.replaceState(null, '', location.pathname + location.search + (id ? `#${encodeURIComponent(id)}` : '')); shown = location.hash; };
+}
+
 render.killswitches = async (main) => {
-  const [ksData, biasesData, ideasData] = await Promise.all([loadLive('killswitches', true), loadLive('biases', true), loadLive('ideas', true)]);
+  const [ksData, biasesData, ideasData, book, index] = await Promise.all([loadLive('killswitches', true), loadLive('biases', true), loadLive('ideas', true), loadBook(), loadLive('scorecard-index', true)]);
   let data = ksData || { kinds: {}, effects: {}, killSwitches: [] };
-  const biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
-  const want = new URLSearchParams(location.search).get('ccy');
-  const preset = () => { const q = new URLSearchParams(location.search); return { biasId: q.get('bias') || '', ideaId: q.get('idea') || '' }; };
-  const order = { fired: 0, near: 1, armed: 2 };
-  const today = () => new Date().toISOString().slice(0, 10);
-  let editing = null; // id being edited, 'new', or null
-  let msg = '';
+  const missing = !ksData, biases = biasesData?.biases || [], ideas = ideasData?.ideas || [], flt = bookFilter(biases, ideas);
+  const q = new URLSearchParams(location.search), want = q.get('ccy');
+  // ?bias= / ?idea= prefill a new switch (the "+ kill switch" links from Bias and Ideas arrive as ?bias=<id>&new=1).
+  const preset = () => ({ biasId: q.get('bias') || '', ideaId: q.get('idea') || '' });
+  const GROUPS = [['fired', 'Fired'], ['near', 'Near'], ['armed', 'Armed']];
+  const stage = (k) => (k.status === 'fired' || k.status === 'near' ? k.status : 'armed');
+  const shown = () => data.killSwitches.filter((k) => (!want || k.currency === want) && flt.keep(k));
+  const groups = () => GROUPS.map(([s, title]) => ({ title, items: shown().filter((k) => stage(k) === s).map((k) => ({ id: k.id, label: k.currency || '—', meta: k.kind, pill: trigPill(k.status) })) }));
+  const firstId = () => groups().flatMap((g) => g.items)[0]?.id || '';
+  const usedBook = () => ({ ...book, killSwitches: data.killSwitches, weeks: index?.weeks || [] });
+
+  let item = hashItem(q.get('new') === '1' ? 'new' : ''), editing = false, vals = null, msg = null, busy = false;
+  const guard = formGuard('#ks-form');
+  const goTo = bookRoute({ guard, onItem: () => { item = hashItem(); editing = false; vals = null; msg = null; draw(); } });
+  const selected = () => item || firstId();
 
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  const form = (k) => `<section class="panel ks-form" id="ks-form"><div class="panel-head"><h2>${k.id ? 'Edit kill switch' : 'New kill switch'}</h2></div>
+  const form = (k, isEdit) => `<form class="panel ks-form" id="ks-form"><div class="panel-head"><h2>${isEdit ? 'Edit kill switch' : 'New kill switch'}</h2></div>
     <div class="form-grid">
       ${bookSelects(k, biases, ideas)}
       <label>Currency<select name="currency">${opts([['', '— (from the bias)'], ...[...CCYS, 'XAU'].map((c) => [c, c])], k.currency ?? (want || ''))}</select></label>
@@ -1135,98 +1198,88 @@ render.killswitches = async (main) => {
       <label>Fired on<input type="date" name="firedOn" value="${esc(k.firedOn || '')}"></label>
     </div>
     <div class="form-actions">
-      <button class="btn primary" data-act="save">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
-      <button class="btn" data-act="cancel">Cancel</button>
-      ${k.id ? '<button class="btn danger" data-act="delete">Delete</button>' : ''}
-    </div></section>`;
+      <button type="submit" class="btn primary"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
+      <button type="button" class="btn" data-act="cancel">Cancel</button>
+    </div></form>`;
 
-  const connect = () => {
-    if (localMode()) return '<div class="note">Local test mode: saves stay in this browser.</div>';
-    return ghToken.get()
-      ? `<div class="note">Connected to GitHub: changes are committed to <code>${GH.dir}/killswitches.json</code> in ${esc(GH.repo)}. <button class="link-btn" data-act="forget">Forget token on this device</button></div>`
-      : `<section class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Connect GitHub to edit</h2></div>
-        <p class="small muted" style="margin:0 0 8px">Read-only until connected. Create a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token ↗</a>: repository access <b>only ${esc(GH.repo)}</b>, permission <b>Contents: Read and write</b>, short expiry. Paste it here once per device; it stays in this browser and is only sent to api.github.com.</p>
-        <div class="form-actions"><input type="password" id="gh-token" placeholder="github_pat_…" autocomplete="off" style="flex:1;min-width:200px"><button class="btn primary" data-act="token">Connect</button></div></section>`;
-  };
+  const view = (k) => `<div class="bias-view"><header class="bias-head"><h2>${esc(k.currency || '—')} · ${esc(k.kind)}</h2>${trigPill(k.status)}${k.by === 'manual' ? '<span class="pill flat">mine</span>' : ''}</header>
+    <p class="bias-text">${esc(k.condition)}</p>
+    ${bookFactsHtml([['Now', esc(k.now)], ['Effect', k.effect ? `<span class="pill flat">${esc(k.effect)}</span> <span class="small muted">${esc(data.effects[k.effect])}</span>` : ''],
+      ['Kind', `${esc(k.kind)} <span class="small muted">${esc(data.kinds[k.kind])}</span>`], ['Fired', k.firedOn ? esc(fmtDate(k.firedOn)) : ''],
+      ['Linked', [bookRef('bias', k.biasId, biases, 'bias.html'), bookRef('idea', k.ideaId, ideas, 'ideas.html')].filter(Boolean).join(' · ')],
+      ['Added', k.created ? esc(fmtDate(k.created)) : ''], ['Edited', k.edited ? esc(fmtDate(k.edited)) : '']])}
+    <div class="form-actions"><button type="button" class="btn" data-act="edit">Edit</button><button type="button" class="btn danger" data-act="delete"${busy ? ' disabled' : ''}>Delete</button></div></div>`;
+
+  const reference = () => panel('Kill switch kinds', `<ul class="list">${Object.entries(data.kinds).map(([k, v]) => `<li><b class="small">${esc(k)}</b><span class="grow small muted">${esc(v)}</span></li>`).join('')}</ul>`)
+    + panel('Effects', `<ul class="list">${Object.entries(data.effects).map(([k, v]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(v)}</span></li>`).join('')}</ul>`);
+  const chipHref = (c) => { const p = new URLSearchParams(location.search); p.delete('new'); if (c) p.set('ccy', c); else p.delete('ccy');
+    const s = p.toString(); return location.pathname.split('/').pop() + (s ? `?${s}` : '') + (item ? `#${encodeURIComponent(item)}` : ''); };
+  const chips = () => { const ccys = [...new Set([...data.killSwitches.map((k) => k.currency), want].filter(Boolean))].sort();
+    return ccys.length > 1 || want ? bookChipsHtml([{ label: 'All', href: chipHref(''), on: !want }, ...ccys.map((c) => ({ label: c, href: chipHref(c), on: c === want }))]) : ''; };
 
   const draw = () => {
-    const list = data.killSwitches.filter((t) => (!want || t.currency === want) && flt.keep(t)).sort((a, b) => order[a.status] - order[b.status]);
-    const cur = editing === 'new' ? preset() : data.killSwitches.find((k) => k.id === editing);
-    main.innerHTML = head('Kill Switches', 'What kills or changes my bias. Each kill switch = condition + effect on the bias.' + (want ? ` Showing <b>${esc(want)}</b> · <a href="kill-switches.html">show all</a>` : '') + flt.note,
-      '<button class="btn primary" data-act="new">+ New kill switch</button>') +
-      (msg ? `<div class="note">${msg}</div>` : '') + connect() + (cur ? form(cur) : '') +
-      `<section class="panel"><div class="table-wrap"><table>
-      <thead><tr><th>Status</th><th>Ccy</th><th>Kind</th><th>Condition</th><th>Now</th><th>Effect</th><th>Fired</th><th></th></tr></thead>
-      <tbody>${list.map((t) => `<tr>
-        <td>${trigPill(t.status)}</td><td>${t.currency ? `<span class="ccy">${esc(t.currency)}</span>` : '<span class="faint">—</span>'}</td>
-        <td class="small" title="${esc(data.kinds[t.kind])}">${esc(t.kind)}</td>
-        <td>${esc(t.condition)}${t.by === 'manual' ? ' <span class="pill flat">mine</span>' : ''}<div>${[bookRef('bias', t.biasId, biases, 'kill-switches.html'), bookRef('idea', t.ideaId, ideas, 'kill-switches.html')].filter(Boolean).join(' · ')}</div></td>
-        <td class="small num muted">${esc(t.now)}</td>
-        <td><span class="pill flat" title="${esc(data.effects[t.effect])}">${esc(t.effect)}</span></td>
-        <td class="small nowrap">${t.firedOn ? fmtDate(t.firedOn) : '—'}</td>
-        <td><button class="link-btn" data-act="edit" data-id="${esc(t.id)}">Edit</button></td>
-      </tr>`).join('') || '<tr><td colspan="8" class="empty">No kill switches yet.</td></tr>'}</tbody></table></div></section>
-    <div class="grid hub-grid" style="margin-top:14px">
-      ${panel('Kill switch kinds', `<ul class="list">${Object.entries(data.kinds).map(([k, v]) => `<li><b class="small">${esc(k)}</b><span class="grow small muted">${esc(v)}</span></li>`).join('')}</ul>`)}
-      ${panel('Effects', `<ul class="list">${Object.entries(data.effects).map(([k, v]) => `<li><span class="pill flat">${esc(k)}</span><span class="grow small muted">${esc(v)}</span></li>`).join('')}</ul>`)}
-    </div>`;
-    if (cur) $('#ks-form').scrollIntoView({ block: 'nearest' });
+    const sel = selected(), cur = sel === 'new' ? null : data.killSwitches.find((k) => k.id === sel);
+    let mid;
+    if (missing) mid = '<p class="empty">No data yet: could not load killswitches.json.</p>';
+    else if (sel === 'new') mid = form(vals || preset(), false);
+    else if (cur) mid = editing ? form(vals || cur, true) : view(cur);
+    else if (sel) mid = '<p>No kill switch with that name. <a href="#">Back to the list</a></p>';
+    else mid = '<p class="empty">No kill switches yet.</p><a class="btn primary" href="#new">+ New kill switch</a>';
+    const empty = missing ? 'No data yet' : data.killSwitches.length ? 'None match this filter' : 'No kill switches yet';
+    main.innerHTML = head('Kill Switches', `What kills or changes my bias. Each kill switch = condition + effect on the bias.${flt.note}`, missing ? '' : '<a class="btn primary" href="#new">+ New kill switch</a>') +
+      bookPanesHtml({ top: chips(), nav: bookNavHtml(groups(), cur ? cur.id : '', { label: 'Kill switches', empty }),
+        mid: (!canSave() || msg?.auth ? connectPanel() : '') + bookMsgHtml(msg) + mid,
+        side: missing ? '' : (cur ? bookUsedByHtml(usedBy('killswitch', cur.id, usedBook())) : '') + reference() });
+    if ($('#ks-form')) guard.arm(); else guard.clear();
   };
 
-  const save = async (change, label) => {
-    if (!canSave()) { msg = '<span class="error">Connect GitHub first.</span>'; draw(); return; }
-    msg = 'Saving…'; draw();
-    try {
-      const res = await ghUpdate('killswitches', change, `Kill switch: ${label} (desk)`);
-      data = res.data; editing = null;
-      if (res.commit === 'local') {
-        msg = 'Saved in this browser (local test mode). Nothing was committed.';
-      } else {
-        msg = `Saved to GitHub (commit ${esc(res.commit || '')}). Shows here right away; the Pages copy catches up on the next deploy.`;
-      }
-    } catch (e) { msg = `<span class="error">${esc(e.message)}</span>`; }
+  // Each save re-reads the file, changes one thing and commits it (ghUpdate). Returns true when it saved; on a failure the form keeps its text.
+  const run = async (change, label) => {
+    if (!canSave()) { msg = { text: 'Connect GitHub first, or use local test mode.', bad: true, auth: true }; draw(); return false; }
+    busy = true; msg = null; draw();
+    try { const res = await ghUpdate('killswitches', change, `Kill switch: ${label} (desk)`); data = res.data; msg = { text: savedText(res.commit) }; return true; }
+    catch (e) { msg = { text: e.message, bad: true, auth: isAuthError(e) }; return false; }
+    finally { busy = false; }
+  };
+  const save = async (f) => {
+    if (busy) return;
+    const raw = Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
+    if (!raw.condition) { vals = raw; msg = { text: 'Write the condition first.', bad: true }; draw(); return; }
+    const fields = { biasId: raw.biasId || null, ideaId: raw.ideaId || null, currency: raw.currency, kind: raw.kind, effect: raw.effect, status: raw.status, condition: raw.condition, now: raw.now, firedOn: raw.firedOn || null };
+    if (fields.status === 'fired' && !fields.firedOn) fields.firedOn = ymd();
+    if (fields.status !== 'fired') fields.firedOn = null;
+    // No currency picked: take the base currency of a linked FX bias, so it still shows on that pair's card on Today.
+    const bias = biases.find((x) => x.id === fields.biasId);
+    if (!fields.currency && bias && ALL_PAIRS.includes(bias.instrument)) fields.currency = bias.instrument.slice(0, 3);
+    vals = raw;
+    const isNew = selected() === 'new', id = isNew ? `k-${(fields.currency || 'x').toLowerCase()}-${Date.now().toString(36)}` : selected();
+    const ok = await run(isNew
+      ? (d) => ({ ...d, killSwitches: [...d.killSwitches, { id, ...fields, by: 'manual', created: ymd() }] })
+      : (d) => ({ ...d, killSwitches: d.killSwitches.map((k) => (k.id === id ? { ...k, ...fields, edited: ymd() } : k)) }),
+    isNew ? `add ${fields.currency} ${fields.kind}` : `edit ${id}`);
+    if (ok) { vals = null; editing = false; item = id; goTo(id); }
+    draw();
+  };
+  const remove = async () => {
+    const k = data.killSwitches.find((x) => x.id === selected()); if (!k || busy) return;
+    const n = usedBy('killswitch', k.id, usedBook()).length;
+    if (!confirm(`Delete the ${k.currency || ''} ${k.kind} kill switch? This can't be undone from the desk.${n ? ` ${n} item${n > 1 ? 's use' : ' uses'} it; ${n > 1 ? 'they keep' : 'it keeps'} pointing at it.` : ''}`)) return;
+    if (await run((d) => ({ ...d, killSwitches: d.killSwitches.filter((x) => x.id !== k.id) }), `delete ${k.id}`)) { item = ''; goTo(''); }
     draw();
   };
 
-  main.addEventListener('click', async (ev) => {
-    const b = ev.target.closest('[data-act]'); if (!b) return;
-    ev.preventDefault();
+  main.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
     const act = b.dataset.act;
-    if (act === 'new') { editing = 'new'; msg = ''; draw(); }
-    else if (act === 'edit') { editing = b.dataset.id; msg = ''; draw(); }
-    else if (act === 'cancel') { editing = null; draw(); }
-    else if (act === 'token') {
-      const v = $('#gh-token').value.trim(); if (!v) return;
-      ghToken.set(v); delete cache['live:killswitches'];
-      try { data = (await ghRead('killswitches')).data; msg = 'Connected. You can add and edit kill switches now.'; }
-      catch (e) { ghToken.set(''); msg = `<span class="error">Token did not work: ${esc(e.message)}</span>`; }
+    if (act === 'edit') { editing = true; msg = null; draw(); }
+    else if (act === 'cancel') {
+      if (busy || (guard.dirty() && !confirm(LEAVE_TEXT))) return;
+      guard.clear(); editing = false; vals = null; msg = null;
+      if (selected() === 'new') { item = ''; goTo(''); }
       draw();
-    }
-    else if (act === 'forget') { ghToken.set(''); msg = 'Token removed from this device.'; draw(); }
-    else if (act === 'delete') {
-      const id = editing;
-      if (!confirm('Delete this kill switch from the repo?')) return;
-      await save((d) => ({ ...d, killSwitches: d.killSwitches.filter((k) => k.id !== id) }), `delete ${id}`);
-    }
-    else if (act === 'save') {
-      const f = $('#ks-form'), val = (n) => f.querySelector(`[name="${n}"]`).value.trim();
-      if (!val('condition')) { msg = '<span class="error">Write the condition first.</span>'; draw(); return; }
-      const fields = { biasId: val('biasId') || null, ideaId: val('ideaId') || null, currency: val('currency'), kind: val('kind'), effect: val('effect'), status: val('status'), condition: val('condition'), now: val('now'), firedOn: val('firedOn') || null };
-      if (fields.status === 'fired' && !fields.firedOn) fields.firedOn = today();
-      if (fields.status !== 'fired') fields.firedOn = null;
-      // No currency picked: take the base currency of a linked FX bias, so it still shows on that pair's card on Today.
-      const bias = biases.find((x) => x.id === fields.biasId);
-      if (!fields.currency && bias && ALL_PAIRS.includes(bias.instrument)) fields.currency = bias.instrument.slice(0, 3);
-      if (editing === 'new') {
-        const id = `k-${(fields.currency || 'x').toLowerCase()}-${Date.now().toString(36)}`;
-        await save((d) => ({ ...d, killSwitches: [...d.killSwitches, { id, ...fields, by: 'manual', created: today() }] }), `add ${fields.currency} ${fields.kind}`);
-      } else {
-        const id = editing;
-        await save((d) => ({ ...d, killSwitches: d.killSwitches.map((k) => (k.id === id ? { ...k, ...fields, edited: today() } : k)) }), `edit ${id}`);
-      }
-    }
+    } else if (act === 'delete') remove();
   });
-  if (new URLSearchParams(location.search).get('new') === '1') editing = 'new';
+  main.addEventListener('submit', (ev) => { ev.preventDefault(); if (ev.target.id === 'ks-form') save(ev.target); });
   draw();
 };
 
