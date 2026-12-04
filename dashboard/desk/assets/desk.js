@@ -400,7 +400,7 @@ render.hub = async (main) => {
   const today = ymd(), target = scMonday();
   const since = lastSession(new Date());
   const opt = (name) => loadLive(name, true).catch(() => null);
-  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), loadPrices().catch(() => null)]);
+  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos, tradesFile] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), opt('trades'), loadPrices().catch(() => null)]);
   let attrKey = 'wtdPct', moveKey = 'z5d';
   // Unusual moves (Alfie's vol-adjusted ranking): each market's move against its own normal day, biggest first.
   const movesHtml = (k) => {
@@ -463,10 +463,21 @@ render.hub = async (main) => {
   const gapDate = biases.filter((b) => b.group === 'currency').map((b) => b.history?.[0]?.date).filter(Boolean).sort().at(-1);
   const pairsFrom = () => [dateTag('biases', gapDate), card ? `<span class="${card.monday === target ? 'small muted' : 'pill warn'}">scorecard wk ${esc(dateOr(card.monday))}</span>` : ''].filter(Boolean).join(' · ');
   const FROM = { gap: 'score gap', scorecard: 'scorecard' };
-  const lookPairsHtml = () => (!biasFile ? noData : !pairs.length ? '<span class="muted">No pair stands out.</span>' : `<div class="tdy-rows">${pairs.map((p) => { const st = prices?.pairs?.[p.pair];
-    return `<a class="tdy-row" href="bias.html#${esc(p.pair)}"><span class="ccy">${esc(p.pair)}</span><span class="pill ${p.dir === 'LONG' ? 'bull' : 'bear'}">${esc(p.dir)}</span>
+  // Planned trades from my journal follow the score-gap rows: distance to the planned entry against the live price, with its age.
+  const plannedTrades = (tradesFile?.trades || []).filter((t) => tradeStatus(t) === 'planned');
+  const plannedRow = (t) => { const p = livePx(t.instrument), d = p == null ? null : distToEntry(t, p);
+    const px = !prices ? '<span class="small muted tdy-px">prices not reachable</span>'
+      : p == null ? `<span class="small faint tdy-px">No price for ${esc(t.instrument)} here.</span>`
+      : `<span class="tdy-px">${d ? `<span class="small muted">to entry</span> ${pctHtml(d.pct)} ` : ''}<span class="num">${pxFmt(t.instrument, p)}</span> ${priceAge()}</span>`;
+    return `<a class="tdy-row" href="trades.html#${encodeURIComponent(t.id)}"><span class="ccy">${esc(t.instrument)}</span><span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span>
+      <span class="small muted">planned</span>${t.entry == null || t.entry === '' ? '' : `<span class="num">entry ${esc(t.entry)}</span>`}${pastWeek(t, today) ? '<span class="pill warn" title="Its planned week has gone by. It stays Planned until I mark it Skipped or Expired.">past its week</span>' : ''}${px}</a>`; };
+  const lookPairsHtml = () => {
+    const gaps = !biasFile ? noData : !pairs.length ? (plannedTrades.length ? '' : '<span class="muted">No pair stands out.</span>') : `<div class="tdy-rows">${pairs.map((p) => { const st = prices?.pairs?.[p.pair];
+      return `<a class="tdy-row" href="bias.html#${esc(p.pair)}"><span class="ccy">${esc(p.pair)}</span><span class="pill ${p.dir === 'LONG' ? 'bull' : 'bear'}">${esc(p.dir)}</span>
       <span class="num">gap ${Math.abs(p.gap)}</span><span class="small muted">${p.from.map((f) => FROM[f]).join(' + ')}</span>
-      ${st ? `<span class="tdy-px num">${pxFmt(p.pair, st.last)} ${pctHtml(st.dayPct)}</span>` : prices ? '' : '<span class="small muted tdy-px">prices not reachable</span>'}</a>`; }).join('')}</div>`);
+      ${st ? `<span class="tdy-px num">${pxFmt(p.pair, st.last)} ${pctHtml(st.dayPct)}</span>` : prices ? '' : '<span class="small muted tdy-px">prices not reachable</span>'}</a>`; }).join('')}</div>`;
+    return plannedTrades.length ? `${gaps}<div class="tdy-rows">${plannedTrades.map(plannedRow).join('')}</div>` : gaps;
+  };
   const cell = (label, body, dateText, href) => `<${href ? `a href="${href}"` : 'div'} class="tdy-cell"><div class="small muted">${label}</div><div>${body}</div><div class="small muted">${dateText || '&nbsp;'}</div></${href ? 'a' : 'div'}>`;
   const dayText = (iso) => (iso ? esc(fmtDate(dayOf(iso))) : '');
   const latestCell = (label, l, digits) => cell(label, l ? `<span class="num">${l.value.toFixed(digits)}</span> ${l.chg1d == null ? '' : pctHtml(l.chg1d)}` : noData, dayText(l?.asOf));

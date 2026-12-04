@@ -1,5 +1,15 @@
 # Status — 2026-07-25
 
+> **Update 2026-12-04 (later): My Book pages in three panes, trade journal.** Scorecard, Trades, Kill Switches, Key
+> Levels, Review and Ideas now share the Bias layout: left a list, middle the item, right its links. The item is in
+> the hash (`trades.html#<id>`, `#new`). Trades is a journal: planned, open, closed, skipped or expired, with the
+> plan (entry, stop, target, setup, session, risk, planned week), the fill (price, time), dated management notes and
+> a close review; R uses the fill price and is worked out, never stored. Review adds breakdowns by setup, session,
+> bias side and plan, and a skipped and expired list. Scorecard shows "From the book this week" (levels, kill
+> switches, trades of the week) and the view lines from Bias. Today's Pairs to look at adds a row per planned
+> trade after the score-gap rows (distance to entry, quote age, amber "past its week"). Pure logic in
+> `desk-logic.js`, tested by `npm run test:corr`. This note sits above the earlier 2026-12-04 note (Bias and Today).
+
 > **Update 2026-12-04: the current desk has Bias and Today; desk v2 removed.** Bias page in three panes: left,
 > a list of currencies, pairs and other markets with their scores; middle, read, checklist and write, with the
 > checklist beside each section, drafts autosaved (`desk.draft.<instrument>`), confirm a suggested pair, add an
