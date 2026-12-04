@@ -11,6 +11,7 @@ const {
   CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_GAP, convNum, entryScore, ccyBias, ccyScore, isMajorPair,
   pairSuggestions, pairDrift, summaryLine, econOf, econText, pairOf, upsertBias, legOf, shorterTimeframe, confirmEntry,
   biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry, linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
+  tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine,
 } = L;
 const fx = (n) => JSON.parse(readFileSync(new URL(`./fixtures/desk/${n}.json`, import.meta.url), 'utf8'));
 const correlations = fx('correlations'), drivers = fx('drivers'), positioning = fx('positioning'), scorecard = fx('scorecard-2026-11-30');
@@ -396,5 +397,115 @@ describe('bias form values', () => {
   test('entry (non-currency): the reasoning box is the text; sections are ignored', () => {
     const x = biasFormEntry({ ...biasFormStart(null, false), sections: { bank: 'ignored' }, notes: 'Why.' }, false, checklist, '2026-12-03');
     assert.equal(x.text, 'Why.'); assert.ok(!('sections' in x));
+  });
+});
+
+describe('journal and week logic', () => {
+  test('tradeStatus: explicit status wins, old trades derive from exit / closed', () => {
+    assert.equal(tradeStatus({ status: 'planned' }), 'planned');
+    assert.equal(tradeStatus({ status: 'skipped', exit: 1 }), 'skipped');
+    assert.equal(tradeStatus({ entry: 1 }), 'open');
+    assert.equal(tradeStatus({ exit: 1.1 }), 'closed');
+    assert.equal(tradeStatus({ closed: '2026-11-20' }), 'closed');
+  });
+  test('weekMonday and inWeek: Monday to Sunday', () => {
+    assert.equal(weekMonday('2026-12-04'), '2026-11-30'); // Friday
+    assert.equal(weekMonday('2026-11-30'), '2026-11-30'); // Monday
+    assert.equal(weekMonday('2026-12-06'), '2026-11-30'); // Sunday
+    assert.equal(weekMonday('2026-12-07'), '2026-12-07');
+    assert.equal(inWeek('2026-11-30', '2026-11-30'), true);
+    assert.equal(inWeek('2026-12-06', '2026-11-30'), true);
+    assert.equal(inWeek('2026-12-07', '2026-11-30'), false);
+    assert.equal(inWeek('2026-11-29', '2026-11-30'), false);
+    assert.equal(inWeek('', '2026-11-30'), false);
+  });
+  test('pastWeek: planned only, before this week', () => {
+    assert.equal(pastWeek({ status: 'planned', plannedWeek: '2026-11-23' }, '2026-12-04'), true);
+    assert.equal(pastWeek({ status: 'planned', plannedWeek: '2026-11-30' }, '2026-12-06'), false);
+    assert.equal(pastWeek({ status: 'open', plannedWeek: '2026-11-23' }, '2026-12-04'), false);
+    assert.equal(pastWeek({ status: 'planned' }, '2026-12-04'), false);
+    assert.equal(pastWeek({ entry: 1, plannedWeek: '2026-11-23' }, '2026-12-04'), false);
+  });
+  test('distToEntry: diff and pct from planned entry, null when missing', () => {
+    const d = distToEntry({ entry: 1.1 }, 1.133);
+    assert.ok(Math.abs(d.diff - 0.033) < 1e-9); assert.ok(Math.abs(d.pct - 3) < 1e-9);
+    assert.equal(distToEntry({ entry: 1.1 }, null), null);
+    assert.equal(distToEntry({}, 1.1), null);
+    assert.equal(distToEntry({ entry: 0 }, 1.1), null);
+  });
+
+  const week = { monday: '2026-11-30', pairs: [{ pair: 'EURUSD', dir: 'LONG' }] };
+  const levels = [
+    { id: 'l1', instrument: 'DXY', level: 104.7, catalystDate: '2026-12-04', biasId: 'b1', ideaId: null },
+    { id: 'l2', instrument: 'GBPJPY', level: 200, catalystDate: '2026-12-06' }, // Sunday of the week
+    { id: 'l3', instrument: 'XAU', level: 4000, catalystDate: '2026-12-07' }, // next Monday
+    { id: 'l4', instrument: 'XAU', level: 3900 },
+  ];
+  const kss = [
+    { id: 'k1', currency: 'USD', status: 'armed', condition: 'Core CPI above 0.4%', biasId: 'b1' }, // quote of EURUSD
+    { id: 'k2', currency: 'EUR', status: 'near', condition: 'ECB turns' }, // base
+    { id: 'k3', currency: 'USD', status: 'fired', condition: 'old' },
+    { id: 'k4', currency: 'JPY', status: 'armed', condition: 'BoJ' },
+  ];
+  const trades = [
+    { id: 't1', instrument: 'EURUSD', direction: 'short', status: 'planned', plannedWeek: '2026-11-30', levelIds: ['l1'], killSwitchId: 'k1', ideaId: 'i1' },
+    { id: 't2', instrument: 'GBPUSD', direction: 'long', status: 'open', plannedWeek: '2026-11-30' },
+    { id: 't3', instrument: 'AUDUSD', direction: 'long', status: 'closed', plannedWeek: '2026-11-30' },
+    { id: 't4', instrument: 'NZDUSD', direction: 'long', status: 'planned', plannedWeek: '2026-11-23' },
+    { id: 't5', instrument: 'USDJPY', direction: 'short', biasId: 'b1' }, // old trade
+  ];
+
+  test('weekIfThens: levels, armed kill switches on pair currencies, planned/open trades; sorted by date', () => {
+    const rows = weekIfThens(week, { levels, killSwitches: kss, trades });
+    assert.deepEqual(rows.filter((r) => r.kind === 'level').map((r) => r.id), ['l1', 'l2']);
+    assert.deepEqual(rows.filter((r) => r.kind === 'killswitch').map((r) => r.id), ['k1', 'k2']); // not fired, not JPY
+    assert.deepEqual(rows.filter((r) => r.kind === 'trade').map((r) => r.id), ['t1', 't2']);
+    const dated = rows.filter((r) => r.date).map((r) => r.date);
+    assert.deepEqual(dated, [...dated].sort());
+    assert.ok(rows.findIndex((r) => r.id === 'l1') < rows.findIndex((r) => r.id === 'l2'));
+    assert.ok(rows.every((r) => r.label && r.text));
+    assert.match(rows.find((r) => r.id === 'l1').text, /104\.7/);
+  });
+  test('weekIfThens: empty or missing inputs', () => {
+    assert.deepEqual(weekIfThens(week, {}), []);
+    assert.deepEqual(weekIfThens(null, { levels }), []);
+    assert.deepEqual(weekIfThens({ monday: '2026-11-30' }, { killSwitches: kss }), []);
+  });
+
+  const book = { trades, levels, killSwitches: kss, ideas: [{ id: 'i1' }], weeks: [week, { monday: '2026-11-23', pairs: [] }] };
+  test('usedBy level: linked by a trade and by a week', () => {
+    const u = usedBy('level', 'l1', book);
+    assert.deepEqual(u.map((x) => [x.kind, x.id]), [['trade', 't1'], ['week', '2026-11-30']]);
+    assert.equal(u[0].label, 'Trade EURUSD short');
+    assert.equal(u[1].label, 'Week of 30 Nov');
+  });
+  test('usedBy killswitch: trade link and week via pair currency', () => {
+    const u = usedBy('killswitch', 'k1', book);
+    assert.deepEqual(u.map((x) => [x.kind, x.id]), [['trade', 't1'], ['week', '2026-11-30']]);
+    assert.deepEqual(usedBy('killswitch', 'k3', book), []); // fired: not on any week
+  });
+  test('usedBy bias and idea: trades, levels, kill switches', () => {
+    const b = usedBy('bias', 'b1', book);
+    assert.deepEqual(b.map((x) => x.kind + ':' + x.id).sort(), ['killswitch:k1', 'level:l1', 'trade:t5']);
+    assert.equal(b.find((x) => x.id === 'k1').label, 'Kill switch USD');
+    assert.equal(b.find((x) => x.id === 'l1').label, 'Level DXY 104.7');
+    assert.deepEqual(usedBy('idea', 'i1', book).map((x) => x.id), ['t1']);
+    assert.deepEqual(usedBy('bias', 'nope', book), []);
+    assert.deepEqual(usedBy('level', 'l1', {}), []);
+  });
+  test('usedBy trade: only the weeks that list it', () => {
+    assert.deepEqual(usedBy('trade', 't1', book).map((x) => x.id), ['2026-11-30']);
+    assert.deepEqual(usedBy('trade', 't4', book).map((x) => x.id), ['2026-11-23']); // its own week
+    assert.deepEqual(usedBy('trade', 't3', book), []); // closed: not an if/then
+  });
+
+  test('econLine: latest currency bias summary lines joined; null without data', () => {
+    const biases = [{ id: 'b', instrument: 'USD', group: 'currency', history: [
+      { date: '2026-12-03', direction: 'bullish', econ: { growth: 'GDP firm. More text.', labour: 'Jobs cooling.', inflation: 'CPI sticky.' } },
+      { date: '2026-11-01', direction: 'bullish', econ: { growth: 'old' } },
+    ] }];
+    assert.deepEqual(econLine(biases, 'USD'), { text: 'Growth: GDP firm. · Labour: Jobs cooling. · Inflation: CPI sticky.', date: '2026-12-03' });
+    assert.equal(econLine(biases, 'EUR'), null);
+    assert.equal(econLine([{ instrument: 'EUR', group: 'currency', history: [{ date: '2026-12-03', direction: 'bullish', text: 't' }] }], 'EUR'), null);
   });
 });

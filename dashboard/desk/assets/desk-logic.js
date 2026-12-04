@@ -166,6 +166,66 @@
     return { monday: sc.monday, line: parts.join(' '), ifThens };
   }
 
+  // ---------- journal, week and "used by" ----------
+  // A trade's stage. Old trades have no status: closed when exit or closed is set, else open.
+  const tradeStatus = (t) => t.status || (t.exit != null && t.exit !== '' || t.closed ? 'closed' : 'open');
+  // Monday (ymd) of the week a date falls in. Weeks run Monday to Sunday.
+  const weekMonday = (ymd) => addDays(ymd, -((new Date(ymd + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const inWeek = (ymd, monday) => !!ymd && ymd >= monday && ymd <= addDays(monday, 6);
+  // A planned trade whose week has gone by (it stays Planned until Nathan marks it Skipped or Expired).
+  const pastWeek = (t, today) => tradeStatus(t) === 'planned' && !!t.plannedWeek && t.plannedWeek < weekMonday(today);
+  // Price against the planned entry: diff in price, pct of entry. Null when either is missing.
+  function distToEntry(t, price) {
+    const p = Number(price), e = Number(t?.entry);
+    if (price == null || price === '' || t?.entry == null || t.entry === '' || !Number.isFinite(p) || !Number.isFinite(e) || !e) return null;
+    return { diff: p - e, pct: ((p - e) / e) * 100 };
+  }
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayMonth = (ymd) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}`;
+  const levelLabel = (l) => `Level ${l.instrument}${l.level != null && l.level !== '' ? ' ' + l.level : ''}`;
+  const ksLabel = (k) => `Kill switch${k.currency ? ' ' + k.currency : ''}`;
+  const tradeLabel = (t) => `Trade ${t.instrument} ${t.direction}`;
+  // What the book says about one week: levels with a catalyst that week, armed kill switches on the week's pair
+  // currencies, and trades planned for or open in the week. Rows sorted by date; undated rows last.
+  function weekIfThens(week, { levels = [], killSwitches = [], trades = [] } = {}) {
+    if (!week?.monday) return [];
+    const ccys = new Set((week.pairs || []).flatMap((p) => [String(p.pair).slice(0, 3), String(p.pair).slice(3, 6)]));
+    const rows = [
+      ...levels.filter((l) => inWeek(l.catalystDate, week.monday))
+        .map((l) => ({ kind: 'level', id: l.id, date: l.catalystDate, label: levelLabel(l), text: l.catalyst || `${l.instrument} ${l.level}` })),
+      ...killSwitches.filter((k) => k.status !== 'fired' && ccys.has(k.currency))
+        .map((k) => ({ kind: 'killswitch', id: k.id, label: ksLabel(k), text: k.condition || k.kind || 'Armed' })),
+      ...trades.filter((t) => t.plannedWeek === week.monday && ['planned', 'open'].includes(tradeStatus(t)))
+        .map((t) => ({ kind: 'trade', id: t.id, label: tradeLabel(t), text: tradeStatus(t) === 'open' ? 'Open' : 'Planned' })),
+    ];
+    return rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => (a.date && b.date ? a.date.localeCompare(b.date) || i - j : a.date ? -1 : b.date ? 1 : i - j)).map(([r]) => r);
+  }
+  // Everything in the book that points at a bias, idea, level ('level'), kill switch ('killswitch') or trade ('trade').
+  function usedBy(kind, id, { trades = [], levels = [], killSwitches = [], weeks = [] } = {}) {
+    const out = [];
+    const link = (x) => (kind === 'bias' ? x.biasId === id : kind === 'idea' ? x.ideaId === id : false);
+    for (const t of trades) {
+      if (link(t) || (kind === 'level' && (t.levelIds || []).includes(id)) || (kind === 'killswitch' && t.killSwitchId === id)) out.push({ kind: 'trade', id: t.id, label: tradeLabel(t) });
+    }
+    for (const l of levels) if (link(l)) out.push({ kind: 'level', id: l.id, label: levelLabel(l) });
+    for (const k of killSwitches) if (link(k)) out.push({ kind: 'killswitch', id: k.id, label: ksLabel(k) });
+    if (['level', 'killswitch', 'trade'].includes(kind)) {
+      for (const w of weeks) {
+        if (weekIfThens(w, { levels, killSwitches, trades }).some((r) => r.kind === kind && r.id === id)) out.push({ kind: 'week', id: w.monday, label: `Week of ${dayMonth(w.monday)}` });
+      }
+    }
+    return out;
+  }
+  // The Economy summary of the newest bias for a currency: first sentence of Growth, Labour, Inflation. Null when none.
+  function econLine(biases, ccy) {
+    const h = ccyBias(biases, ccy)?.history[0];
+    if (!h) return null;
+    const e = econOf(h);
+    const parts = ECON_PARTS.filter(([k]) => k !== 'other' && e[k]).map(([k, l]) => `${l}: ${summaryLine(e[k])}`);
+    if (!parts.length && e.other) parts.push(summaryLine(e.other));
+    return parts.length ? { text: parts.join(' · '), date: h.date } : null;
+  }
+
   // ---------- today ----------
   const pad2 = (n) => String(n).padStart(2, '0');
   const localYmd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -266,6 +326,7 @@
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
+    tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;
   else Object.assign(window, DeskLogic);

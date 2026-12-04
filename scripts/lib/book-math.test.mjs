@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { tradeR, isOpen, liveR, againstBias, tradeStats, linkCounts } = require('../../dashboard/desk/assets/book-math.js');
+const { rOf, tradeR, isOpen, liveR, againstBias, tradeStats, linkCounts } = require('../../dashboard/desk/assets/book-math.js');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
 
 test('tradeR: long and short results, planned R, zero risk', () => {
@@ -72,4 +72,41 @@ test('biasViewAt: the view in force on a date, oldest when the trade predates th
   assert.equal(biasViewAt(b, '').direction, 'bullish');
   assert.equal(biasViewAt({ history: [] }, '2026-11-12'), null);
   assert.equal(biasViewAt(null, '2026-11-12'), null);
+});
+
+test('rOf and tradeR use fillPrice over entry; risk stays the planned distance', () => {
+  const t = { direction: 'long', entry: 1, stop: 0.9, exit: 1.2, fillPrice: 1.05 };
+  close(rOf(t, 1.2), 1.5); // (1.2 - 1.05) / 0.1
+  close(tradeR(t).resultR, 1.5);
+  close(rOf({ ...t, fillPrice: undefined }, 1.2), 2);
+  close(rOf({ ...t, fillPrice: '' }, 1.2), 2);
+});
+
+test('tradeStats: bySetup, bySession, byBiasSide, byPlan over closed trades; skipped list', () => {
+  const base = { direction: 'long', entry: 1, stop: 0.9 };
+  const trades = [
+    { ...base, id: 'a', exit: 1.2, closed: '2026-11-20', setup: 'AAA liquidity', session: 'london', biasDirection: 'bullish', followedPlan: true },
+    { ...base, id: 'b', exit: 0.9, closed: '2026-11-21', setup: 'AAA liquidity', session: 'ny', biasDirection: 'bearish', followedPlan: false },
+    { ...base, id: 'c', status: 'closed', exit: 1.1, closed: '2026-11-22' },
+    { ...base, id: 'd', status: 'planned', setup: 'AAA liquidity' },
+    { ...base, id: 'e', status: 'open', exit: 1.5 }, // explicit open wins: not closed
+    { ...base, id: 'f', status: 'skipped', plannedWeek: '2026-11-16', opened: '2026-11-16' },
+    { ...base, id: 'g', status: 'expired', plannedWeek: '2026-11-23' },
+  ];
+  const s = tradeStats(trades);
+  assert.equal(s.closed, 3);
+  const by = (arr, k, v) => arr.find((x) => x[k] === v);
+  const aaa = by(s.bySetup, 'setup', 'AAA liquidity');
+  assert.equal(aaa.n, 2); close(aaa.totalR, 1);
+  assert.equal(by(s.bySetup, 'setup', 'none').n, 1);
+  assert.equal(by(s.bySession, 'session', 'london').n, 1);
+  assert.equal(by(s.bySession, 'session', 'none').n, 1);
+  assert.deepEqual(s.byBiasSide.map((x) => x.side).sort(), ['against', 'none', 'with']);
+  assert.equal(by(s.byBiasSide, 'side', 'with').n, 1);
+  assert.equal(by(s.byBiasSide, 'side', 'against').n, 1);
+  assert.deepEqual(s.byPlan.map((x) => x.plan).sort(), ['followed', 'not', 'unset']);
+  assert.equal(by(s.byPlan, 'plan', 'followed').n, 1);
+  assert.deepEqual(s.skipped.map((t) => t.id), ['g', 'f']); // newest first
+  assert.deepEqual(tradeStats([]).skipped, []);
+  assert.deepEqual(tradeStats([]).bySetup, []);
 });
