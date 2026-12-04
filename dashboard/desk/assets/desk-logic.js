@@ -229,6 +229,15 @@
     ];
     return rows.map((r, i) => [r, i]).sort(([a, i], [b, j]) => (a.date && b.date ? a.date.localeCompare(b.date) || i - j : a.date ? -1 : b.date ? 1 : i - j)).map(([r]) => r);
   }
+  // Which scorecard week the page opens: the hash, else ?week=, else this week (weekMonday(today)) when it has a file in
+  // the index, else the newest week, else this week as a new one. Junk (not YYYY-MM-DD) is ignored.
+  function scorecardWeek({ hash = '', asked = '', today, weeks = [] }) {
+    const ok = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+    if (ok(hash)) return hash;
+    if (ok(asked)) return asked;
+    const mon = weekMonday(today);
+    return weeks.some((w) => w.monday === mon) ? mon : weeks[0]?.monday || mon;
+  }
   // Everything in the book that points at a bias, idea, level ('level'), kill switch ('killswitch') or trade ('trade').
   function usedBy(kind, id, { trades = [], levels = [], killSwitches = [], weeks = [] } = {}) {
     const out = [];
@@ -360,7 +369,7 @@
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
-    tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine, ksCurrency,
+    tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, ksCurrency,
     actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;

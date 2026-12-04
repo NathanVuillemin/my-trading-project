@@ -583,3 +583,22 @@ describe('trade journal logic', () => {
     assert.equal(L.TRADE_TAGS.length, 9);
   });
 });
+
+describe('scorecardWeek', () => {
+  const weeks = [{ monday: '2026-11-30' }, { monday: '2026-11-23' }, { monday: '2026-11-16' }];
+  const pick = (o) => L.scorecardWeek({ hash: '', asked: '', today: '2026-12-04', weeks, ...o });
+  test('hash wins over ?week=, and a week not in the index is a new one', () => {
+    assert.equal(pick({ hash: '2026-11-16', asked: '2026-11-23' }), '2026-11-16');
+    assert.equal(pick({ asked: '2026-11-23' }), '2026-11-23');
+    assert.equal(pick({ hash: '2026-12-07' }), '2026-12-07');
+  });
+  test('no hash, no ?week=: this week, else the newest week', () => {
+    assert.equal(pick({}), '2026-11-30');
+    assert.equal(pick({ today: '2026-12-08' }), '2026-11-30');
+    assert.equal(pick({ weeks: weeks.slice(1), today: '2026-12-04' }), '2026-11-23');
+  });
+  test('junk hash or ?week= is ignored; nothing at all gives this week', () => {
+    assert.equal(pick({ hash: 'nope', asked: 'x' }), '2026-11-30');
+    assert.equal(pick({ weeks: [] }), '2026-11-30');
+  });
+});

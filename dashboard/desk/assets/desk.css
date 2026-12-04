@@ -713,3 +713,6 @@ body[data-page="trades"] .nav-row { flex-wrap: wrap; }
 .tr-sub { margin: 12px 0; border-color: var(--accent); }
 .tr-h { margin: 14px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
 .form-grid select[multiple] { min-height: 6em; }
+/* Scorecard in three panes: the editor sits in the middle, so its two-column grids fold to one. */
+.book-mid .sc-grid { grid-template-columns: minmax(0, 1fr); }
+body[data-page="scorecard"] .book-side .list li { align-items: flex-start; }

@@ -644,13 +644,17 @@ const saveView = (code, text) => ghUpdate('views', (d) => {
 }, `View: ${code} (desk)`);
 
 render.scorecard = async (main) => {
-  const asked = new URLSearchParams(location.search).get('week') || '';
-  const monday = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : scMonday();
   let index = (await loadLive('scorecard-index', true)) || { weeks: [] };
-  const [pos, drv, views] = await Promise.all([loadLive('positioning', true).catch(() => null), loadLive('drivers', true).catch(() => null), loadViews(), loadPrices()]);
-  const PC = pos?.currencies || {};
+  index.weeks = index.weeks || [];
+  // The week is the hash (#2026-11-30); with no hash ?week= (links from other pages); with neither, this week or the newest.
+  const monday = scorecardWeek({ hash: hashItem(), asked: new URLSearchParams(location.search).get('week') || '', today: ymd(), weeks: index.weeks });
+  const [pos, drv, views, biasesData, book] = await Promise.all([loadLive('positioning', true).catch(() => null), loadLive('drivers', true).catch(() => null), loadViews(),
+    loadLive('biases', true).catch(() => null), loadBook(), loadPrices()]);
+  const PC = pos?.currencies || {}, biases = biasesData?.biases || [];
   // Only weeks listed in the index have a file; a new week starts blank without asking for one.
-  const card = (index.weeks.some((w) => w.monday === monday) && (await loadLive(`scorecard-${monday}`, true))) || scBlankCard(monday);
+  const inIndex = index.weeks.some((w) => w.monday === monday), loaded = inIndex ? await loadLive(`scorecard-${monday}`, true) : null;
+  const fileMissing = inIndex && !loaded;
+  const card = loaded || scBlankCard(monday);
   card.currencies = card.currencies || {};
   for (const c of CCYS) card.currencies[c] = { ...scBlankRow(), ...(card.currencies[c] || {}) };
   card.active = CCYS.filter((c) => (card.active || ['USD', 'EUR', 'JPY', 'GBP']).includes(c));
@@ -749,13 +753,16 @@ render.scorecard = async (main) => {
       <div class="small fn-sum">${s ? `<b>${lined} of 4</b> layers line up with my call${opposed ? `, <span class="down">${opposed} against</span>` : ''}` : '<span class="faint">Make a call to see which layers line up.</span>'}</div></div>`;
   };
 
-  // My view comes from the Countries page (data/views.json): the entry in force this week, with its age.
-  // Older cards whose sentence was typed here still show it.
+  // The view line is the Economy summary of my bias for the currency (Growth, Labour, Inflation), with its date.
+  // With no bias yet the older line shows instead (data/views.json, or a sentence typed on an older card), labelled with
+  // its own date, and "Write a bias" opens the Bias page on that currency.
   const viewBlock = (code) => {
+    const b = econLine(biases, code);
+    if (b) return `<div class="sc-view"><div class="sc-view-head"><span class="sc-view-label">My bias</span> <span class="pill ${ageOf(b.date) > 7 ? 'warn' : 'flat'}">written ${esc(fmtDate(b.date))} · ${viewAge(b.date)}</span> <a class="small" href="bias.html#${code}">open bias →</a></div><p class="sc-view-text">${esc(b.text)}</p></div>`;
     const v = viewFor(views, code, monday), old = card.currencies[code].sentence;
-    const link = `<a class="small" href="countries.html#${code}">${v || old ? 'edit on Countries →' : 'Write one on Countries →'}</a>`;
-    const meta = v ? `<span class="pill ${v.date < monday ? 'warn' : 'flat'}">written ${esc(fmtDate(v.date))} · ${viewAge(v.date)}</span>` : old ? '<span class="pill flat">written on the scorecard</span>' : '<span class="faint">No view written.</span>';
-    return `<div class="sc-view"><div class="sc-view-head"><span class="sc-view-label">My view</span> ${meta} ${link}</div>${v || old ? `<p class="sc-view-text">${esc(v ? v.text : old)}</p>` : ''}</div>`;
+    const meta = v ? `<span class="pill ${v.date < monday ? 'warn' : 'flat'}">older view, written ${esc(fmtDate(v.date))} · ${viewAge(v.date)}</span>`
+      : old ? `<span class="pill flat">older line${card.updated ? `, saved ${esc(fmtDate(card.updated))}` : ''}</span>` : '<span class="faint">No bias written.</span>';
+    return `<div class="sc-view"><div class="sc-view-head"><span class="sc-view-label">My view</span> ${meta} <a class="small" href="bias.html#${code}">Write a bias →</a></div>${v || old ? `<p class="sc-view-text">${esc(v ? v.text : old)}</p>` : ''}</div>`;
   };
 
   const rowPanel = (code) => {
@@ -851,14 +858,37 @@ render.scorecard = async (main) => {
     ${dirty ? '<span class="pill warn">unsaved changes</span>' : ''}${card.updated && !top ? `<span class="small faint">last saved ${fmtDate(card.updated)}</span>` : ''}</div>`;
   const say = (html) => { msg = html; $('#sc-msg').innerHTML = html ? `<div class="note">${html}</div>` : ''; };
 
+  // Left: the weeks, newest first, with the pair count. This week's build (scMonday) is listed as new until it is saved.
+  const navHtml = () => {
+    const saved = new Map(index.weeks.map((w) => [w.monday, w]));
+    const all = [...new Set([monday, scMonday(), ...saved.keys()])].sort().reverse();
+    const items = all.map((m) => { const n = saved.get(m)?.pairs?.length || 0;
+      return { id: m, label: fmtDate(m), meta: saved.has(m) ? (n ? `${n} pair${n > 1 ? 's' : ''}` : 'no pairs') : 'new' }; });
+    return bookNavHtml([{ title: 'Weeks', items }], monday, { label: 'Weeks', empty: 'No data yet', labelClass: 'nav-text' });
+  };
+  // Right: what the book says about this week (levels with a catalyst dated this week, kill switches on the week's pairs,
+  // trades planned for it) and the trades planned for it. Each row opens its item.
+  const dayOfItem = (x) => x?.edited || x?.updated || x?.created || null;
+  const sideHtml = () => {
+    const rows = weekIfThens({ monday, pairs: card.pairs }, book);
+    const src = { level: book.levels, killswitch: book.killSwitches, trade: book.trades };
+    const list = rows.length ? `<ul class="list">${rows.map((r) => `<li><span class="grow"><a href="${BOOK_PAGE[r.kind]}#${encodeURIComponent(r.id)}">${esc(r.label)}</a>${r.date ? ` <span class="small muted nowrap">${esc(fmtDate(r.date))}</span>` : ''}<div class="small muted">${esc(r.text)}</div></span></li>`).join('')}</ul>`
+      : '<p class="small faint">Nothing from the book this week</p>';
+    const planned = book.trades.filter((t) => t.plannedWeek === monday);
+    const used = planned.length ? `<ul class="list">${planned.map((t) => `<li><a href="trades.html#${encodeURIComponent(t.id)}">${esc(tradeLabel(t))}</a> <span class="small faint">${esc(tradeStatus(t))}</span></li>`).join('')}</ul>` : '<p class="small faint">No trades planned this week</p>';
+    const stamp = (xs) => xs.map(dayOfItem).filter(Boolean).sort().at(-1) || null;
+    return panel('From the book this week', list, null, '', stamp(rows.map((r) => src[r.kind].find((x) => x.id === r.id)))) + panel('Used by', used, null, '', stamp(planned));
+  };
+
   const draw = () => {
     prune();
-    const weeks = [...new Set([monday, ...index.weeks.map((w) => w.monday)])].sort().reverse();
-    const saved = new Set(index.weeks.map((w) => w.monday));
-    const picker = `<select id="sc-week">${weeks.map((m) => `<option value="${m}" ${m === monday ? 'selected' : ''}>Week of ${fmtDate(m)}${saved.has(m) ? '' : ' (new)'}</option>`).join('')}</select>`;
     main.innerHTML = head(`Scorecard · week of ${fmtDate(monday)}`, 'Weekly build. First my own read of each economy, then what is priced, then rank and pair. Only the gap pays.',
-      `<div class="form-actions" style="margin:0;align-items:center">${picker}<span id="sc-save-top">${saveBar(true)}</span></div>`) +
-      `<div id="sc-msg">${msg ? `<div class="note">${msg}</div>` : ''}</div>` +
+      `<div class="form-actions" style="margin:0;align-items:center"><span id="sc-save-top">${saveBar(true)}</span></div>`) +
+      bookPanesHtml({ nav: navHtml(), side: `<div id="sc-side">${sideHtml()}</div>`, mid: editorHtml() });
+  };
+  const editorHtml = () => {
+    return `<div id="sc-msg">${msg ? `<div class="note">${msg}</div>` : ''}</div>` +
+      (fileMissing ? `<p class="empty">No data yet: could not load scorecard-${esc(monday)}.json. Saving writes a new file for this week.</p>` : '') +
       (canSave() ? '' : connectPanel()) +
       (card.autoFill ? `<div class="note"><b>Data fields filled from ${esc(card.autoFill.source)}</b>, read ${new Date(card.autoFill.readAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, for ${esc((card.autoFill.currencies || []).join(', '))}.
         Level and direction for inflation, growth and unemployment, and the bank's lean, are ${esc(card.autoFill.source)}'s own labels, copied as they stood. Check them, then make the call yourself. My view of each economy is written on Countries.${(card.autoFill.missing || []).length ? ` <span class="warn-t">Not filled: ${esc(card.autoFill.missing.join('; '))}.</span>` : ''}</div>` : '') +
@@ -881,6 +911,7 @@ render.scorecard = async (main) => {
     $('#sc-rank').innerHTML = rankBody();
     $('#sc-save').innerHTML = saveBar();
     $('#sc-save-top').innerHTML = saveBar(true);
+    $('#sc-side').innerHTML = sideHtml();
   };
 
   main.addEventListener('input', (ev) => {
@@ -893,10 +924,7 @@ render.scorecard = async (main) => {
   });
   main.addEventListener('change', (ev) => {
     const t = ev.target;
-    if (t.id === 'sc-week') {
-      if (dirty && !confirm('Leave this week without saving?')) { t.value = monday; return; }
-      dirty = false; location.search = `?week=${t.value}`;
-    } else if (t.dataset.act === 'rx') {
+    if (t.dataset.act === 'rx') {
       const e = card.events.find((x) => x.id === t.dataset.id);
       if (e) { if (t.value) e.reaction = { print: t.value }; else delete e.reaction; }
       dirty = true; draw();
@@ -947,7 +975,9 @@ render.scorecard = async (main) => {
   document.addEventListener('keydown', (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); if (dirty) save(); }
   });
-  window.addEventListener('beforeunload', (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+  // Week links are hashes: the shared route asks before leaving unsaved edits (LEAVE_TEXT), also for links out of the page and
+  // for closing the tab. An accepted week change reloads the page on the new week.
+  bookRoute({ guard: { dirty: () => dirty, clear: () => { dirty = false; } }, onItem: () => location.reload() });
   draw();
 };
 
