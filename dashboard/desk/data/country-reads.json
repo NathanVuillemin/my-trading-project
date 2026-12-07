@@ -1,11 +1,11 @@
 {
   "note": "Latest print per economy for inflation, growth and labour, with the previous print and the consensus, read from the TradingView economic calendar by Claude (mcp-tv-get-economic-calendar). The Countries page turns these into the auto read and adds Market Context's labels and bank stance from this week's scorecard. Refresh: ask Claude to \"refresh the country reads\". Series follow Market Context's where a calendar version exists.",
-  "updated": "2026-12-03",
+  "updated": "2026-12-07",
   "currencies": {
     "USD": {
       "inflation": { "series": "PCE price index YoY", "period": "Oct 2026", "released": "2026-11-25", "actual": 3.8, "previous": 3.7, "consensus": 3.8, "also": "Core PCE MoM 0.3% (consensus 0.3%). CPI YoY was 3.7% in September." },
       "growth": { "series": "GDP QoQ annualised, Q3 second estimate", "period": "Q3 2026", "released": "2026-11-25", "actual": 4.3, "previous": 2.2, "consensus": 3.5, "also": "Revised up from 3.4% in the advance estimate. Previous = Q2 final." },
-      "labour": { "series": "Unemployment rate", "period": "Oct 2026", "released": "2026-11-06", "actual": 4.1, "previous": 4.2, "consensus": 4.2, "also": "Payrolls +165k against +65k expected (previous +60k)." }
+      "labour": { "series": "Unemployment rate", "period": "Nov 2026", "released": "2026-12-04", "actual": 4.0, "previous": 4.1, "consensus": 4.1, "also": "Payrolls -6k against +90k expected (previous +144k)." }
     },
     "EUR": {
       "inflation": { "series": "HICP flash YoY", "period": "Nov 2026", "released": "2026-12-01", "actual": 3.7, "previous": 4.0, "consensus": 3.9 },
@@ -30,7 +30,7 @@
     "CAD": {
       "inflation": { "series": "CPI YoY", "period": "Oct 2026", "released": "2026-11-16", "actual": 3.1, "previous": 3.1, "consensus": 3.2 },
       "growth": { "series": "GDP QoQ annualised", "period": "Q3 2026", "released": "2026-11-30", "actual": 2.2, "previous": 4.1, "consensus": 1.5 },
-      "labour": { "series": "Unemployment rate", "period": "Oct 2026", "released": "2026-11-06", "actual": 6.7, "previous": 6.5, "consensus": 6.5 }
+      "labour": { "series": "Unemployment rate", "period": "Nov 2026", "released": "2026-12-04", "actual": 6.4, "previous": 6.7, "consensus": 6.6, "also": "Employment +23.9k against +20k expected (previous -4.7k)." }
     },
     "AUD": {
       "inflation": { "series": "Monthly CPI indicator YoY", "period": "Oct 2026", "released": "2026-11-25", "actual": 4.9, "previous": 4.3, "consensus": 4.8, "also": "Trimmed mean 3.8% against 3.6% expected: core is heating too." },
