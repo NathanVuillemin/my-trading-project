@@ -11,7 +11,7 @@ const {
   CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_GAP, convNum, entryScore, ccyBias, ccyScore, isMajorPair,
   pairSuggestions, pairDrift, summaryLine, econOf, econText, pairOf, upsertBias, legOf, shorterTimeframe, confirmEntry,
   biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry, linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
-  tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine,
+  tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, usedBy, econLine, viewBeforeWeek,
 } = L;
 const fx = (n) => JSON.parse(readFileSync(new URL(`./fixtures/desk/${n}.json`, import.meta.url), 'utf8'));
 const correlations = fx('correlations'), drivers = fx('drivers'), positioning = fx('positioning'), scorecard = fx('scorecard-2026-11-30');
@@ -519,6 +519,13 @@ describe('journal and week logic', () => {
     assert.deepEqual(econLine(biases, 'USD', '2026-12-06'), { text: 'Growth: new', date: '2026-12-03' });
     assert.equal(econLine(biases, 'USD', '2026-10-31'), null);
     assert.deepEqual(econLine(biases, 'USD'), { text: 'Growth: new', date: '2026-12-03' });
+  });
+  test('viewBeforeWeek: a view written the weekend before the week counts as fresh', () => {
+    assert.equal(viewBeforeWeek('2026-12-05', '2026-12-07'), false); // Saturday build
+    assert.equal(viewBeforeWeek('2026-12-06', '2026-12-07'), false); // Sunday build
+    assert.equal(viewBeforeWeek('2026-12-07', '2026-12-07'), false);
+    assert.equal(viewBeforeWeek('2026-12-04', '2026-12-07'), true);  // Friday of the week before
+    assert.equal(viewBeforeWeek('', '2026-12-07'), false);
   });
 });
 

@@ -271,6 +271,10 @@
     if (!parts.length && e.other) parts.push(summaryLine(e.other));
     return parts.length ? { text: parts.join(' · '), date: h.date } : null;
   }
+  // A view is old for a scorecard week when written before the weekend that builds it (the Saturday before its Monday).
+  function viewBeforeWeek(date, monday) {
+    return !!date && date < addDays(monday, -2);
+  }
 
   // ---------- today ----------
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -372,7 +376,7 @@
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
-    addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, ksCurrency,
+    addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, viewBeforeWeek, ksCurrency,
     actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;

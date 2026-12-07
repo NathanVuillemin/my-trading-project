@@ -771,9 +771,9 @@ render.scorecard = async (main) => {
   // its own date, and "Write a bias" opens the Bias page on that currency.
   const viewBlock = (code) => {
     const b = econLine(biases, code, addDays(monday, 6));
-    if (b) return `<div class="sc-view"><div class="sc-view-head"><span class="sc-view-label">My bias</span> <span class="pill ${b.date < monday ? 'warn' : 'flat'}">written ${esc(fmtDate(b.date))} · ${viewAge(b.date)}</span> <a class="small" href="bias.html#${code}">open bias →</a></div><p class="sc-view-text">${esc(b.text)}</p></div>`;
+    if (b) return `<div class="sc-view"><div class="sc-view-head"><span class="sc-view-label">My bias</span> <span class="pill ${viewBeforeWeek(b.date, monday) ? 'warn' : 'flat'}">written ${esc(fmtDate(b.date))} · ${viewAge(b.date)}</span> <a class="small" href="bias.html#${code}">open bias →</a></div><p class="sc-view-text">${esc(b.text)}</p></div>`;
     const v = viewFor(views, code, monday), old = card.currencies[code].sentence;
-    const meta = v ? `<span class="pill ${v.date < monday ? 'warn' : 'flat'}">older view, written ${esc(fmtDate(v.date))} · ${viewAge(v.date)}</span>`
+    const meta = v ? `<span class="pill ${viewBeforeWeek(v.date, monday) ? 'warn' : 'flat'}">older view, written ${esc(fmtDate(v.date))} · ${viewAge(v.date)}</span>`
       : old ? `<span class="pill flat">older line${card.updated ? `, saved ${esc(fmtDate(card.updated))}` : ''}</span>` : '<span class="faint">No bias written.</span>';
     return `<div class="sc-view"><div class="sc-view-head"><span class="sc-view-label">My view</span> ${meta} <a class="small" href="bias.html#${code}">Write a bias →</a></div>${v || old ? `<p class="sc-view-text">${esc(v ? v.text : old)}</p>` : ''}</div>`;
   };
@@ -3139,7 +3139,7 @@ render.countries = async (main) => {
     const mc = a ? [['inflation', 'Inflation'], ['growth', 'Growth'], ['labour', 'Unemployment']].filter(([k]) => a[k]).map(([k, l]) => `<li><span class="grow"><b>${l}</b> <span class="num">${esc(a[k].value ?? '')}</span>${fredNote(a[k])}</span> <span class="muted small">${mcLabel(a[k])}</span></li>`).join('') +
       (a.rates ? `<li><b>Bank</b> <span class="muted small">${esc(a.rates.stance || '')}</span></li>` : '') : '';
     return `<section class="panel my-read">
-      <div class="panel-head"><h2>My read · <span class="ccy">${code}</span></h2>${cur ? `<span class="pill ${cur.date < monday ? 'warn' : 'flat'}">written ${esc(fmtDate(cur.date))} · ${viewAge(cur.date)}</span>` : '<span class="pill flat">no view yet</span>'}</div>
+      <div class="panel-head"><h2>My read · <span class="ccy">${code}</span></h2>${cur ? `<span class="pill ${viewBeforeWeek(cur.date, monday) ? 'warn' : 'flat'}">written ${esc(fmtDate(cur.date))} · ${viewAge(cur.date)}</span>` : '<span class="pill flat">no view yet</span>'}</div>
       ${mc ? `<ul class="list sc-evidence">${mc}</ul><p class="small faint" style="margin:4px 0 10px">${esc(a.source || 'Market Context')}, read ${new Date(a.readAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</p>` : ''}
       <textarea id="view-text" rows="3" style="width:100%" placeholder="${VIEW_PLACEHOLDER}">${esc(draft ?? cur?.text ?? '')}</textarea>
       <div class="form-actions"><button class="btn primary" data-act="save-view">${localMode() ? 'Save (local test)' : ghToken.get() ? 'Save to GitHub' : 'Save (connect GitHub first)'}</button>
