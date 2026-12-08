@@ -10,6 +10,13 @@ Alfie Kerswell and Ozkar Meyssen are saying: the last seven days and anything ol
 It refreshes every morning as the last step of the `substack-digest-daily` scheduled task, after the digest has
 updated the brain notes. Only `brief.json` is republished; `index.html` changes only when the layout changes.
 
+## Changing the layout
+
+The artifact is not tied to one chat: any Claude Code session with the claude-artifacts tools can edit it by slug.
+Edit `index.html` here first, commit it, then publish it (`publish_files`, `as: index.html`, LF line endings).
+Never change the live page only: a later republish from this file would silently undo it.
+Check first that this file matches the live one (`list_files` sha256 vs `tr -d '\r' < index.html | sha256sum`).
+
 ## Sources, in order
 
 1. `Trading/Sources/Substack/Alfie Kerswell Views.md` and `Ozkar Meyssen Views.md` (current stance per market).
