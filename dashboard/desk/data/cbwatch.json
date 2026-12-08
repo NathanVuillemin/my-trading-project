@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-08T21:46:32.905Z",
+ "generatedAt": "2026-12-08T23:49:03.035Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 27
+   "kept": 30
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -1078,7 +1078,7 @@
    "voter": true,
    "url": "https://www.dallasfed.org/news/speeches/logan/2026/lkl261113",
    "src": "fed_dallas",
-   "summary": "Remarks delivered by Dallas Fed President Lorie Logan at the “Bank Funding in the Age of Instance Finance” conference at the Federal Reserve Bank of Dallas.",
+   "summary": "Remarks delivered by Dallas Fed President Lorie Logan at the “Bank Funding in the Age of Instant Finance” conference at the Federal Reserve Bank of Dallas.",
    "mp": true,
    "tone": "dovish",
    "toneBy": "words",
