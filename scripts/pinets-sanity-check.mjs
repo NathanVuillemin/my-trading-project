@@ -7,7 +7,7 @@
 // Example: node scripts/pinets-sanity-check.mjs pine/nvda-momentum/v1.pine NASDAQ:NVDA 2016-01-01 2026-01-01
 
 import { readFileSync } from 'node:fs';
-import { PineTS } from 'pinets';
+import { PineTS, Provider } from 'pinets';
 
 const [, , filePath, symbol = 'NASDAQ:AAPL', from = '2020-01-01', to = '2026-01-01'] = process.argv;
 
@@ -18,9 +18,28 @@ if (!filePath) {
 
 const source = readFileSync(filePath, 'utf8');
 
+// PineTS takes a market-data provider first and the Pine code in run(). Only Binance is keyless;
+// FMP and Alpaca need API keys this repo does not hold.
+const [exchange, ticker] = symbol.includes(':') ? symbol.split(':') : ['BINANCE', symbol];
+if (exchange.toUpperCase() !== 'BINANCE') {
+  console.error(`[sanity-check] FAILED: PineTS has keyless data for BINANCE: symbols only, got ${symbol}. Run this check on TradingView instead.`);
+  process.exit(1);
+}
+
+// A plot series is an array of { time, value } points; older shapes are plain numbers.
+const lastValue = (series) => {
+  const points = Array.isArray(series) ? series : series?.data;
+  if (!Array.isArray(points)) return series;
+  for (let i = points.length - 1; i >= 0; i--) {
+    const v = typeof points[i] === 'object' && points[i] !== null ? points[i].value : points[i];
+    if (Number.isFinite(v)) return v;
+  }
+  return undefined;
+};
+
 try {
-  const pinets = new PineTS(source, symbol, '1D', new Date(from), new Date(to));
-  const result = await pinets.run();
+  const pinets = new PineTS(Provider.Binance, ticker, '1D', undefined, new Date(from).getTime(), new Date(to).getTime());
+  const result = await pinets.run(source);
   console.log(`[sanity-check] ${filePath} ran without throwing.`);
 
   // strategy-builder emits plot() series named exactly "Raw Equity (all bars)" and
@@ -34,8 +53,8 @@ try {
   const clean = plots['Clean Equity (event-excluded)'];
 
   if (raw && clean) {
-    const rawFinal = Array.isArray(raw) ? raw.at(-1) : raw;
-    const cleanFinal = Array.isArray(clean) ? clean.at(-1) : clean;
+    const rawFinal = lastValue(raw);
+    const cleanFinal = lastValue(clean);
     console.log(`[sanity-check] raw equity (final):   ${rawFinal}`);
     console.log(`[sanity-check] clean equity (final):  ${cleanFinal}`);
     console.log(`[sanity-check] gap (raw - clean):     ${rawFinal - cleanFinal}`);
