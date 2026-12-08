@@ -11,10 +11,10 @@
 /* VOICE work: a morning read for one trader, dense and calm
    IDEA a pharmacy label / medicine box: two named voices, each in its own coloured block
    PICTURE the alignment map: every market a scale, one dot per author, distance = disagreement
-   COLOUR white ground, emerald #00a86b for Alfie, pale pink #ffd6e0 block with magenta for Ozkar, black ink; night #04140d
+   COLOUR reader is colour blind: Alfie = blue circle marked A, Ozkar = orange square marked O, never red/green or colour alone; verdicts are neutral ink with a symbol; emerald only on the headline band
    TYPE Schibsted Grotesk 800 for titles, 400/600 for text
    LAYOUT emerald headline band, map full width, two author blocks side by side (stacked under 760px), watch list, sources */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e9f5ee);--mute:light-dark(#4a4f4c,#a9bdb1);--rule:light-dark(#dfe3e0,#1d3528);--em:light-dark(#00a86b,#2bd18e);--emk:light-dark(#00804f,#5be0a7);--pk:light-dark(#ffd6e0,#2a0f19);--mg:light-dark(#c2185b,#ff8fb0);--track:light-dark(#eef1ef,#0f2a1e);--band:light-dark(#00a86b,#0b3a26);--bandink:light-dark(#05140c,#e9f5ee)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e9f5ee);--mute:light-dark(#4a4f4c,#a9bdb1);--rule:light-dark(#dfe3e0,#1d3528);--em:light-dark(#0050b8,#4a94ff);--emi:light-dark(#ffffff,#05101f);--pk:light-dark(#fff0d6,#2b1d05);--mg:light-dark(#f59a00,#ffc75a);--mgi:#1a1000;--track:light-dark(#eef1ef,#0f2a1e);--band:light-dark(#00a86b,#0b3a26);--bandink:light-dark(#05140c,#e9f5ee)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -35,37 +35,37 @@ h3{font-size:20px}
 .keys li{background:var(--bg);color:var(--ink);padding:14px 16px;border-radius:4px;font-size:15px;line-height:1.45}
 .sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-bottom:10px}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
-.da{background:var(--em)}
-.do{background:var(--mg)}
+.dot{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;vertical-align:-4px;margin-right:6px;font:800 12px/1 "Schibsted Grotesk",system-ui,sans-serif}
+.da{background:var(--em);color:var(--emi)}
+.do{background:var(--mg);color:var(--mgi);border-radius:2px}
 .map{border-top:2px solid var(--ink)}
 .row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.5em;gap:6px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
 .mk{font-weight:800;font-size:17px}
-.sc{position:relative;height:30px}
-.ln{position:absolute;left:0;right:0;top:14px;height:2px;background:var(--track)}
-.tick{position:absolute;top:9px;width:1px;height:12px;background:var(--rule)}
-.gap{position:absolute;top:13px;height:4px;background:var(--mute);opacity:.35;border-radius:2px}
-.pt{position:absolute;top:6px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:2px solid var(--bg)}
-.pt.a{background:var(--em)}
-.pt.o{background:var(--mg)}
-.pt.lo{top:0}
-.pt.hi{top:12px}
+.sc{position:relative;height:44px}
+.ln{position:absolute;left:0;right:0;top:21px;height:2px;background:var(--track)}
+.tick{position:absolute;top:16px;width:1px;height:12px;background:var(--rule)}
+.gap{position:absolute;top:20px;height:4px;background:var(--mute);opacity:.35;border-radius:2px}
+.pt{position:absolute;top:10px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:2px solid var(--bg);display:grid;place-items:center;font:800 12px/1 "Schibsted Grotesk",system-ui,sans-serif}
+.pt.a{background:var(--em);color:var(--emi)}
+.pt.o{background:var(--mg);color:var(--mgi);border-radius:4px}
+.pt.lo{top:-1px}
+.pt.hi{top:21px}
 .ends{grid-column:2/3;display:flex;gap:12px;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:2px}
 .vd{font-size:13px;font-weight:800;text-align:center;padding:4px 6px;border-radius:3px;white-space:nowrap}
-.v-agree{background:var(--em);color:#05140c}
-.v-split{background:var(--mg);color:#fff}
-.v-partly{border:2px solid var(--mg);color:var(--mg)}
+.v-agree{border:2px solid var(--ink);color:var(--ink)}
+.v-split{border:2px solid var(--ink);background:var(--ink);color:var(--bg)}
+.v-partly{border:2px dashed var(--ink);color:var(--ink)}
 .v-one{border:1px solid var(--rule);color:var(--mute)}
 .says{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:14px;line-height:1.4;color:var(--mute)}
 .says b{color:var(--ink);font-weight:600}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
 .au{padding:clamp(20px,3vw,36px)}
 .au.alfie{border:2px solid var(--em)}
-.au.ozkar{background:var(--pk);border:2px solid var(--pk)}
+.au.ozkar{background:var(--pk);border:2px solid var(--mg)}
 .who{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin-bottom:12px}
 .who h2{margin:0}
 .age{font-size:13px;font-weight:800;padding:3px 8px;border-radius:3px;white-space:nowrap}
-.fresh{background:var(--em);color:#05140c}
+.fresh{box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
 .stale{background:var(--ink);color:var(--bg)}
 .pub{color:var(--mute);font-size:14px;margin:-6px 0 12px}
 .read{margin:0 0 18px}
@@ -77,8 +77,8 @@ h3{font-size:20px}
 .calls p{margin:2px 0 0;font-size:15px;line-height:1.45}
 .tag{font-size:12px;font-weight:800;padding:1px 6px;border-radius:3px}
 .t-new{background:var(--ink);color:var(--bg)}
-.t-changed{background:var(--mg);color:#fff}
-.alfie .t-changed{background:var(--em);color:#05140c}
+.t-changed{background:var(--mg);color:var(--mgi)}
+.alfie .t-changed{background:var(--em);color:var(--emi)}
 .t-held{display:none}
 h3{margin:22px 0 8px}
 .flips{list-style:none;margin:0;padding:0;font-size:15px}
@@ -110,8 +110,8 @@ h3{margin:22px 0 8px}
 
 <section class="band"><div class="in">
   <h2>Where they line up</h2>
-  <p class="sub">Each line is a market. The dot sits where that author leans; the further apart the dots, the bigger the disagreement. Their views, not a bias.</p>
-  <div class="legend"><span><i class="dot da"></i>Alfie Kerswell</span><span><i class="dot do"></i>Ozkar Meyssen</span></div>
+  <p class="sub">Each line is a market. The marker sits where that author leans; the further apart the markers, the bigger the disagreement. Their views, not a bias.</p>
+  <div class="legend"><span><i class="dot da" aria-hidden="true">A</i>Alfie Kerswell (blue circle)</span><span><i class="dot do" aria-hidden="true">O</i>Ozkar Meyssen (orange square)</span></div>
   <div class="map" id="map"></div>
 </div></section>
 
@@ -147,11 +147,11 @@ function renderMap(rows) {
       const l = Math.min(pos(a.lean), pos(o.lean)), w = Math.abs(pos(a.lean) - pos(o.lean));
       gap = `<i class="gap" style="left:${l}%;width:${w}%"></i>`;
     }
-    const pt = (v, cls, who) => v ? `<i class="pt ${cls}${same ? (cls === 'a' ? ' lo' : ' hi') : ''}" style="left:${pos(v.lean)}%" title="${esc(who)}"></i>` : '';
+    const pt = (v, cls, who) => v ? `<i class="pt ${cls}${same ? (cls === 'a' ? ' lo' : ' hi') : ''}" style="left:${pos(v.lean)}%" title="${esc(who)}">${esc(who[0])}</i>` : '';
     const say = (v, who) => `<div><b>${esc(who)}:</b> ${v ? esc(v.say) : 'no view'}</div>`;
     const sc = r.scale || ['Lower', 'Higher'];
     const vd = r.verdict || 'one';
-    const vl = {agree: 'Agree', split: 'Split', partly: 'Partly', one: 'One view'}[vd] || esc(vd);
+    const vl = {agree: '= Agree', split: '≠ Split', partly: '≈ Partly', one: 'One view'}[vd] || esc(vd);
     return `<div class="row">
       <div class="mk">${esc(r.market)}</div>
       <div class="sc"><i class="ln"></i>${ticks}${gap}${pt(a, 'a', 'Alfie')}${pt(o, 'o', 'Ozkar')}</div>
