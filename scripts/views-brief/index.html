@@ -98,12 +98,27 @@ h3{margin:22px 0 8px}
 .err{background:var(--pk);padding:16px;border-radius:4px}
 @media(max-width:760px){.cols{grid-template-columns:1fr}.row{grid-template-columns:minmax(0,1fr) auto}.sc,.ends{grid-column:1/3}.row .sc{order:3}.row .ends{order:4}.says{grid-column:1/3;order:5;grid-template-columns:1fr}.wr{grid-template-columns:1fr}.wh{display:none}.wr .na{display:none}}
 @media (prefers-reduced-motion:no-preference){.pt{transition:left .6s ease}}
+.search{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:22px 0 0;max-width:760px}
+.search input{flex:1 1 280px;font:600 17px/1.2 "Schibsted Grotesk",system-ui,sans-serif;padding:12px 14px;border:2px solid var(--bandink);border-radius:4px;background:var(--bg);color:var(--ink)}
+.search input:focus{outline:3px solid var(--bandink);outline-offset:2px}
+.search button{font:800 14px/1 "Schibsted Grotesk",system-ui,sans-serif;padding:13px 14px;border:2px solid var(--bandink);border-radius:4px;background:transparent;color:var(--bandink);cursor:pointer}
+.search .n{font-weight:600;font-size:14px;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+mark{background:var(--ink);color:var(--bg);padding:0 2px;border-radius:2px}
+.nohit{color:var(--mute);padding:12px 0;margin:0;list-style:none;background:none!important}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header class="band top"><div class="in">
   <div class="meta"><span id="upd">Loading the brief...</span><span id="win"></span></div>
   <h1>What Alfie and Ozkar are saying</h1>
+  <form class="search" role="search" onsubmit="return false">
+    <label for="q" class="sr">Search the brief</label>
+    <input id="q" type="search" placeholder="Search views, markets, events (e.g. JPY, CPI, gold)" autocomplete="off" spellcheck="false">
+    <button type="button" id="qx" hidden>Clear</button>
+    <span class="n" id="qn" aria-live="polite"></span>
+  </form>
   <p class="lede" id="lede"></p>
   <ul class="keys" id="keys"></ul>
 </div></header>
@@ -193,12 +208,90 @@ function render(d) {
   $('map').innerHTML = renderMap(d.map || []);
   $('authors').innerHTML = (d.authors || []).map(a => renderAuthor(a, d.date)).join('');
   $('watch').innerHTML = renderWatch(d.watch || []);
-  if (d.gaps) { const p = document.createElement('p'); p.textContent = 'Not covered: ' + d.gaps; $('foot').appendChild(p); }
+  if (d.gaps && !$('gaps')) { const p = document.createElement('p'); p.id = 'gaps'; p.textContent = 'Not covered: ' + d.gaps; $('foot').appendChild(p); }
 }
+
+// Search: re-render from the data, then hide what does not match and mark the words that do.
+let D = null;
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function mark(el, words) {
+  const re = new RegExp(words.map(reEsc).join('|'), 'gi');
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const t = n.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(t)) continue;
+    re.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    while ((m = re.exec(t))) {
+      frag.append(t.slice(last, m.index));
+      const k = document.createElement('mark'); k.textContent = m[0]; frag.append(k);
+      last = m.index + m[0].length;
+    }
+    frag.append(t.slice(last));
+    n.replaceWith(frag);
+  }
+}
+
+function noHit(box, q) {
+  const e = document.createElement(box.tagName === 'UL' ? 'li' : 'p');
+  e.className = 'nohit';
+  e.textContent = `Nothing here mentions "${q}".`;
+  box.appendChild(e);
+}
+
+function search() {
+  if (!D) return;
+  const q = $('q').value.trim();
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  render(D);
+  $('qx').hidden = !q;
+  if (!words.length) { $('qn').textContent = ''; return; }
+  let hits = 0;
+  mark($('lede'), words);
+  const test = el => {
+    const ok = words.every(w => el.textContent.toLowerCase().includes(w));
+    el.hidden = !ok;
+    if (ok) { hits++; mark(el, words); }
+    return ok;
+  };
+  const keys = [...$('keys').children].filter(test);
+  if (!keys.length) noHit($('keys'), q);
+  const rows = [...$('map').querySelectorAll('.row')].filter(test);
+  if (!rows.length) noHit($('map'), q);
+  let anyAuthor = false;
+  for (const art of $('authors').querySelectorAll('.au')) {
+    const items = [...art.querySelectorAll('.read, .calls li, .flips li, .posts li')].filter(test);
+    for (const ul of art.querySelectorAll('ul')) {
+      if (![...ul.children].some(li => !li.hidden)) {
+        ul.hidden = true;
+        const h = ul.previousElementSibling;
+        if (h && h.tagName === 'H3') h.hidden = true;
+      }
+    }
+    art.hidden = !items.length;
+    anyAuthor = anyAuthor || items.length > 0;
+  }
+  if (!anyAuthor) noHit($('authors'), q);
+  const watch = [...$('watch').querySelectorAll('.wr:not(.wh)')].filter(test);
+  if (!watch.length) { $('watch').querySelector('.wh').hidden = true; noHit($('watch'), q); }
+  $('qn').textContent = hits ? `${hits} match${hits === 1 ? '' : 'es'}` : 'No matches';
+}
+
+$('q').addEventListener('input', search);
+$('q').addEventListener('keydown', e => { if (e.key === 'Escape') { $('q').value = ''; search(); } });
+$('qx').addEventListener('click', () => { $('q').value = ''; search(); $('q').focus(); });
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); $('q').focus(); }
+});
 
 fetch('brief.json', {cache: 'no-store'})
   .then(r => { if (!r.ok) throw new Error('brief.json answered ' + r.status); return r.json(); })
-  .then(render)
+  .then(d => { D = d; search(); })
   .catch(e => {
     $('upd').textContent = 'Brief not available';
     $('map').innerHTML = `<p class="err">The brief data could not be loaded (${esc(e.message)}). The morning Substack run writes it; check that the run finished.</p>`;
