@@ -371,7 +371,79 @@
     });
   }
 
+  // ---------- central bank watch (data/cbwatch.json, data/cb-tones.json, data/cb-banks.json) ----------
+  // Tone of an entry as shown: Nathan's own tag (cb-tones.json) wins, then Claude's draft, then the word count.
+  const CB_TONE_SIGN = { hawkish: 1, neutral: 0, dovish: -1 };
+  // Decisions and their records carry more than one speech.
+  const CB_WEIGHT = { statement: 3, minutes: 2, presser: 2, report: 2, testimony: 1.5, speech: 1, interview: 1 };
+  function cbTone(e, mine) {
+    const m = mine?.[e.id];
+    if (m && CB_TONE_SIGN[m.tone] != null) return { tone: m.tone, by: 'me' };
+    return { tone: CB_TONE_SIGN[e.tone] != null ? e.tone : null, by: e.toneBy || null };
+  }
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+  // Entries of one bank inside [today - days, today], policy-setters only unless all = true.
+  function cbWindow(entries, ccy, today, days, { all = false, from = 0 } = {}) {
+    // Payments, supervision and stability talks (mp: false) stay out unless all = true.
+    return (entries || []).filter((e) => e.ccy === ccy && (all || (e.voter !== false && e.mp !== false))
+      && daysBetween(e.date, today) <= days && daysBetween(e.date, today) >= from);
+  }
+  // Net tone of a bank over a window: weighted mean of +1 / 0 / -1, from -1 (all dovish) to +1 (all hawkish).
+  function cbNetTone(entries, ccy, today, { days = 30, from = 0, mine = null } = {}) {
+    let w = 0, s = 0; const n = { hawkish: 0, neutral: 0, dovish: 0 };
+    for (const e of cbWindow(entries, ccy, today, days, { from })) {
+      const t = cbTone(e, mine).tone; if (!t) continue;
+      const k = CB_WEIGHT[e.kind] || 1; w += k; s += k * CB_TONE_SIGN[t]; n[t]++;
+    }
+    return { score: w ? Math.round((s / w) * 100) / 100 : null, count: n.hawkish + n.neutral + n.dovish, ...n };
+  }
+  // Shift: the last 30 days against the 60 before. A move of 0.4 or more on the -1..+1 scale counts.
+  function cbShift(entries, ccy, today, mine = null) {
+    const now = cbNetTone(entries, ccy, today, { days: 30, mine }), before = cbNetTone(entries, ccy, today, { days: 90, from: 31, mine });
+    if (now.score == null || before.score == null) return { now: now.score, before: before.score, delta: null, label: null };
+    const delta = Math.round((now.score - before.score) * 100) / 100;
+    return { now: now.score, before: before.score, delta, label: delta >= 0.4 ? 'turning hawkish' : delta <= -0.4 ? 'turning dovish' : null };
+  }
+  // Tone trail: one point per entry over `days`, x from 0 (oldest day) to 1 (today), y = +1 / 0 / -1.
+  function cbTrail(entries, ccy, today, { days = 90, mine = null } = {}) {
+    return cbWindow(entries, ccy, today, days, { all: true }).map((e) => {
+      const t = cbTone(e, mine);
+      return { id: e.id, date: e.date, x: 1 - daysBetween(e.date, today) / days, y: t.tone ? CB_TONE_SIGN[t.tone] : null, voter: e.voter, kind: e.kind, by: t.by };
+    }).sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  // The line to quote for a bank: newest entry from someone who sets policy with a quote, else the newest with one.
+  function cbLatest(entries, ccy) {
+    const own = (entries || []).filter((e) => e.ccy === ccy && (e.quote || e.toneNote)).sort((a, b) => (a.date < b.date ? 1 : -1));
+    return own.find((e) => e.voter === true && e.mp !== false) || own.find((e) => e.mp !== false) || own[0] || null;
+  }
+  // The newest decision record (the bank's statement, minutes, presser or report: never a speech or interview)
+  // with Claude's facts (rate, move, vote, guidance, priority, changed), or null.
+  const CB_DECISION_KINDS = ['statement', 'minutes', 'presser', 'report'];
+  function cbDecision(entries, ccy) {
+    return (entries || []).filter((e) => e.ccy === ccy && CB_DECISION_KINDS.includes(e.kind) && e.facts && (e.facts.rate || e.facts.guidance)).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+  }
+  // Next policy decision on or after today: { date, days } or null when the calendar has none left.
+  function nextMeeting(meetings, today) {
+    const d = (meetings || []).filter((m) => m >= today).sort()[0];
+    return d ? { date: d, days: daysBetween(today, d) } : null;
+  }
+  // A print against its previous and its consensus. dir: the number went up / down / flat; surprise: beat / miss /
+  // inline / null (no consensus); supports: +1 when it helps the currency (higher inflation and growth, lower
+  // unemployment), -1 when it weighs, 0 flat. For an unemployment series "beat" means lower than expected.
+  function printSurprise(p) {
+    if (!p || p.actual == null) return null;
+    const inv = /unemploy|jobless|claimant/i.test(p.series || '') ? -1 : 1;
+    const sg = (x) => (x > 0 ? 1 : x < 0 ? -1 : 0);
+    const dirN = p.previous == null ? 0 : sg(p.actual - p.previous);
+    const vs = p.consensus == null ? null : sg((p.actual - p.consensus) * inv);
+    return {
+      dir: dirN > 0 ? 'up' : dirN < 0 ? 'down' : 'flat', surprise: vs == null ? null : vs > 0 ? 'beat' : vs < 0 ? 'miss' : 'inline',
+      gap: p.consensus == null ? null : Math.round((p.actual - p.consensus) * 100) / 100, supports: vs != null && vs !== 0 ? vs : sg(dirN * inv),
+    };
+  }
+
   const DeskLogic = {
+    CB_TONE_SIGN, CB_WEIGHT, cbTone, cbWindow, cbNetTone, cbShift, cbTrail, cbLatest, cbDecision, nextMeeting, printSurprise,
     CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_DIR, BIAS_GAP,
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,

@@ -1,0 +1,138 @@
+{
+  "note": "The eight central banks the Central Bank Watch follows: who sets policy, who votes, and the policy-meeting calendar (decision days). Written by hand. Members checked on 2026-12-08 against the banks' own pages (Fed FOMC page, ECB Governing Council page, BoE MPC page, BoJ Policy Board page); BoC, RBA, RBNZ and SNB pages block scripts, so for those the collector reads the speaker's role instead (Governor or Deputy Governor = sets policy, Assistant Governor = staff). Meeting days: December 2026 from the TradingView economic calendar; 2027 from the Fed, ECB, BoE and BoJ calendars. Refresh: ask Claude to \"refresh the central bank calendar\" (TradingView calendar, about 31 days ahead) and once a year for the new rosters and schedules.",
+  "updated": "2026-12-08",
+  "banks": {
+    "USD": {
+      "bank": "Federal Reserve", "short": "Fed", "committee": "FOMC",
+      "votes": "12 vote: the seven governors, the New York Fed president and four rotating Reserve Bank presidents. The other presidents take part but do not vote.",
+      "voterInstitutions": { "2026": ["New York", "Cleveland", "Philadelphia", "Dallas", "Minneapolis"], "2027": ["New York", "Chicago", "Richmond", "Atlanta", "San Francisco"] },
+      "members": [
+        { "name": "Kevin Warsh", "role": "Chair", "board": true },
+        { "name": "John C. Williams", "role": "Vice Chair FOMC, New York Fed" },
+        { "name": "Philip N. Jefferson", "role": "Vice Chair", "board": true },
+        { "name": "Michelle W. Bowman", "role": "Vice Chair for Supervision", "board": true },
+        { "name": "Michael S. Barr", "role": "Governor", "board": true },
+        { "name": "Lisa D. Cook", "role": "Governor", "board": true },
+        { "name": "Jerome H. Powell", "role": "Governor", "board": true },
+        { "name": "Christopher J. Waller", "role": "Governor", "board": true },
+        { "name": "Beth M. Hammack", "role": "Cleveland Fed" },
+        { "name": "Anna Paulson", "role": "Philadelphia Fed" },
+        { "name": "Lorie K. Logan", "role": "Dallas Fed" },
+        { "name": "Neel Kashkari", "role": "Minneapolis Fed" },
+        { "name": "Thomas I. Barkin", "role": "Richmond Fed" },
+        { "name": "Mary C. Daly", "role": "San Francisco Fed" },
+        { "name": "Austan D. Goolsbee", "role": "Chicago Fed" },
+        { "name": "Cheryl Venable", "role": "Atlanta Fed (interim)" },
+        { "name": "Susan M. Collins", "role": "Boston Fed", "checked": false },
+        { "name": "Alberto G. Musalem", "role": "St. Louis Fed", "checked": false },
+        { "name": "Jeffrey R. Schmid", "role": "Kansas City Fed", "checked": false }
+      ],
+      "meetings": ["2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-10-27"],
+      "links": { "speeches": "https://www.federalreserve.gov/newsevents/speeches.htm", "calendar": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }
+    },
+    "EUR": {
+      "bank": "European Central Bank", "short": "ECB", "committee": "Governing Council",
+      "votes": "The six Executive Board members always vote; the 21 national governors share 15 votes in a monthly rotation. All of them speak for the Council.",
+      "members": [
+        { "name": "Christine Lagarde", "role": "President" },
+        { "name": "Boris Vujčić", "role": "Vice-President" },
+        { "name": "Piero Cipollone", "role": "Executive Board" },
+        { "name": "Frank Elderson", "role": "Executive Board" },
+        { "name": "Philip R. Lane", "role": "Executive Board, chief economist" },
+        { "name": "Isabel Schnabel", "role": "Executive Board" },
+        { "name": "Pierre Wunsch", "role": "Belgium" },
+        { "name": "Dimitar Radev", "role": "Bulgaria" },
+        { "name": "Joachim Nagel", "role": "Bundesbank" },
+        { "name": "Ülo Kaasik", "role": "Estonia" },
+        { "name": "Gabriel Makhlouf", "role": "Ireland" },
+        { "name": "Yannis Stournaras", "role": "Greece" },
+        { "name": "José Luis Escrivá", "role": "Spain" },
+        { "name": "Emmanuel Moulin", "role": "Banque de France" },
+        { "name": "Ante Žigman", "role": "Croatia" },
+        { "name": "Fabio Panetta", "role": "Banca d'Italia" },
+        { "name": "Christodoulos Patsalides", "role": "Cyprus" },
+        { "name": "Mārtiņš Kazāks", "role": "Latvia" },
+        { "name": "Gediminas Šimkus", "role": "Lithuania" },
+        { "name": "Gaston Reinesch", "role": "Luxembourg" },
+        { "name": "Alexander Demarco", "role": "Malta" },
+        { "name": "Olaf Sleijpen", "role": "Netherlands" },
+        { "name": "Martin Kocher", "role": "Austria" },
+        { "name": "Álvaro Santos Pereira", "role": "Portugal" },
+        { "name": "Primož Dolenc", "role": "Slovenia" },
+        { "name": "Peter Kažimír", "role": "Slovakia" },
+        { "name": "Olli Rehn", "role": "Finland" }
+      ],
+      "meetings": ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-10", "2027-07-22", "2027-09-09", "2027-10-28", "2027-12-16"],
+      "links": { "speeches": "https://www.ecb.europa.eu/press/key/html/index.en.html", "calendar": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html" }
+    },
+    "GBP": {
+      "bank": "Bank of England", "short": "BoE", "committee": "Monetary Policy Committee",
+      "votes": "Nine members, one vote each; the split is published with the decision.",
+      "members": [
+        { "name": "Andrew Bailey", "role": "Governor" },
+        { "name": "Sarah Breeden", "role": "Deputy Governor, Financial Stability" },
+        { "name": "Clare Lombardelli", "role": "Deputy Governor, Monetary Policy" },
+        { "name": "Dave Ramsden", "role": "Deputy Governor, Markets and Banking" },
+        { "name": "Huw Pill", "role": "Chief Economist" },
+        { "name": "Swati Dhingra", "role": "External member" },
+        { "name": "Megan Greene", "role": "External member" },
+        { "name": "Catherine L Mann", "role": "External member" },
+        { "name": "Alan Taylor", "role": "External member" }
+      ],
+      "meetings": ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29"],
+      "links": { "speeches": "https://www.bankofengland.co.uk/news/speeches", "calendar": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates" }
+    },
+    "JPY": {
+      "bank": "Bank of Japan", "short": "BoJ", "committee": "Policy Board",
+      "votes": "Nine members, one vote each; dissents are published with the decision.",
+      "members": [
+        { "name": "Kazuo Ueda", "role": "Governor" },
+        { "name": "Shinichi Uchida", "role": "Deputy Governor" },
+        { "name": "Ryozo Himino", "role": "Deputy Governor" },
+        { "name": "Hajime Takata", "role": "Board member" },
+        { "name": "Naoki Tamura", "role": "Board member" },
+        { "name": "Junko Koeda", "role": "Board member" },
+        { "name": "Kazuyuki Masu", "role": "Board member" },
+        { "name": "Toichiro Asada", "role": "Board member" },
+        { "name": "Ayano Sato", "role": "Board member" }
+      ],
+      "meetings": ["2026-12-18", "2027-01-22", "2027-03-18", "2027-04-28", "2027-06-11", "2027-07-22", "2027-09-22", "2027-10-29", "2027-12-17"],
+      "links": { "speeches": "https://www.boj.or.jp/en/about/press/index.htm", "calendar": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm" }
+    },
+    "CAD": {
+      "bank": "Bank of Canada", "short": "BoC", "committee": "Governing Council",
+      "votes": "Decides by consensus, no vote published. The Governor and the Deputy Governors sit on it.",
+      "roleRule": "governor",
+      "members": [{ "name": "Tiff Macklem", "role": "Governor", "checked": false }],
+      "meetings": ["2026-12-09"],
+      "links": { "speeches": "https://www.bankofcanada.ca/press/speeches/", "calendar": "https://www.bankofcanada.ca/press/upcoming-events/" }
+    },
+    "AUD": {
+      "bank": "Reserve Bank of Australia", "short": "RBA", "committee": "Monetary Policy Board",
+      "votes": "Board votes; the unattributed split is published. The Governor and Deputy Governor sit on it; Assistant Governors do not.",
+      "roleRule": "governor",
+      "members": [{ "name": "Michele Bullock", "role": "Governor", "checked": false }, { "name": "Andrew Hauser", "role": "Deputy Governor", "checked": false }],
+      "meetings": ["2026-12-08"],
+      "links": { "speeches": "https://www.rba.gov.au/speeches/", "calendar": "https://www.rba.gov.au/schedules-events/" }
+    },
+    "NZD": {
+      "bank": "Reserve Bank of New Zealand", "short": "RBNZ", "committee": "Monetary Policy Committee",
+      "votes": "Committee decides by consensus or vote; the record names no one. The Governor and Deputy Governor sit on it.",
+      "roleRule": "governor",
+      "members": [{ "name": "Anna Breman", "role": "Governor", "checked": false }],
+      "meetings": ["2026-12-09"],
+      "links": { "speeches": "https://www.rbnz.govt.nz/news-and-events", "calendar": "https://www.rbnz.govt.nz/monetary-policy/about-monetary-policy/monetary-policy-decision-dates" }
+    },
+    "CHF": {
+      "bank": "Swiss National Bank", "short": "SNB", "committee": "Governing Board",
+      "votes": "Three members decide together; no vote is published.",
+      "members": [
+        { "name": "Martin Schlegel", "role": "Chairman", "checked": false, "code": "msl" },
+        { "name": "Antoine Martin", "role": "Vice Chairman", "checked": false },
+        { "name": "Petra Tschudin", "role": "Member", "checked": false }
+      ],
+      "meetings": ["2026-12-10"],
+      "links": { "speeches": "https://www.snb.ch/en/news-publications/speeches", "calendar": "https://www.snb.ch/en/news-publications/calendar" }
+    }
+  }
+}

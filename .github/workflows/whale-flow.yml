@@ -140,6 +140,11 @@ jobs:
         continue-on-error: true
         run: node scripts/desk-holdings.mjs
 
+      - name: Central Bank Watch for the desk (bank feeds + BIS speeches, tone drafts)
+        id: cbwatch
+        continue-on-error: true
+        run: node scripts/desk-cbwatch.mjs
+
       - name: Build dashboard
         run: node scripts/build-dashboard.mjs
 
@@ -164,6 +169,7 @@ jobs:
             echo "| positioning | ${{ steps.positioning.outcome }} |"
             echo "| drivers | ${{ steps.drivers.outcome }} |"
             echo "| holdings | ${{ steps.holdings.outcome }} |"
+            echo "| cbwatch | ${{ steps.cbwatch.outcome }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # A step succeeding does not mean its data is usable. Feeds degrade without failing —

@@ -20,6 +20,7 @@ const PAGES = [
   { id: 'positioning', href: 'positioning.html', label: 'Positioning', section: 'markets' },
   { id: 'holdings', href: 'holdings.html', label: 'Holdings', section: 'markets' },
   { id: 'countries', href: 'countries.html', label: 'Countries', section: 'markets' },
+  { id: 'cbwatch', href: 'cbwatch.html', label: 'Central Banks', section: 'markets' },
   { id: 'scorecard', href: 'scorecard.html', label: 'Scorecard', section: 'book' },
   { id: 'bias', href: 'bias.html', label: 'Bias', section: 'book' },
   { id: 'trades', href: 'trades.html', label: 'Trades', section: 'book' },
@@ -3550,6 +3551,197 @@ render.review = async (main) => {
     `<p class="small faint">A call counts as right when price moved more than 0.05% its way over the week. This grades direction only, not entries or exits. My own verdict per call and the monthly review come next.</p>`;
 };
 
+// ---------- central bank watch + bias rail ----------
+// What each bank says, from data/cbwatch.json (scripts/desk-cbwatch.mjs, daily in CI): statements, minutes, pressers,
+// speeches, with a tone DRAFT (word count, or Claude on request). Nathan's own tone per entry is saved apart in
+// data/cb-tones.json and wins everywhere. Bank lean and pricing are Market Context's labels from the latest scorecard
+// (auto.rates), prints from data/country-reads.json. The desk drafts tone; it never writes his bias.
+const CB_TONE_CLS = { hawkish: 'bull', neutral: 'flat', dovish: 'bear' };
+const CB_KIND = { statement: 'decision', minutes: 'minutes', presser: 'presser', report: 'report', speech: 'speech', interview: 'interview', testimony: 'testimony', meeting: 'meeting' };
+const CB_BY = { me: 'mine', claude: 'Claude draft', words: 'word-count draft' };
+async function loadCb() {
+  const opt = (n) => loadLive(n, true).catch(() => null);
+  const [watch, mine, banks, reads, index] = await Promise.all([opt('cbwatch'), opt('cb-tones'), opt('cb-banks'), opt('country-reads'), opt('scorecard-index')]);
+  const monday = index?.weeks?.[0]?.monday;
+  const card = monday ? await opt(`scorecard-${monday}`) : null;
+  return { watch, tones: mine?.tones || {}, banks: banks?.banks || {}, reads, card };
+}
+const cbToneWord = (s) => (s == null ? 'no read' : s >= 0.34 ? 'hawkish' : s <= -0.34 ? 'dovish' : 'neutral');
+// Tone gauge: a half dial from dovish (left, red) to hawkish (right, green); the needle is the weighted net tone.
+function cbGauge(score, { w = 92, label = true } = {}) {
+  const h = w * 0.58, cx = w / 2, cy = h - 4, r = w / 2 - 6;
+  const pt = (v) => { const a = Math.PI * (1 - (v + 1) / 2); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+  const arc = (a, b, col) => { const [x1, y1] = pt(a), [x2, y2] = pt(b); return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${col}" stroke-width="6" fill="none" stroke-linecap="butt"/>`; };
+  const needle = score == null ? '' : (() => { const [x, y] = pt(Math.max(-1, Math.min(1, score))); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3" fill="var(--text)"/>`; })();
+  const word = cbToneWord(score);
+  return `<svg class="cb-gauge" viewBox="0 0 ${w} ${h + (label ? 12 : 0)}" width="${w}" role="img" aria-label="Net tone ${word}${score == null ? '' : ` (${score})`}">
+    ${arc(-1, -0.34, 'var(--bear)')}${arc(-0.34, 0.34, '#3a4656')}${arc(0.34, 1, 'var(--bull)')}${needle}
+    ${label ? `<text x="${cx}" y="${h + 10}" text-anchor="middle" class="cb-gauge-t ${CB_TONE_CLS[word] ? `${CB_TONE_CLS[word]}-t` : ''}">${word}</text>` : ''}</svg>`;
+}
+// Tone trail: every entry of the last 90 days as a dot, above the line hawkish, below dovish, on it neutral. Filled = sets
+// policy, hollow = does not; decisions are squares. Today is the right edge.
+function cbTrailSvg(points, { w = 150, h = 30 } = {}) {
+  const y = (v) => (v == null ? h / 2 : h / 2 - v * (h / 2 - 5));
+  const dots = points.map((p) => {
+    const cx = (4 + p.x * (w - 8)).toFixed(1), cy = y(p.y).toFixed(1);
+    const col = p.y == null ? 'var(--faint)' : p.y > 0 ? 'var(--bull)' : p.y < 0 ? 'var(--bear)' : 'var(--flat)';
+    const fill = p.voter === false ? 'none' : col;
+    const tip = `<title>${esc(p.date)} · ${esc(CB_KIND[p.kind] || p.kind)} · ${p.y == null ? 'no tone' : p.y > 0 ? 'hawkish' : p.y < 0 ? 'dovish' : 'neutral'}${p.by ? ` (${esc(CB_BY[p.by] || p.by)})` : ''}</title>`;
+    return ['statement', 'minutes', 'presser'].includes(p.kind)
+      ? `<rect x="${(+cx - 3.5).toFixed(1)}" y="${(+cy - 3.5).toFixed(1)}" width="7" height="7" fill="${fill}" stroke="${col}" stroke-width="1.3">${tip}</rect>`
+      : `<circle cx="${cx}" cy="${cy}" r="3" fill="${fill}" stroke="${col}" stroke-width="1.3">${tip}</circle>`;
+  }).join('');
+  return `<svg class="cb-trail" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Tone of the last 90 days">
+    <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="var(--line)"/><line x1="${w - 1}" y1="2" x2="${w - 1}" y2="${h - 2}" stroke="var(--line)" stroke-dasharray="2 2"/>${dots}</svg>`;
+}
+const cbMeet = (bank, today, extra = []) => { const n = nextMeeting([...(bank?.meetings || []), ...extra], today); return n ? `<span class="cb-meet ${n.days <= 2 ? 'soon' : ''}" title="Next ${esc(bank.committee)} decision">${esc(bank.short)} ${fmtDate(n.date).replace(/^\w+,?\s*/, '')} · ${n.days === 0 ? 'today' : `${n.days}d`}</span>` : `<span class="cb-meet faint" title="No later date in data/cb-banks.json">${esc(bank?.short || '')} date not loaded</span>`; };
+// The entry's own sentence in quotes; when there is none, Claude's one-line read, marked as a summary.
+const cbLine = (e) => (e.quote ? `“${esc(e.quote)}”` : e.toneNote ? `<i>${esc(e.toneNote)}</i> <span class="faint small">(Claude's summary)</span>` : '');
+const cbFactsHtml = (f, { long = false } = {}) => !f ? '' : [f.rate && `<b class="num">${esc(f.rate)}</b>`, f.move && esc(f.move), f.vote && `vote ${esc(f.vote)}`, f.guidance && `<span class="muted">“${esc(f.guidance)}”</span>`,
+  long && f.priority && `priority: ${esc(f.priority)}`, long && f.changed && `<span class="warn-t">changed: ${esc(f.changed)}</span>`].filter(Boolean).join(' · ');
+const cbVoter = (v) => (v === true ? '<span class="cb-vote on" title="Sets policy / votes">●</span>' : v === false ? '<span class="cb-vote" title="Does not vote">○</span>' : '<span class="cb-vote faint" title="Vote not known">·</span>');
+const PRINT_SHORT = [['inflation', 'Infl'], ['growth', 'Growth'], ['labour', 'Jobs']];
+function cbPrintChips(reads, ccy) {
+  const r = reads?.currencies?.[ccy]; if (!r) return '';
+  return PRINT_SHORT.map(([k, l]) => {
+    const p = r[k], s = printSurprise(p); if (!s) return '';
+    const cls = s.supports > 0 ? 'bull' : s.supports < 0 ? 'bear' : 'flat';
+    const arrow = s.dir === 'up' ? '▲' : s.dir === 'down' ? '▼' : '■';
+    const tip = `${p.series} ${p.period}: ${p.actual} (prev ${p.previous ?? '—'}, cons ${p.consensus ?? '—'}), released ${p.released}`;
+    return `<span class="cb-print ${cls}" title="${esc(tip)}">${l} ${arrow}${s.surprise ? ` <b>${s.surprise === 'inline' ? '=' : s.surprise}</b>` : ''}</span>`;
+  }).join('');
+}
+
+// ----- the rail: a glass column on the right, collapsible, remembered per page -----
+const RAIL_OPEN_BY_DEFAULT = ['hub', 'bias'];
+const railKey = (page) => `desk.rail.${page}`;
+async function rail(page) {
+  if (page === 'cbwatch') return;
+  const stored = (() => { try { return localStorage.getItem(railKey(page)); } catch { return null; } })();
+  const wide = matchMedia('(min-width: 900px)').matches;
+  const open = stored ? stored === 'open' : wide && RAIL_OPEN_BY_DEFAULT.includes(page);
+  const el = document.createElement('aside');
+  el.className = 'rail'; el.setAttribute('aria-label', 'Bias rail: central banks and prints');
+  el.innerHTML = '<button type="button" class="rail-tab" data-rail="toggle" title="Bias rail: central banks, pricing and prints">Banks</button><div class="rail-body"><div class="faint small" style="padding:12px">Loading…</div></div>';
+  document.body.appendChild(el);
+  const set = (o, save) => { document.body.classList.toggle('rail-open', o); el.classList.toggle('open', o); if (save) try { localStorage.setItem(railKey(page), o ? 'open' : 'closed'); } catch { /* storage blocked */ } };
+  set(open, false);
+  el.addEventListener('click', (ev) => { if (ev.target.closest('[data-rail="toggle"]')) set(!el.classList.contains('open'), true); });
+  let d; try { d = await loadCb(); } catch { d = {}; }
+  const today = ymd();
+  const rates = (c) => d.card?.currencies?.[c]?.auto?.rates;
+  const rows = CCYS.map((c) => {
+    const bank = d.banks?.[c], es = d.watch?.entries || [];
+    const net = cbNetTone(es, c, today, { mine: d.tones }), shift = cbShift(es, c, today, d.tones);
+    const last = cbLatest(es, c), lt = last ? cbTone(last, d.tones) : null, r = rates(c), dec = cbDecision(es, c);
+    const stance = r?.stance;
+    return `<div class="rail-row">
+      <div class="rail-l1"><a class="ccy" href="bias.html#${c}" title="Write the ${c} bias">${c}</a>
+        ${stance ? `<span class="pill ${CB_TONE_CLS[stance] || 'flat'}" title="Market Context's read of the bank, from the scorecard week">${esc(stance)}</span>` : ''}
+        <span class="grow"></span>${bank ? cbMeet(bank, today, d.watch?.meetings?.[c]) : ''}</div>
+      <div class="rail-l2">${cbGauge(net.score, { w: 58, label: false })}${cbTrailSvg(cbTrail(es, c, today, { mine: d.tones }), { w: 150, h: 26 })}
+        <span class="small ${CB_TONE_CLS[cbToneWord(net.score)]}-t" title="Net tone of the last 30 days, policy-setters, decisions weigh more${shift.label ? `; ${shift.label} against the 60 days before` : ''}">${cbToneWord(net.score)}${shift.label ? ` <span class="warn-t">${shift.label === 'turning hawkish' ? '↑' : '↓'}</span>` : ''}</span></div>
+      ${dec ? `<div class="rail-l3 small" title="Last decision (${esc(dec.date)}), Claude's read of the statement">${cbFactsHtml(dec.facts)}</div>` : ''}
+      ${r ? `<div class="rail-l3 small" title="Market Context, scorecard week">${dec ? '' : `<span class="num">${esc(r.policy || '—')}</span> · `}${esc(r.priced || '')}${r.spreadBp != null ? ` · 2Y <span class="num">${r.spreadBp > 0 ? '+' : ''}${r.spreadBp}bp</span>` : ''}</div>` : ''}
+      <div class="rail-l4">${cbPrintChips(d.reads, c)}</div>
+      ${last ? `<a class="rail-q" href="${esc(last.url)}" target="_blank" rel="noopener" title="${esc(last.title)}"><span class="pill ${CB_TONE_CLS[lt.tone] || 'flat'}">${esc(lt.tone || '?')}</span> ${cbLine(last)} <span class="faint">— ${esc(last.speaker || bank?.short || '')}, ${esc(fmtDate(last.date))}</span></a>` : ''}
+    </div>`;
+  }).join('');
+  const dates = [d.watch?.generatedAt, d.reads?.updated, d.card?.updated].filter(Boolean);
+  el.querySelector('.rail-body').innerHTML = `<div class="rail-head"><b>Bias rail</b><a href="cbwatch.html">Central Bank Watch →</a><button type="button" class="link-btn" data-rail="toggle" title="Hide the rail">✕</button></div>
+    ${d.watch ? '' : '<div class="small warn-t" style="padding:6px 10px">No central-bank feed yet (data/cbwatch.json).</div>'}${rows}
+    <div class="rail-foot small faint">Gauge and dots: tone of what each bank said (drafts until I tag them; filled = votes, square = decision). Pill, rate and pricing: Market Context, scorecard week. Chips: latest print vs previous (arrow) and consensus.${dates.length ? ` ${asOfStamp(...dates)}` : ''}</div>`;
+}
+
+render.cbwatch = async (main) => {
+  const d = await loadCb();
+  const today = ymd(), es = d.watch?.entries || [];
+  const st = { ccy: CCYS.includes(location.hash.slice(1)) ? location.hash.slice(1) : '', voters: false, kind: '' };
+  const rates = (c) => d.card?.currencies?.[c]?.auto?.rates;
+
+  const boardHtml = () => CCYS.map((c) => {
+    const bank = d.banks[c] || {}, net = cbNetTone(es, c, today, { mine: d.tones }), shift = cbShift(es, c, today, d.tones);
+    const last = cbLatest(es, c), lt = last ? cbTone(last, d.tones) : null, r = rates(c), dec = cbDecision(es, c);
+    return `<div class="cb-card ${st.ccy === c ? 'on' : ''}" data-ccy="${c}">
+      <div class="cb-card-h"><span class="ccy">${c}</span> <b>${esc(bank.short || '')}</b><span class="grow"></span>${bank.meetings ? cbMeet(bank, today, d.watch?.meetings?.[c]) : ''}</div>
+      <div class="cb-card-g">${cbGauge(net.score)}<div class="small">
+        <div>${net.count} read${net.count === 1 ? '' : 's'} in 30 days</div>
+        <div class="faint">${net.hawkish} hawkish · ${net.neutral} neutral · ${net.dovish} dovish</div>
+        ${shift.label ? `<div class="warn-t">${esc(shift.label)} vs the 60 days before</div>` : shift.before != null ? '<div class="faint">no shift vs the 60 days before</div>' : ''}
+        ${r?.stance ? `<div>Market Context: <span class="pill ${CB_TONE_CLS[r.stance] || 'flat'}">${esc(r.stance)}</span>${r.stance !== cbToneWord(net.score) && net.score != null ? ' <span class="warn-t" title="The words this month and Market Context\'s read disagree: worth a look">≠</span>' : ''}</div>` : ''}
+      </div></div>
+      ${cbTrailSvg(cbTrail(es, c, today, { mine: d.tones }), { w: 260, h: 40 })}
+      <div class="cb-axis small faint"><span>90 days ago</span><span>today</span></div>
+      ${dec ? `<div class="cb-dec small"><span class="faint">Last decision ${esc(fmtDate(dec.date))}:</span> ${cbFactsHtml(dec.facts, { long: true })}</div>` : ''}
+      ${r ? `<div class="small"><span class="num">${esc(r.policy || '—')}</span> policy · ${esc(r.priced || '')}${r.spreadBp != null ? ` · 2Y vs policy <span class="num">${r.spreadBp > 0 ? '+' : ''}${r.spreadBp}bp</span>` : ''}</div>` : ''}
+      <div class="cb-prints">${cbPrintChips(d.reads, c)}</div>
+      ${last ? `<blockquote class="cb-quote"><span class="pill ${CB_TONE_CLS[lt.tone] || 'flat'}">${esc(lt.tone || '?')}</span> ${cbLine(last)}<footer>${cbVoter(last.voter)} ${esc(last.speaker || '')}, ${esc(fmtDate(last.date))} · <a href="${esc(last.url)}" target="_blank" rel="noopener">source ↗</a></footer></blockquote>` : '<div class="empty small">Nothing in the feed yet.</div>'}
+      <div class="small cb-card-f"><a href="bias.html#${c}">${c} bias →</a>${bank.links?.speeches ? ` · <a href="${esc(bank.links.speeches)}" target="_blank" rel="noopener">${esc(bank.short)} speeches ↗</a>` : ''}</div>
+    </div>`;
+  }).join('');
+
+  // Coming up: every bank's next decision (cb-banks.json) and Fed speeches from the Board's calendar, 21 days.
+  const upcoming = () => {
+    const meets = CCYS.flatMap((c) => [...new Set([...(d.banks[c]?.meetings || []), ...(d.watch?.meetings?.[c] || [])])].filter((m) => m >= today && daysTo(m) <= 21).map((m) => ({ ccy: c, date: m, kind: 'meeting', title: `${d.banks[c].committee} decision`, speaker: d.banks[c].short, voter: true, url: d.banks[c].links?.calendar })));
+    return [...meets, ...(d.watch?.upcoming || []).filter((u) => u.date >= today && u.kind !== 'meeting')].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.kind === 'meeting' ? -1 : 1));
+  };
+  const daysTo = (x) => Math.round((new Date(x + 'T12:00:00Z') - new Date(today + 'T12:00:00Z')) / 864e5);
+  const upHtml = () => { const u = upcoming(); return u.length ? `<ul class="list cb-up">${u.map((x) => `<li><span class="cb-day num ${daysTo(x.date) <= 2 ? 'warn-t' : ''}">${daysTo(x.date) === 0 ? 'today' : `${daysTo(x.date)}d`}</span><span class="small nowrap muted">${esc(fmtDate(x.date))}${x.time ? ` ${esc(x.time)} ET` : ''}</span><span class="ccy">${esc(x.ccy)}</span><span class="pill ${x.kind === 'meeting' ? 'warn' : 'flat'}">${esc(CB_KIND[x.kind] || x.kind)}</span><span class="grow">${x.kind === 'meeting' ? `<b>${esc(x.title)}</b>` : `${cbVoter(x.voter)} <b>${esc(x.speaker || '')}</b> ${esc(x.title || '')}`}</span>${x.url ? `<a class="small" href="${esc(x.url)}" target="_blank" rel="noopener">↗</a>` : ''}</li>`).join('')}</ul>` : '<div class="empty">Nothing in the next three weeks.</div>'; };
+
+  const logHtml = () => {
+    const rows = es.filter((e) => (!st.ccy || e.ccy === st.ccy) && (!st.voters || e.voter === true) && (!st.kind || (st.kind === 'decision' ? ['statement', 'minutes', 'presser', 'report'].includes(e.kind) : e.kind === st.kind)));
+    if (!rows.length) return '<div class="empty">No entries for this filter.</div>';
+    return `<ul class="list cb-log">${rows.slice(0, 150).map((e) => {
+      const t = cbTone(e, d.tones);
+      const btns = canSave() ? `<span class="cb-set" data-id="${e.id}">${['hawkish', 'neutral', 'dovish'].map((x) => `<button type="button" class="chip ${t.by === 'me' && t.tone === x ? 'on' : ''}" data-tone="${x}" title="My tone: ${x}">${x[0].toUpperCase()}</button>`).join('')}</span>` : '';
+      return `<li><span class="small nowrap muted cb-date">${esc(fmtDate(e.date))}</span><span class="ccy">${esc(e.ccy)}</span>
+        <span class="grow"><span class="pill flat">${esc(CB_KIND[e.kind] || e.kind)}</span> ${cbVoter(e.voter)} <b>${esc(e.speaker || '—')}</b>${e.role && !/^(FOMC|MPC)$/.test(e.speaker || '') ? ` <span class="faint small">${esc(e.role)}</span>` : ''}
+          <div><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)} ↗</a></div>
+          ${e.facts ? `<div class="small cb-facts">${cbFactsHtml(e.facts, { long: true })}</div>` : ''}${e.toneNote ? `<div class="small"><span class="faint">Claude:</span> ${esc(e.toneNote)}</div>` : ''}
+          ${e.quote ? `<div class="cb-q small">“${esc(e.quote)}”</div>` : ''}${e.mp === false ? '<div class="faint small">Not monetary policy: left out of the gauges.</div>' : ''}</span>
+        <span class="cb-tone"><span class="pill ${CB_TONE_CLS[t.tone] || 'flat'}">${esc(t.tone || 'no tone')}</span><div class="faint small">${esc(CB_BY[t.by] || '')}</div>${btns}</span></li>`;
+    }).join('')}</ul>${rows.length > 150 ? `<div class="small faint">${rows.length - 150} older not shown.</div>` : ''}`;
+  };
+  const filters = () => `<div class="filters"><button class="chip ${!st.ccy ? 'on' : ''}" data-f-ccy="">All</button>${CCYS.map((c) => `<button class="chip ${st.ccy === c ? 'on' : ''}" data-f-ccy="${c}">${c}</button>`).join('')}<span class="sep"></span>
+    <button class="chip ${st.voters ? 'on' : ''}" data-f-voters="1" title="Only people who set policy">Voters only</button><span class="sep"></span>
+    ${[['', 'All kinds'], ['decision', 'Decisions & minutes'], ['speech', 'Speeches'], ['interview', 'Interviews'], ['testimony', 'Testimony']].map(([k, l]) => `<button class="chip ${st.kind === k ? 'on' : ''}" data-f-kind="${k}">${l}</button>`).join('')}</div>`;
+  const srcBad = Object.entries(d.watch?.sources || {}).filter(([, s]) => !s.ok);
+
+  const draw = () => {
+    main.innerHTML = head('Central Bank Watch', 'What the eight banks say, in their own words: decisions, minutes, pressers and speeches, newest first. Each line carries a tone. Until I tag it, the tone is a draft: the script counts hawkish and dovish phrases, or Claude reads it on request. The read and the bias stay mine.', `<span class="small faint">${d.watch?.generatedAt ? `feed ${esc(fmtDate(d.watch.generatedAt.slice(0, 10)))}` : ''}</span>`) +
+      (d.watch ? '' : '<div class="note">No feed yet: run <code>npm run cbwatch</code>.</div>') +
+      panel('Tone board', `<div class="cb-board">${boardHtml()}</div><p class="small faint" style="margin:10px 0 0">Gauge: net tone of the last 30 days from people who set policy (decisions count 3×, minutes and pressers 2×). Dots: every entry of the last 90 days, hawkish above the line, dovish below; filled = votes, hollow = does not, square = decision, minutes or presser. ≠ marks a bank where this month's words and Market Context's read disagree.</p>`, null, '', [d.watch?.generatedAt, d.card?.updated, d.reads?.updated].filter(Boolean)) +
+      '<div style="height:14px"></div>' +
+      panel('Coming up · 21 days', upHtml(), null, '', d.watch?.generatedAt ? [d.watch.generatedAt] : null) +
+      '<div style="height:14px"></div>' +
+      panel('What they said', filters() + logHtml() + (srcBad.length ? `<div class="note small" style="margin-top:10px">Feeds that failed on the last run: ${srcBad.map(([k, s]) => `${esc(k)} (${esc(s.error)})`).join(', ')}. Their earlier entries stay.</div>` : ''), null, '', d.watch?.generatedAt ? [d.watch.generatedAt] : null) +
+      '<div style="height:14px"></div>' + (canSave() ? '' : connectPanel()) +
+      `<p class="small faint">Sources: Fed, ECB, BoE, BoJ, RBNZ and SNB feeds; BoC, RBA, Reserve Bank presidents and euro-area governors from the BIS central bankers' speeches feed (BoC and RBA block scripts). Who votes: data/cb-banks.json, checked ${esc(fmtDate(d.banks?.USD ? '2026-12-08' : today))}. Tagging a tone saves it to data/cb-tones.json; it then replaces the draft here, on the rail and in the gauges.</p>`;
+  };
+  draw();
+  main.addEventListener('click', async (ev) => {
+    const f = ev.target.closest('[data-f-ccy],[data-f-voters],[data-f-kind],.cb-card');
+    const tb = ev.target.closest('.cb-set [data-tone]');
+    if (tb) {
+      const id = tb.closest('.cb-set').dataset.id, tone = tb.dataset.tone, cur = d.tones[id]?.tone;
+      const next = cur === tone ? null : tone;   // clicking my own tag again removes it
+      tb.closest('.cb-set').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try {
+        const saved = await ghUpdate('cb-tones', (x) => { const o = x || { note: 'Nathan\'s own tone per Central Bank Watch entry (id from cbwatch.json). Wins over every draft.', tones: {} }; if (next) o.tones[id] = { tone: next, date: today }; else delete o.tones[id]; return o; }, `Central bank tone: ${id} ${next || 'cleared'} (desk)`);
+        d.tones = saved.data.tones;
+      } catch (e) { alert(e.message); }
+      draw(); return;
+    }
+    if (!f || ev.target.closest('a')) return;
+    if (f.dataset.fCcy !== undefined) st.ccy = f.dataset.fCcy;
+    else if (f.dataset.fVoters) st.voters = !st.voters;
+    else if (f.dataset.fKind !== undefined) st.kind = f.dataset.fKind;
+    else if (f.classList.contains('cb-card')) st.ccy = st.ccy === f.dataset.ccy ? '' : f.dataset.ccy;
+    history.replaceState(null, '', st.ccy ? `#${st.ccy}` : location.pathname);
+    const y = scrollY; draw(); scrollTo(0, y);
+  });
+};
+
 // Text boxes grow with their text (CSS field-sizing). Where a browser lacks it (Safari), size each one to its content
 // when it appears and as it is typed in.
 if (!(window.CSS && CSS.supports('field-sizing', 'content'))) {
@@ -3566,6 +3758,7 @@ if (!(window.CSS && CSS.supports('field-sizing', 'content'))) {
   shell(page);
   try {
     if (typeof render[page] !== 'function') throw new Error('Unknown page');
+    rail(page).catch(() => {});
     await render[page](main);
   } catch (err) {
     const hint = location.protocol === 'file:' ? ' Open through a web server (e.g. npm run desk), not as a file.' : '';
