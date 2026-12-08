@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-08T13:16:53.665Z",
+ "generatedAt": "2026-12-08T16:45:10.070Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 32
+   "kept": 30
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -477,6 +477,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "What could their growth mean for banks’ deposit funding and payments business? .",
+   "read": "page"
+  },
+  {
+   "id": "15f9c2s",
+   "ccy": "EUR",
+   "date": "2026-11-30",
+   "kind": "speech",
+   "title": "Experience in central bank management during wartime in the context of economic and financial ties, spillovers, and global shocks from Ukraine’s perspective",
+   "speaker": "Andriy Pyshnyy",
+   "role": "Governor of the National Bank of Ukraine",
+   "voter": false,
+   "url": "https://www.bis.org/speeches/20261208-experience-central-bank-management-during-wartime-context-economic-and-financial-ties-spillovers-and-global-shocks",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 1,
+   "dove": 0,
+   "quote": "But it can contain the second-round effects of these shocks, keep inflation expectations anchored, and prevent inflationary pressures from becoming entrenched.",
+   "toneBy": "words",
    "read": "page"
   },
   {
