@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-09T12:46:32.543Z",
+ "generatedAt": "2026-12-09T17:46:34.544Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 30
+   "kept": 28
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -127,6 +127,26 @@
  },
  "entries": [
   {
+   "id": "patxcf",
+   "ccy": "CAD",
+   "date": "2026-12-09",
+   "kind": "statement",
+   "title": "Bank of Canada raises the policy rate by 25 basis points to 2¾%",
+   "speaker": "Governing Council",
+   "role": null,
+   "voter": true,
+   "url": "https://www.bankofcanada.ca/2026/12/fad-press-release-2026-12-09/",
+   "src": "boc_policy",
+   "summary": "The Bank of Canada today increased its target for the overnight rate by 25 basis points to 2.75%, with the Bank Rate at 3% and the deposit rate at 2.70%.",
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 4,
+   "dove": 2,
+   "quote": "In this context, Governing Council decided to increase the policy rate by a further 25 basis points.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
    "id": "chtp53",
    "ccy": "CAD",
    "date": "2026-12-09",
@@ -144,6 +164,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "Press Conference: Policy Rate Announcement — December 2026.",
+   "read": "page"
+  },
+  {
+   "id": "6mx42j",
+   "ccy": "EUR",
+   "date": "2026-12-09",
+   "kind": "speech",
+   "title": "Bank resilience in the age of AI and emerging risks to cryptography",
+   "speaker": "Frank Elderson",
+   "role": "Executive Board",
+   "voter": true,
+   "url": "https://www.ecb.europa.eu/press/key/date/2026/html/ecb.sp261209~e64049f200.en.html",
+   "src": "ecb",
+   "summary": null,
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "These investments increasingly rely on external funding, including debt and complex off-balance-sheet arrangements.",
+   "toneBy": "words",
    "read": "page"
   },
   {
@@ -1128,26 +1168,6 @@
    "read": "page"
   },
   {
-   "id": "vvm8n2",
-   "ccy": "EUR",
-   "date": "2026-11-12",
-   "kind": "speech",
-   "title": "One policy, many realities - why differences matter for monetary policy",
-   "speaker": "Olaf Sleijpen",
-   "role": "Netherlands",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261112-one-policy-many-realities-why-differences-matter-monetary-policy",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "We set one monetary policy for the euro area.",
-   "read": "page"
-  },
-  {
    "id": "vadocy",
    "ccy": "EUR",
    "date": "2026-11-12",
@@ -1184,6 +1204,26 @@
    "toneBy": "words",
    "hawk": 0,
    "dove": 0,
+   "read": "page"
+  },
+  {
+   "id": "vvm8n2",
+   "ccy": "EUR",
+   "date": "2026-11-12",
+   "kind": "speech",
+   "title": "One policy, many realities - why differences matter for monetary policy",
+   "speaker": "Olaf Sleijpen",
+   "role": "Netherlands",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261112-one-policy-many-realities-why-differences-matter-monetary-policy",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "We set one monetary policy for the euro area.",
    "read": "page"
   },
   {
