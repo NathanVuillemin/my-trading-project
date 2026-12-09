@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-09T18:59:27.848Z",
+ "generatedAt": "2026-12-09T21:46:27.751Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -18,7 +18,7 @@
    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
    "ok": true,
    "items": 15,
-   "kept": 8
+   "kept": 7
   },
   "ecb": {
    "url": "https://www.ecb.europa.eu/rss/press.html",
@@ -205,6 +205,26 @@
    "dove": 0,
    "quote": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
    "read": "summary"
+  },
+  {
+   "id": "1viqxk7",
+   "ccy": "USD",
+   "date": "2026-12-09",
+   "kind": "statement",
+   "title": "Federal Reserve issues FOMC statement",
+   "speaker": "FOMC",
+   "role": null,
+   "voter": true,
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+   "src": "fed_policy",
+   "summary": "Federal Reserve issues FOMC statement",
+   "mp": true,
+   "tone": "hawkish",
+   "hawk": 2,
+   "dove": 0,
+   "quote": "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent, in support of the Federal Reserve's dual mandate.",
+   "toneBy": "words",
+   "read": "page"
   },
   {
    "id": "1mkps10",
@@ -817,6 +837,26 @@
    "read": "page"
   },
   {
+   "id": "11uj4f2",
+   "ccy": "EUR",
+   "date": "2026-11-19",
+   "kind": "speech",
+   "title": "Industrial policy - redux or renewal?",
+   "speaker": "Gabriel Makhlouf",
+   "role": "Ireland",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261119-industrial-policy-redux-or-renewal",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 1,
+   "quote": "The results were disappointing: weak growth, high unemployment, persistent emigration, and an industrial base that struggled to compete once protection was removed.",
+   "read": "page"
+  },
+  {
    "id": "9ari4k",
    "ccy": "EUR",
    "date": "2026-11-19",
@@ -854,26 +894,6 @@
    "hawk": 0,
    "dove": 0,
    "quote": "They are shaping the environment in which monetary policy operates.",
-   "read": "page"
-  },
-  {
-   "id": "11uj4f2",
-   "ccy": "EUR",
-   "date": "2026-11-19",
-   "kind": "speech",
-   "title": "Industrial policy - redux or renewal?",
-   "speaker": "Gabriel Makhlouf",
-   "role": "Ireland",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261119-industrial-policy-redux-or-renewal",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 1,
-   "quote": "The results were disappointing: weak growth, high unemployment, persistent emigration, and an industrial base that struggled to compete once protection was removed.",
    "read": "page"
   },
   {
@@ -1168,25 +1188,6 @@
    "read": "page"
   },
   {
-   "id": "2cu4bu",
-   "ccy": "EUR",
-   "date": "2026-11-12",
-   "kind": "speech",
-   "title": "Cash and the digital euro - two sides of the same coin",
-   "speaker": "Piero Cipollone",
-   "role": "Executive Board",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261112-cash-and-digital-euro-two-sides-same-coin",
-   "src": "bis",
-   "summary": null,
-   "mp": false,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "read": "page"
-  },
-  {
    "id": "vadocy",
    "ccy": "EUR",
    "date": "2026-11-12",
@@ -1204,6 +1205,25 @@
    "hawk": 1,
    "dove": 0,
    "quote": "Since the summer, sovereign bond yields have risen in all advanced economies, driven by a combination of factors: the ongoing conflict in the Middle East and its impact on inflation, expectations of central bank rate increases and a sharp rise in corporate bond issuance.",
+   "read": "page"
+  },
+  {
+   "id": "2cu4bu",
+   "ccy": "EUR",
+   "date": "2026-11-12",
+   "kind": "speech",
+   "title": "Cash and the digital euro - two sides of the same coin",
+   "speaker": "Piero Cipollone",
+   "role": "Executive Board",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261112-cash-and-digital-euro-two-sides-same-coin",
+   "src": "bis",
+   "summary": null,
+   "mp": false,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
    "read": "page"
   },
   {
