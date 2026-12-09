@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-09T02:56:20.890Z",
+ "generatedAt": "2026-12-09T05:46:27.416Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 43,
+   "items": 44,
    "kept": 2
   },
   "boj_speech": {
@@ -140,10 +140,10 @@
    "summary": "Interest Rate Announcement – Press conference by Governor Tiff Macklem and Senior Deputy Governor Carolyn Rogers (10:30 (ET) approx.).",
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
    "quote": "Press Conference: Policy Rate Announcement — December 2026.",
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -160,10 +160,10 @@
    "summary": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
    "quote": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
-   "toneBy": "words",
    "read": "summary"
   },
   {
