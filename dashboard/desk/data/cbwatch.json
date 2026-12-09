@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-08T23:49:03.035Z",
+ "generatedAt": "2026-12-09T02:56:20.890Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 42,
+   "items": 43,
    "kept": 2
   },
   "boj_speech": {
@@ -54,7 +54,7 @@
    "url": "https://www.rbnz.govt.nz/feeds/news",
    "ok": true,
    "items": 200,
-   "kept": 27
+   "kept": 28
   },
   "snb": {
    "url": "https://www.snb.ch/public/en/rss/speeches",
@@ -84,7 +84,7 @@
    "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
    "ok": true,
    "items": 1,
-   "kept": 1
+   "kept": 0
   },
   "rba_speech": {
    "url": "https://www.rba.gov.au/rss/rss-cb-speeches.xml",
@@ -107,7 +107,7 @@
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
    "ok": true,
-   "items": 4
+   "items": 5
   },
   "boc_events": {
    "url": "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
@@ -126,6 +126,46 @@
   }
  },
  "entries": [
+  {
+   "id": "chtp53",
+   "ccy": "CAD",
+   "date": "2026-12-09",
+   "kind": "presser",
+   "title": "Interest Rate Announcement",
+   "speaker": "Tiff Macklem",
+   "role": "Governor",
+   "voter": true,
+   "url": "https://www.bankofcanada.ca/multimedia/press-conference-policy-rate-announcement-december-2026/",
+   "src": "boc_speech",
+   "summary": "Interest Rate Announcement – Press conference by Governor Tiff Macklem and Senior Deputy Governor Carolyn Rogers (10:30 (ET) approx.).",
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Press Conference: Policy Rate Announcement — December 2026.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "1v6mm99",
+   "ccy": "NZD",
+   "date": "2026-12-09",
+   "kind": "statement",
+   "title": "OCR increased by 25 basis points to 3%",
+   "speaker": "Monetary Policy Committee",
+   "role": null,
+   "voter": true,
+   "url": "https://www.rbnz.govt.nz/news-and-events/news/2026/12/ocr-increased-by-25-basis-points-to-3-percent",
+   "src": "rbnz",
+   "summary": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
+   "toneBy": "words",
+   "read": "summary"
+  },
   {
    "id": "1mkps10",
    "ccy": "AUD",
@@ -737,26 +777,6 @@
    "read": "page"
   },
   {
-   "id": "10uwyl8",
-   "ccy": "EUR",
-   "date": "2026-11-19",
-   "kind": "speech",
-   "title": "Navigating new economic realities - Europe’s outlook in a changing global landscape",
-   "speaker": "Joachim Nagel",
-   "role": "Bundesbank",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261119-navigating-new-economic-realities-europes-outlook-changing-global-landscape",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "They are shaping the environment in which monetary policy operates.",
-   "read": "page"
-  },
-  {
    "id": "11uj4f2",
    "ccy": "EUR",
    "date": "2026-11-19",
@@ -794,6 +814,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "Technological progress is accelerating alongside profound geopolitical shifts, rewriting the rules that have governed global growth, trade and security for decades.",
+   "read": "page"
+  },
+  {
+   "id": "10uwyl8",
+   "ccy": "EUR",
+   "date": "2026-11-19",
+   "kind": "speech",
+   "title": "Navigating new economic realities - Europe’s outlook in a changing global landscape",
+   "speaker": "Joachim Nagel",
+   "role": "Bundesbank",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261119-navigating-new-economic-realities-europes-outlook-changing-global-landscape",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "They are shaping the environment in which monetary policy operates.",
    "read": "page"
   },
   {
@@ -1088,26 +1128,6 @@
    "read": "page"
   },
   {
-   "id": "wnntlx",
-   "ccy": "EUR",
-   "date": "2026-11-12",
-   "kind": "speech",
-   "title": "The science and practice of monetary policy communication - the European Central Bank experience",
-   "speaker": "Philip R. Lane",
-   "role": "Executive Board, chief economist",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261112-science-and-practice-monetary-policy-communication-european-central-bank-experience",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 1,
-   "quote": "This involved categorising specific words and expressions associated with a restrictive or accommodative stance, or with different assessments of inflation and the economic outlook.",
-   "read": "page"
-  },
-  {
    "id": "vvm8n2",
    "ccy": "EUR",
    "date": "2026-11-12",
@@ -1164,6 +1184,26 @@
    "toneBy": "words",
    "hawk": 0,
    "dove": 0,
+   "read": "page"
+  },
+  {
+   "id": "wnntlx",
+   "ccy": "EUR",
+   "date": "2026-11-12",
+   "kind": "speech",
+   "title": "The science and practice of monetary policy communication - the European Central Bank experience",
+   "speaker": "Philip R. Lane",
+   "role": "Executive Board, chief economist",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261112-science-and-practice-monetary-policy-communication-european-central-bank-experience",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 1,
+   "quote": "This involved categorising specific words and expressions associated with a restrictive or accommodative stance, or with different assessments of inflation and the economic outlook.",
    "read": "page"
   },
   {
@@ -2964,16 +3004,6 @@
    "src": "boc_events"
   },
   {
-   "ccy": "CAD",
-   "date": "2026-12-09",
-   "time": null,
-   "kind": "presser",
-   "title": "Interest Rate Announcement",
-   "speaker": "Tiff Macklem",
-   "voter": true,
-   "url": "https://www.bankofcanada.ca/multimedia/press-conference-policy-rate-announcement-december-2026/"
-  },
-  {
    "ccy": "CHF",
    "date": "2026-12-10",
    "time": null,
@@ -3025,6 +3055,16 @@
    "voter": null,
    "url": "https://www.bankofcanada.ca/2026/12/publication-summary-of-deliberations-december-23-2026/",
    "src": "boc_events"
+  },
+  {
+   "ccy": "USD",
+   "date": "2026-12-30",
+   "time": "2:00 p.m.",
+   "kind": "meeting",
+   "title": "Meeting of December 8-9",
+   "speaker": null,
+   "voter": null,
+   "url": "https://www.federalreserve.gov/newsevents/calendar.htm"
   },
   {
    "ccy": "CHF",
