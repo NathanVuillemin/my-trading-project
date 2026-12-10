@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-10T07:09:43.284Z",
+ "generatedAt": "2026-12-10T09:58:24.001Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 47,
+   "items": 48,
    "kept": 2
   },
   "boj_speech": {
@@ -65,8 +65,8 @@
   "snb_mopo": {
    "url": "https://www.snb.ch/public/rss/en/mopo",
    "ok": true,
-   "items": 15,
-   "kept": 8
+   "items": 16,
+   "kept": 9
   },
   "boc_policy": {
    "url": "https://www.bankofcanada.ca/content_type/press-releases/feed/",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 30
+   "kept": 28
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -127,6 +127,46 @@
  },
  "entries": [
   {
+   "id": "1qidqgm",
+   "ccy": "CHF",
+   "date": "2026-12-10",
+   "kind": "presser",
+   "title": "Introductory remarks, news conference",
+   "speaker": "Governing Board",
+   "role": null,
+   "voter": true,
+   "url": "https://www.snb.ch/en/publications/communication/speeches-restricted/ref_20261210_mslanmargpe",
+   "src": "snb",
+   "summary": null,
+   "mp": true,
+   "tone": "hawkish",
+   "hawk": 3,
+   "dove": 0,
+   "quote": "We are closely monitoring the ongoing development of inflationary pressure, including potential second-round effects, and will not hesitate to adjust our monetary policy if necessary, in order to ensure price stability over the medium term.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "1dyry00",
+   "ccy": "CHF",
+   "date": "2026-12-10",
+   "kind": "statement",
+   "title": "Monetary policy assessment of 10 December 2026",
+   "speaker": "Governing Board",
+   "role": null,
+   "voter": true,
+   "url": "https://www.snb.ch/en/publications/communication/press-releases-restricted/pre_20261210",
+   "src": "snb_mopo",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 1,
+   "dove": 0,
+   "quote": "The SNB is closely monitoring the ongoing development of inflationary pressure, including potential second-round effects, and will not hesitate to adjust its monetary policy if necessary, in order to ensure price stability over the medium term.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
    "id": "ve041x",
    "ccy": "EUR",
    "date": "2026-12-10",
@@ -140,10 +180,10 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
    "quote": "Geopolitical tensions can affect banks through weaker economic growth, disruptions to trade and market volatility.",
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -857,26 +897,6 @@
    "read": "page"
   },
   {
-   "id": "10uwyl8",
-   "ccy": "EUR",
-   "date": "2026-11-19",
-   "kind": "speech",
-   "title": "Navigating new economic realities - Europe’s outlook in a changing global landscape",
-   "speaker": "Joachim Nagel",
-   "role": "Bundesbank",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261119-navigating-new-economic-realities-europes-outlook-changing-global-landscape",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "They are shaping the environment in which monetary policy operates.",
-   "read": "page"
-  },
-  {
    "id": "11uj4f2",
    "ccy": "EUR",
    "date": "2026-11-19",
@@ -914,6 +934,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "Technological progress is accelerating alongside profound geopolitical shifts, rewriting the rules that have governed global growth, trade and security for decades.",
+   "read": "page"
+  },
+  {
+   "id": "10uwyl8",
+   "ccy": "EUR",
+   "date": "2026-11-19",
+   "kind": "speech",
+   "title": "Navigating new economic realities - Europe’s outlook in a changing global landscape",
+   "speaker": "Joachim Nagel",
+   "role": "Bundesbank",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261119-navigating-new-economic-realities-europes-outlook-changing-global-landscape",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "They are shaping the environment in which monetary policy operates.",
    "read": "page"
   },
   {
@@ -1208,6 +1248,45 @@
    "read": "page"
   },
   {
+   "id": "vadocy",
+   "ccy": "EUR",
+   "date": "2026-11-12",
+   "kind": "speech",
+   "title": "Competitiveness and resilience in the financial sector - oxymoron or complementarity?",
+   "speaker": "Emmanuel Moulin",
+   "role": "Banque de France",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261112-competitiveness-and-resilience-financial-sector-oxymoron-or-complementarity",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 1,
+   "dove": 0,
+   "quote": "Since the summer, sovereign bond yields have risen in all advanced economies, driven by a combination of factors: the ongoing conflict in the Middle East and its impact on inflation, expectations of central bank rate increases and a sharp rise in corporate bond issuance.",
+   "read": "page"
+  },
+  {
+   "id": "2cu4bu",
+   "ccy": "EUR",
+   "date": "2026-11-12",
+   "kind": "speech",
+   "title": "Cash and the digital euro - two sides of the same coin",
+   "speaker": "Piero Cipollone",
+   "role": "Executive Board",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261112-cash-and-digital-euro-two-sides-same-coin",
+   "src": "bis",
+   "summary": null,
+   "mp": false,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "read": "page"
+  },
+  {
    "id": "wnntlx",
    "ccy": "EUR",
    "date": "2026-11-12",
@@ -1245,45 +1324,6 @@
    "hawk": 0,
    "dove": 0,
    "quote": "We set one monetary policy for the euro area.",
-   "read": "page"
-  },
-  {
-   "id": "vadocy",
-   "ccy": "EUR",
-   "date": "2026-11-12",
-   "kind": "speech",
-   "title": "Competitiveness and resilience in the financial sector - oxymoron or complementarity?",
-   "speaker": "Emmanuel Moulin",
-   "role": "Banque de France",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261112-competitiveness-and-resilience-financial-sector-oxymoron-or-complementarity",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 1,
-   "dove": 0,
-   "quote": "Since the summer, sovereign bond yields have risen in all advanced economies, driven by a combination of factors: the ongoing conflict in the Middle East and its impact on inflation, expectations of central bank rate increases and a sharp rise in corporate bond issuance.",
-   "read": "page"
-  },
-  {
-   "id": "2cu4bu",
-   "ccy": "EUR",
-   "date": "2026-11-12",
-   "kind": "speech",
-   "title": "Cash and the digital euro - two sides of the same coin",
-   "speaker": "Piero Cipollone",
-   "role": "Executive Board",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261112-cash-and-digital-euro-two-sides-same-coin",
-   "src": "bis",
-   "summary": null,
-   "mp": false,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
    "read": "page"
   },
   {
