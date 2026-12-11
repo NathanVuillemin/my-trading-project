@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-11T08:42:20.438Z",
+ "generatedAt": "2026-12-11T11:10:27.916Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -101,7 +101,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 26
+   "kept": 25
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -125,6 +125,26 @@
   }
  },
  "entries": [
+  {
+   "id": "160wefd",
+   "ccy": "GBP",
+   "date": "2026-12-11",
+   "kind": "speech",
+   "title": "Payments: building connections",
+   "speaker": "Victoria Cleland",
+   "role": null,
+   "voter": false,
+   "url": "https://www.bankofengland.co.uk/speech/2026/december/victoria-cleland-cls-fx-market-leaders-shaping-fx-event-london",
+   "src": "boe_speech",
+   "summary": "Given at CLS FX Market Leaders Shaping FX event, London",
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "The UK’s regional growth: unlocking the economy’s. .",
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "1qidqgm",
    "ccy": "CHF",
