@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-11T21:59:33.318Z",
+ "generatedAt": "2026-12-12T05:46:19.446Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,8 +41,8 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 46,
-   "kept": 2
+   "items": 44,
+   "kept": 1
   },
   "boj_speech": {
    "url": "https://www.boj.or.jp/en/about/press/koen_{year}/index.htm",
@@ -52,8 +52,9 @@
   },
   "rbnz": {
    "url": "https://www.rbnz.govt.nz/feeds/news",
-   "ok": false,
-   "error": "HTTP 403"
+   "ok": true,
+   "items": 200,
+   "kept": 28
   },
   "snb": {
    "url": "https://www.snb.ch/public/en/rss/speeches",
@@ -106,7 +107,7 @@
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
    "ok": true,
-   "items": 6
+   "items": 4
   },
   "boc_events": {
    "url": "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
@@ -3172,26 +3173,6 @@
  "upcoming": [
   {
    "ccy": "USD",
-   "date": "2026-12-11",
-   "time": "2:15 p.m.",
-   "kind": "speech",
-   "title": "Continuous Improvement in Financial Stability Analysis",
-   "speaker": "Lisa D. Cook",
-   "voter": true,
-   "url": "https://www.federalreserve.gov/newsevents/calendar.htm"
-  },
-  {
-   "ccy": "USD",
-   "date": "2026-12-11",
-   "time": "2:00 p.m.",
-   "kind": "speech",
-   "title": "Payments",
-   "speaker": "Christopher J. Waller",
-   "voter": true,
-   "url": "https://www.atlanticcouncil.org/event/2026-transatlantic-forum-on-geoeconomics/"
-  },
-  {
-   "ccy": "USD",
    "date": "2026-12-15",
    "time": "10:00 a.m.",
    "kind": "testimony",
@@ -3290,7 +3271,5 @@
    "2028-12-14"
   ]
  },
- "warns": [
-  "rbnz: HTTP 403"
- ]
+ "warns": []
 }
