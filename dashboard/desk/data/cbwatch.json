@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-12T21:46:20.821Z",
+ "generatedAt": "2026-12-13T05:46:15.871Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 44,
+   "items": 43,
    "kept": 1
   },
   "boj_speech": {
@@ -3253,6 +3253,17 @@
    "voter": null,
    "url": "https://www.snb.ch/public/ical/event/en/d7ef268f-7df3-40cb-bd01-5e6bc5c4f74e.ics",
    "src": "snb_events"
+  },
+  {
+   "ccy": "CAD",
+   "date": "2027-01-27",
+   "time": null,
+   "kind": "meeting",
+   "title": "Governing Council decision",
+   "speaker": "BoC",
+   "voter": true,
+   "url": "https://www.bankofcanada.ca/2027/01/interest-rate-announcement-and-monetary-policy-report-january-27-2027/",
+   "src": "boc_events"
   }
  ],
  "meetings": {
