@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-13T21:46:25.445Z",
+ "generatedAt": "2026-12-14T05:46:20.903Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 43,
+   "items": 42,
    "kept": 1
   },
   "boj_speech": {
@@ -3108,66 +3108,6 @@
    "dove": 1,
    "quote": "This report proposes building a new real-time payment system separate from the existing Zengin Data Telecommunication System (Zengin System), while also flexibly accommodating new technologies such as tokenized deposits, and envisions integration with tokenized current account deposits at the Bank.",
    "read": "page"
-  },
-  {
-   "id": "1hfdep7",
-   "ccy": "JPY",
-   "date": "2026-05-27",
-   "kind": "speech",
-   "title": "Opening Remarks at the 2026 BOJ-IMES Conference Hosted by the Institute for Monetary and Economic Studies, Bank of Japan",
-   "speaker": "Kazuo Ueda",
-   "role": "Governor",
-   "voter": true,
-   "url": "https://www.boj.or.jp/en/about/press/koen_2026/ko260527a.htm",
-   "src": "boj_speech",
-   "summary": "UEDA Kazuo, Governor",
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 1,
-   "dove": 0,
-   "quote": "If inflation expectations are already high and wages are accelerating, the risk of second-round effects is large.",
-   "read": "page"
-  },
-  {
-   "id": "cqjp2a",
-   "ccy": "NZD",
-   "date": "2026-05-27",
-   "kind": "statement",
-   "title": "OCR held at 2.25%",
-   "speaker": "Monetary Policy Committee",
-   "role": null,
-   "voter": true,
-   "url": "https://www.rbnz.govt.nz/news-and-events/news/2026/05/ocr-held-at-2-25-percent",
-   "src": "rbnz",
-   "summary": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "Monetary Policy Statement media release and the MPC’s Record of Meeting, which summarises the committee's discussions.",
-   "read": "summary"
-  },
-  {
-   "id": "1nb0n4l",
-   "ccy": "USD",
-   "date": "2026-05-27",
-   "kind": "speech",
-   "title": "Opening remarks for ‘Monetary policy and imbalances’ panel",
-   "speaker": "Lorie K. Logan",
-   "role": "Dallas Fed",
-   "voter": true,
-   "url": "https://www.dallasfed.org/news/speeches/logan/2026/lkl260527",
-   "src": "fed_dallas",
-   "summary": "Dallas Fed President Lorie Logan discusses energy markets, financial imbalances and the implications of declining global fertility.",
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 1,
-   "dove": 1,
-   "quote": "Its resilience deserves, and requires, ongoing effort and vigilance.",
-   "read": "page"
   }
  ],
  "upcoming": [
@@ -3264,6 +3204,17 @@
    "voter": true,
    "url": "https://www.bankofcanada.ca/2027/01/interest-rate-announcement-and-monetary-policy-report-january-27-2027/",
    "src": "boc_events"
+  },
+  {
+   "ccy": "CHF",
+   "date": "2027-01-28",
+   "time": null,
+   "kind": "speech",
+   "title": "Speech by Antoine Martin, \"The SNB's balance sheet risks and equity capital: a closer look\", E4S, Lausanne (with text)",
+   "speaker": "Antoine Martin",
+   "voter": true,
+   "url": "https://www.snb.ch/public/ical/event/en/e630bfff-26eb-42c8-be05-72a95ff48cea.ics",
+   "src": "snb_events"
   }
  ],
  "meetings": {
