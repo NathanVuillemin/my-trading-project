@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-14T17:46:25.930Z",
+ "generatedAt": "2026-12-14T21:46:41.032Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -126,6 +126,26 @@
   }
  },
  "entries": [
+  {
+   "id": "clolci",
+   "ccy": "USD",
+   "date": "2026-12-14",
+   "kind": "testimony",
+   "title": "Supervision and Regulation",
+   "speaker": "Michelle W. Bowman",
+   "role": "Vice Chair for Supervision",
+   "voter": true,
+   "url": "https://www.federalreserve.gov/newsevents/testimony/bowman20261215a.htm",
+   "src": "fed_testimony",
+   "summary": "Testimony Before the Committee on Banking, Housing, and Urban Affairs, U.S. Senate, Washington, D.C.",
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "In September, the federal banking agencies issued an interim final rule to expand 18-month exam cycle eligibility by increasing the applicable asset threshold from $3 billion to $6 billion as required by the 21st Century ROAD to Housing Act.",
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "160wefd",
    "ccy": "GBP",
@@ -3160,7 +3180,7 @@
    "title": "Monetary Policy and Supervision and Regulation",
    "speaker": "Michelle W. Bowman",
    "voter": true,
-   "url": "https://www.federalreserve.gov/newsevents/calendar.htm"
+   "url": "https://www.youtube.com/watch?v=NHMgQdgGyRM"
   },
   {
    "ccy": "CAD",
