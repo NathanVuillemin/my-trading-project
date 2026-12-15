@@ -1,0 +1,107 @@
+//@version=6
+// Driver Board
+// Which linked assets are moving this pair right now? Correlates the pair's 5-day changes with each driver's
+// 5-day changes (5-day, not daily: bond, commodity and FX closes are at different hours, which hides the link
+// in daily data). A driver is ON when the long window shows a link above the threshold and the short window
+// still points the same way; otherwise its row is greyed out. Works on any timeframe (daily maths).
+// Yields (2y gap, US 2y) use changes in basis points; everything else uses % returns.
+indicator("Driver Board", shorttitle = "Drivers", overlay = true)
+
+// ---------- inputs ----------
+hor    = input.int(5, "Change horizon (days)", minval = 1, maxval = 20)
+lenS   = input.int(20, "Short window (days)", minval = 10)
+lenL   = input.int(60, "Long window (days)", minval = 20)
+thr    = input.float(0.35, "Driver ON when |r| above", step = 0.05, tooltip = "On the long window. The short window must agree in sign and reach half of this.")
+onlyOn = input.bool(false, "Hide drivers that are off")
+tblPos = input.string("Bottom right", "Table position", options = ["Top right", "Bottom right", "Top left", "Bottom left", "Middle right"])
+
+string G = "Driver symbols (rate gap is automatic)"
+s2   = input.symbol("TVC:US02Y", "US 2y yield", group = G)
+sOil = input.symbol("TVC:USOIL", "Crude oil", group = G)
+sCu  = input.symbol("COMEX:HG1!", "Copper", group = G)
+sAu  = input.symbol("TVC:GOLD", "Gold", group = G)
+sSpx = input.symbol("SP:SPX", "S&P 500", group = G)
+sHy  = input.symbol("AMEX:HYG", "High-yield credit (HYG)", group = G)
+sVix = input.symbol("TVC:VIX", "VIX", group = G)
+
+// ---------- rate gap: base 2y minus quote 2y ----------
+y2(string ccy) =>
+    switch ccy
+        "USD" => "TVC:US02Y"
+        "EUR" => "TVC:DE02Y"
+        "GBP" => "TVC:GB02Y"
+        "JPY" => "TVC:JP02Y"
+        "AUD" => "TVC:AU02Y"
+        "NZD" => "TVC:NZ02Y"
+        "CAD" => "TVC:CA02Y"
+        "CHF" => "TVC:CH02Y"
+        => ""
+bool gapOk = y2(syminfo.basecurrency) != "" and y2(syminfo.currency) != ""
+string gapTk = gapOk ? y2(syminfo.basecurrency) + "-" + y2(syminfo.currency) : "TVC:US02Y"
+
+// ---------- daily maths ----------
+dv(string sym) => request.security(sym, "D", close, ignore_invalid_symbol = true)
+
+stats(float d, bool isYield) =>
+    float pr  = math.log(close / close[hor])
+    float dr  = isYield ? d - d[hor] : math.log(d / d[hor])
+    float c5  = isYield ? (d - d[5]) * 100 : (d / d[5] - 1) * 100
+    [ta.correlation(pr, dr, lenS), ta.correlation(pr, dr, lenL), c5]
+
+[rS0, rL0, c0] = request.security(syminfo.tickerid, "D", stats(dv(gapTk), true))
+[rS1, rL1, c1] = request.security(syminfo.tickerid, "D", stats(dv(s2), true))
+[rS2, rL2, c2] = request.security(syminfo.tickerid, "D", stats(dv(sOil), false))
+[rS3, rL3, c3] = request.security(syminfo.tickerid, "D", stats(dv(sCu), false))
+[rS4, rL4, c4] = request.security(syminfo.tickerid, "D", stats(dv(sAu), false))
+[rS5, rL5, c5] = request.security(syminfo.tickerid, "D", stats(dv(sSpx), false))
+[rS6, rL6, c6] = request.security(syminfo.tickerid, "D", stats(dv(sHy), false))
+[rS7, rL7, c7] = request.security(syminfo.tickerid, "D", stats(dv(sVix), false))
+
+// ---------- table ----------
+pos = switch tblPos
+    "Top right"    => position.top_right
+    "Bottom right" => position.bottom_right
+    "Top left"     => position.top_left
+    "Middle right" => position.middle_right
+    => position.bottom_left
+
+var table t = table.new(pos, 5, 10, bgcolor = color.new(color.white, 8), border_width = 1, border_color = color.new(color.gray, 75))
+
+isOn(float s, float l) => not na(s) and not na(l) and math.abs(l) >= thr and math.abs(s) >= thr / 2 and math.sign(s) == math.sign(l)
+
+rCol(float r, bool on) =>
+    on ? (r > 0 ? color.new(#257de0, 0) : color.new(#f47230, 0)) : color.new(color.gray, 30)
+
+fmtR(float r) => na(r) ? "-" : str.tostring(r, "+0.00;-0.00")
+
+row(int i, string name, float s, float l, float c, bool isYield) =>
+    bool on = isOn(s, l)
+    if not onlyOn or on
+        color tc = on ? color.black : color.new(color.gray, 20)
+        table.cell(t, 0, i, name, text_color = tc, text_size = size.small, text_halign = text.align_left)
+        table.cell(t, 1, i, fmtR(s), text_color = color.white, bgcolor = rCol(s, on), text_size = size.small)
+        table.cell(t, 2, i, fmtR(l), text_color = color.white, bgcolor = rCol(l, on), text_size = size.small)
+        table.cell(t, 3, i, na(c) ? "-" : str.tostring(c, "+0.0;-0.0") + (isYield ? " bp" : "%"), text_color = tc, text_size = size.small)
+        table.cell(t, 4, i, on ? (l > 0 ? "moves WITH" : "moves AGAINST") : "off", text_color = tc, text_size = size.small)
+    else
+        for col = 0 to 4
+            table.cell(t, col, i, "")
+    on ? 1 : 0
+
+if barstate.islast
+    table.cell(t, 0, 0, "Driver", text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 0, "r " + str.tostring(lenS) + "d", text_size = size.small)
+    table.cell(t, 2, 0, "r " + str.tostring(lenL) + "d", text_size = size.small)
+    table.cell(t, 3, 0, "1w move", text_size = size.small)
+    table.cell(t, 4, 0, syminfo.ticker, text_size = size.small)
+    int n = 0
+    n += row(1, gapOk ? "2y gap " + syminfo.basecurrency + "-" + syminfo.currency : "2y gap (n/a)", rS0, rL0, c0, true)
+    n += row(2, "US 2y", rS1, rL1, c1, true)
+    n += row(3, "Crude oil", rS2, rL2, c2, false)
+    n += row(4, "Copper", rS3, rL3, c3, false)
+    n += row(5, "Gold", rS4, rL4, c4, false)
+    n += row(6, "S&P 500", rS5, rL5, c5, false)
+    n += row(7, "HYG credit", rS6, rL6, c6, false)
+    n += row(8, "VIX", rS7, rL7, c7, false)
+    table.cell(t, 0, 9, str.tostring(n) + " of 8 drivers ON (" + str.tostring(hor) + "-day changes, |r " + str.tostring(lenL) + "d| > " + str.tostring(thr) + ")", text_size = size.tiny, text_color = color.gray, text_halign = text.align_left)
+    table.merge_cells(t, 0, 9, 4, 9)

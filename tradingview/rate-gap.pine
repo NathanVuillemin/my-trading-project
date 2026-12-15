@@ -1,0 +1,99 @@
+//@version=6
+// Rate Gap Fair Value
+// Fits the pair's daily close to its 2-year yield gap (base minus quote) over a rolling window
+// and draws the fitted "fair value" with +/-1 and +/-2 sigma bands on the price chart.
+// Idea: a currency that runs far ahead of its 2y gap tends to be pulled back to it.
+// Also shades the middle 40% of the 1-year range (an entry-checklist filter: avoid the middle).
+indicator("Rate Gap Fair Value", shorttitle = "Rate Gap", overlay = true, max_lines_count = 10)
+
+// ---------- inputs ----------
+lenFit   = input.int(120, "Fit window (daily bars)", minval = 20)
+showBand = input.bool(true, "Show sigma bands")
+richZ    = input.float(1.5, "Rich / cheap threshold (z)", step = 0.1)
+minCorr  = input.float(0.5, "Min |correlation| to trust the fit", step = 0.05)
+showRng  = input.bool(true, "Shade middle 40% of 1-year range")
+rngLen   = input.int(252, "1-year range length (daily bars)", minval = 50)
+tblPos   = input.string("Top right", "Table position", options = ["Top right", "Bottom right", "Top left", "Bottom left"])
+
+// ---------- currency -> 2y yield symbol ----------
+y2(string ccy) =>
+    switch ccy
+        "USD" => "TVC:US02Y"
+        "EUR" => "TVC:DE02Y"
+        "GBP" => "TVC:GB02Y"
+        "JPY" => "TVC:JP02Y"
+        "AUD" => "TVC:AU02Y"
+        "NZD" => "TVC:NZ02Y"
+        "CAD" => "TVC:CA02Y"
+        "CHF" => "TVC:CH02Y"
+        => ""
+
+baseSym  = y2(syminfo.basecurrency)
+quoteSym = y2(syminfo.currency)
+mapped   = baseSym != "" and quoteSym != ""
+gapTicker = mapped ? baseSym + "-" + quoteSym : "TVC:US02Y-TVC:US02Y"
+
+// ---------- daily calculation ----------
+// Gap in percentage points (base 2y minus quote 2y), fetched as a spread ticker on the daily timeframe.
+gapD = request.security(gapTicker, "D", close, ignore_invalid_symbol = true)
+
+fit(float g) =>
+    float px   = close
+    float r    = ta.correlation(px, g, lenFit)
+    float beta = r * ta.stdev(px, lenFit) / ta.stdev(g, lenFit)
+    float fv   = ta.sma(px, lenFit) + beta * (g - ta.sma(g, lenFit))
+    float res  = px - fv
+    float sd   = ta.stdev(res, lenFit)
+    float z    = sd > 0 ? res / sd : na
+    [fv, sd, z, r, g - g[5], ta.highest(high, rngLen), ta.lowest(low, rngLen)]
+
+[fv, sd, z, corr, gapChg1w, hi1y, lo1y] = request.security(syminfo.tickerid, "D", fit(gapD))
+
+trusted = mapped and not na(corr) and math.abs(corr) >= minCorr
+
+// ---------- plots ----------
+fvCol = trusted ? color.new(color.blue, 0) : color.new(color.gray, 40)
+pFv  = plot(mapped ? fv : na, "Fair value", fvCol, 2)
+pU1  = plot(mapped and showBand ? fv + sd : na, "+1 sigma", color.new(color.blue, 70))
+pL1  = plot(mapped and showBand ? fv - sd : na, "-1 sigma", color.new(color.blue, 70))
+pU2  = plot(mapped and showBand ? fv + 2 * sd : na, "+2 sigma", color.new(color.red, 50))
+pL2  = plot(mapped and showBand ? fv - 2 * sd : na, "-2 sigma", color.new(color.green, 50))
+fill(pU1, pL1, color.new(color.blue, 93), "1 sigma band")
+
+rngTop = lo1y + 0.70 * (hi1y - lo1y)
+rngBot = lo1y + 0.30 * (hi1y - lo1y)
+pRt = plot(showRng ? rngTop : na, "Range 70%", color.new(color.orange, 60), 1, plot.style_linebr)
+pRb = plot(showRng ? rngBot : na, "Range 30%", color.new(color.orange, 60), 1, plot.style_linebr)
+fill(pRt, pRb, color.new(color.orange, 92), "Middle 40% of 1y range")
+
+// ---------- table ----------
+pos = switch tblPos
+    "Top right"    => position.top_right
+    "Bottom right" => position.bottom_right
+    "Top left"     => position.top_left
+    => position.bottom_left
+
+var table t = table.new(pos, 2, 6, bgcolor = color.new(color.white, 10), border_width = 1, border_color = color.new(color.gray, 70))
+
+statusTxt = not mapped ? "No 2y map for this symbol" : not trusted ? "Gap not driving price now" : z >= richZ ? "Price AHEAD of gap (rich)" : z <= -richZ ? "Price BEHIND gap (cheap)" : "In line with gap"
+statusCol = not trusted ? color.gray : z >= richZ ? color.red : z <= -richZ ? color.green : color.blue
+
+if barstate.islast
+    table.cell(t, 0, 0, "Rate gap " + syminfo.basecurrency + "-" + syminfo.currency + " 2y", text_size = size.small)
+    table.cell(t, 1, 0, mapped ? str.tostring(gapD * 100, "#") + " bp" : "-", text_size = size.small)
+    table.cell(t, 0, 1, "Gap change 1w", text_size = size.small)
+    table.cell(t, 1, 1, mapped ? str.tostring(gapChg1w * 100, "+#;-#") + " bp" : "-", text_size = size.small)
+    table.cell(t, 0, 2, "Fair value", text_size = size.small)
+    table.cell(t, 1, 2, mapped ? str.tostring(fv, format.mintick) : "-", text_size = size.small)
+    table.cell(t, 0, 3, "Price vs fair value", text_size = size.small)
+    table.cell(t, 1, 3, mapped ? str.tostring(z, "+0.0;-0.0") + " sigma" : "-", text_size = size.small)
+    table.cell(t, 0, 4, "Fit correlation (" + str.tostring(lenFit) + "d)", text_size = size.small)
+    table.cell(t, 1, 4, mapped ? str.tostring(corr, "0.00") : "-", text_size = size.small)
+    table.cell(t, 0, 5, statusTxt, text_color = color.white, bgcolor = statusCol, text_size = size.small)
+    table.merge_cells(t, 0, 5, 1, 5)
+
+// ---------- alerts ----------
+goneRich  = ta.crossover(z, richZ)
+goneCheap = ta.crossunder(z, -richZ)
+alertcondition(trusted and goneRich, "Price ahead of rate gap", "{{ticker}} ran ahead of its 2y rate gap (rich vs fair value)")
+alertcondition(trusted and goneCheap, "Price behind rate gap", "{{ticker}} fell behind its 2y rate gap (cheap vs fair value)")
