@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-15T10:22:32.699Z",
+ "generatedAt": "2026-12-15T12:46:30.453Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 22
+   "kept": 20
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -179,10 +179,10 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 1,
    "dove": 0,
    "quote": "We are closely monitoring the ongoing development of inflationary pressure, including potential second-round effects, and will not hesitate to adjust our monetary policy if necessary, in order to ensure price stability over the medium term. .",
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -199,9 +199,28 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
-   "quote": null,
+   "read": "page"
+  },
+  {
+   "id": "u7fdjk",
+   "ccy": "USD",
+   "date": "2026-12-15",
+   "kind": "speech",
+   "title": "Introductory Remarks",
+   "speaker": "Michelle W. Bowman",
+   "role": "Vice Chair for Supervision",
+   "voter": true,
+   "url": "https://www.federalreserve.gov/newsevents/speech/bowman20261215a.htm",
+   "src": "fed_speech",
+   "summary": "Speech At the Financial Stability Board Virtual Outreach Event on the Consultation Report for Regulatory and Supervisory Modernisation (via pre-recorded video)",
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "This is why the consultation report notes that financial stability provides the foundation for sustainable economic growth, which in turn supports financial stability.",
    "toneBy": "words",
    "read": "page"
   },
@@ -326,6 +345,25 @@
    "read": "page"
   },
   {
+   "id": "ig34ih",
+   "ccy": "EUR",
+   "date": "2026-12-10",
+   "kind": "speech",
+   "title": "Hearing of the Committee on Economic and Monetary Affairs of the European Parliament",
+   "speaker": "Claudia Buch",
+   "role": "Chair of the Supervisory Board of the European Central Bank",
+   "voter": false,
+   "url": "https://www.bis.org/speeches/20261210-hearing-committee-economic-and-monetary-affairs-european-parliament",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "read": "page"
+  },
+  {
    "id": "1eky955",
    "ccy": "EUR",
    "date": "2026-12-10",
@@ -343,25 +381,6 @@
    "hawk": 0,
    "dove": 0,
    "quote": "My third and final point concerns the role of central banks in this increasingly volatile environment.",
-   "read": "page"
-  },
-  {
-   "id": "ig34ih",
-   "ccy": "EUR",
-   "date": "2026-12-10",
-   "kind": "speech",
-   "title": "Hearing of the Committee on Economic and Monetary Affairs of the European Parliament",
-   "speaker": "Claudia Buch",
-   "role": "Chair of the Supervisory Board of the European Central Bank",
-   "voter": false,
-   "url": "https://www.bis.org/speeches/20261210-hearing-committee-economic-and-monetary-affairs-european-parliament",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
    "read": "page"
   },
   {
