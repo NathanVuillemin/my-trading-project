@@ -10,6 +10,7 @@
 // the home currency (DXY, EUR/USD, USD/JPY) and the S&P 500 row is skipped on the S&P itself.
 // Oil and copper: fit on the dollar index (DXY); their own row is skipped, oil adds the US 10y breakeven
 // (inflation expectations, FRED:T10YIE) and copper adds AUD/USD.
+// Crypto (BTC, ETH): fit on the US 10y real yield (liquidity) and an extra row shows the Nasdaq 100.
 // Optional on the chart: the fair-value line (and sigma bands) for the last N days only.
 // Replaces the separate Rate Gap Fair Value and Driver Board panels. Inputs are kept out of the legend.
 indicator("Macro Board", shorttitle = "Macro", overlay = true)
@@ -43,6 +44,7 @@ sEur   = input.symbol("FX:EURUSD", "EUR/USD (euro indices)", group = GD, display
 sJpy   = input.symbol("FX:USDJPY", "USD/JPY (Japan indices)", group = GD, display = display.none)
 sBe    = input.symbol("FRED:T10YIE", "US 10y breakeven (oil)", group = GD, display = display.none)
 sAud   = input.symbol("FX:AUDUSD", "AUD/USD (copper)", group = GD, display = display.none)
+sNdx   = input.symbol("NASDAQ:NDX", "Nasdaq 100 (crypto)", group = GD, display = display.none)
 
 string GP = "Panel"
 tblPos = input.string("Top right", "Position", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = GP, display = display.none)
@@ -71,13 +73,14 @@ string tk     = syminfo.ticker
 bool   isOil  = not fxMap and not metal and not idx and (str.contains(tk, "OIL") or str.contains(tk, "BRENT") or str.contains(tk, "XTI") or str.contains(tk, "XBR") or str.contains(tk, "WTI") or str.startswith(tk, "CL"))
 bool   isCu   = not fxMap and not metal and not idx and (str.contains(tk, "COPPER") or str.startswith(tk, "HG"))
 bool   com    = isOil or isCu
-bool   useReal = metal or usIdx
-bool   mapped = fxMap or metal or idx or com
+bool   crypto = not fxMap and not metal and not idx and not com and (syminfo.type == "crypto" or str.startswith(tk, "BTC") or str.startswith(tk, "XBT") or str.startswith(tk, "ETH"))
+bool   useReal = metal or usIdx or crypto
+bool   mapped = fxMap or metal or idx or com or crypto
 string gapTk  = com ? sDxy : useReal ? sReal : idx ? y2(syminfo.currency) : fxMap ? y2(syminfo.basecurrency) + "-" + y2(syminfo.currency) : "TVC:US02Y"
 string gapNm  = com ? "dollar" : useReal ? "real yield" : idx ? syminfo.currency + " 2y yield" : "gap"
 string rateLbl = com ? "Dollar index (DXY)" : useReal ? "US 10y real yield" : idx ? syminfo.currency + " 2y yield" : "2y gap " + syminfo.basecurrency + "-" + syminfo.currency
-string fxTk   = isOil ? sBe : isCu ? sAud : syminfo.currency == "EUR" ? sEur : syminfo.currency == "JPY" ? sJpy : sDxy
-string fxLbl  = isOil ? "US 10y breakeven" : isCu ? "AUD/USD" : syminfo.currency == "EUR" ? "EUR/USD" : syminfo.currency == "JPY" ? "USD/JPY" : "Dollar (DXY)"
+string fxTk   = crypto ? sNdx : isOil ? sBe : isCu ? sAud : syminfo.currency == "EUR" ? sEur : syminfo.currency == "JPY" ? sJpy : sDxy
+string fxLbl  = crypto ? "Nasdaq 100" : isOil ? "US 10y breakeven" : isCu ? "AUD/USD" : syminfo.currency == "EUR" ? "EUR/USD" : syminfo.currency == "JPY" ? "USD/JPY" : "Dollar (DXY)"
 
 // ---------- rate gap fit (daily) ----------
 gapD = request.security(gapTk, "D", close, ignore_invalid_symbol = true)
@@ -205,12 +208,12 @@ if barstate.islast
     r += u7
     int u8 = 0
     int o8 = 0
-    if idx or com
+    if idx or com or crypto
         [a8, b8] = drow(r, fxLbl, rS8, rL8, c8, isOil)
         u8 := a8
         o8 := b8
     r += u8
-    int tot = 8 + (idx or com ? 1 : 0) - (isSpx ? 1 : 0) - (com ? 1 : 0)
+    int tot = 8 + (idx or com or crypto ? 1 : 0) - (isSpx ? 1 : 0) - (com ? 1 : 0)
     n := o0 + o1 + o2 + o3 + o4 + o5 + o6 + o7 + o8
     cell(0, r, str.tostring(n) + " of " + str.tostring(tot) + " ON · blue = moves with, orange = against", MUTED, na)
     table.merge_cells(t, 0, r, 2, r)
