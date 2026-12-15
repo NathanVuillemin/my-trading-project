@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-15T17:46:27.247Z",
+ "generatedAt": "2026-12-15T21:46:22.257Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -78,7 +78,7 @@
    "url": "https://www.bankofcanada.ca/content_type/speeches/feed/",
    "ok": true,
    "items": 10,
-   "kept": 4
+   "kept": 3
   },
   "rba_policy": {
    "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
@@ -1325,7 +1325,7 @@
    "read": "page"
   },
   {
-   "id": "w545ax",
+   "id": "opn5vu",
    "ccy": "JPY",
    "date": "2026-11-16",
    "kind": "report",
@@ -1333,15 +1333,15 @@
    "speaker": "Policy Board",
    "role": null,
    "voter": true,
-   "url": "http://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
+   "url": "https://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
    "src": "boj",
    "summary": null,
    "mp": true,
    "tone": "neutral",
-   "toneBy": "words",
    "hawk": 0,
    "dove": 1,
    "quote": "As for the conduct of monetary policy, the Bank will continue to raise the policy interest rate and adjust the degree of monetary accommodation, in response to developments in economic activity and prices as well as financial conditions.",
+   "toneBy": "words",
    "read": "page"
   },
   {
@@ -1362,6 +1362,26 @@
    "hawk": 29,
    "dove": 13,
    "quote": "Such developments represent one of the reasons why interest rate hikes are currently needed. 2026 Marking a Shift to a New Phase Requiring a Nimble Approach to Interest Rate Hikes.",
+   "read": "page"
+  },
+  {
+   "id": "w545ax",
+   "ccy": "JPY",
+   "date": "2026-11-16",
+   "kind": "report",
+   "title": "Highlights of the Outlook for Economic Activity and Prices (October 2026)",
+   "speaker": "Policy Board",
+   "role": null,
+   "voter": true,
+   "url": "http://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
+   "src": "boj",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 1,
+   "quote": "As for the conduct of monetary policy, the Bank will continue to raise the policy interest rate and adjust the degree of monetary accommodation, in response to developments in economic activity and prices as well as financial conditions.",
    "read": "page"
   },
   {
