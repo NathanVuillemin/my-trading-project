@@ -76,7 +76,7 @@ Original "Forex" layout left untouched as backup. Why futures symbols: real exch
 - Dates refreshed 15 Dec 2026 to the end of 2027 (Fed, BLS, BEA, Census, ECB). Currency-aware: US releases show only when USD is in the pair; the other currency's central bank / CPI / jobs dates are added pair by pair (EUR done; GBP done in v5, 15 Dec 2026: BoE, UK CPI, UK labour market, from BoE MPC 2027 provisional dates and the ONS release calendar).
 - "Group" input: Central banks / Inflation / Jobs / Growth. Macro-set-up layouts carry one hidden copy per group; switch a group on with its legend eye.
 - 18 Nov 2026: on every pane of all 28 desk-pair layouts (8 majors, every cross), plus Gold and silver. The 13 pairs that had no layout (EURGBP, EURAUD, EURNZD, EURCAD, GBPCAD, AUDNZD, AUDCAD, NZDUSD, NZDCAD, NZDCHF, NZDJPY, CADCHF, CADJPY) were copied from the EUR/JPY layout (D / 1H / 4H / 15m, IC Markets feed, Fractal Structure Break + HTF Highs).
-- Single-pane layouts still: USD/CAD (1D), GBP/CHF (1H); CHF/JPY has 3 panes. GBP/USD became a 2x2 grid (1W / 4H / 1H / 15m) on 15 Dec 2026, set up like EUR/USD, with lines at the 1y low 1.2815 and the Apr-2025 low 1.2708.
+- Single-pane layouts still: USD/CAD (1D), GBP/CHF (1H); CHF/JPY has 3 panes. GBP/USD became a 2x2 grid (1W / 4H / 1H / 15m) on 15 Dec 2026, set up like EUR/USD. The fixed drawn lines (EUR/USD 1.10 and 1y low 1.0722, GBP/USD 1y low 1.2815 and Apr-2025 low 1.2708) were removed the same day: Analyst Views (11) now draws the analyst levels with their kill switches, and its 1y high/low refreshes daily.
 
 ### 9. Macro Board (own script, `tradingview/macro-board.pine`)
 - Added 15 Dec 2026 to the weekly pane of macro-set-up layouts (EUR/USD first). Small panel top right: 2y rate gap (base minus quote) and 1-week change, the fair value it implies (daily close regressed on the gap, 120 days) and price's distance from it in sigma, then the linked markets currently moving with or against the pair (5-day changes, 60-day r > 0.35, 20-day r agreeing).
@@ -84,6 +84,14 @@ Original "Forex" layout left untouched as backup. Why futures symbols: real exch
 
 ### 10. Extremes (Alfie's ATR bands, private, `tradingview/third-party/`)
 - Prior closed day / week / month close ± 0.5 and ± 1 ATR(14, EMA). Hidden by default on macro-set-up layouts; weekly pane shows W+M bands, 4H D+W, 1H D.
+
+### 11. Analyst Views (own script, `tradingview/analyst-views.pine`, account "Analyst Views")
+- Added 15 Dec 2026 to every pane of the EUR/USD and GBP/USD layouts. Draws each analyst view (Alfie first, Ozkar later) as a line with its kill switch and expiry, so a view never goes stale silently.
+- The views live in the "views" text box (input), one line per view: `date | level | kill | expiry | Author: note | watch | status`. Kill `<1.0750` / `>1.10` = a daily close through that price ends the view. Expiry runs to 22:00 UTC that day; left blank it is date + 14 days.
+- States: VALID (solid line in the author's colour: Alfie blue, Ozkar orange, dotted red kill line), KILLED (closed through the kill), EXPIRED (past expiry), or the written status (superseded / killed: reason / closed). Inactive views turn dashed grey; "show old views" hides them.
+- Table bottom left (weekly pane only; off on 4H / 1H / 15m): view, level, status + expiry, kill and watch items. Footer reports bad lines.
+- Also draws the 1y high / low from daily data, refreshing itself (replaces the fixed 1y-low lines).
+- Data: git-ignored `inbox/substack/chart-views.json`, kept by the daily Substack debrief (Step 4b of the substack-digest agent). `node scripts/chart-views.mjs EURUSD` renders a pair's text; in a signed-in TradingView tab, `tradingview/tv-sync-views.js` writes it into every Analyst Views instance of the open layout and saves. Changing the input needs no re-add of the indicator.
 
 ## Drawing horizontal liquidity lines
 - Hold **Shift** while drawing a trend line: it locks to 0° / 45° / 90°, so flat is easy. Let go of the mouse before Shift.

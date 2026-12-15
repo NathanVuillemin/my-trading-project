@@ -1,0 +1,177 @@
+//@version=6
+// Analyst Views: draws analyst views as price lines with a live status, so a view never goes stale silently.
+// Each view says when it was given, what kills it and when it expires.
+//   VALID    the view's own conditions still hold
+//   KILLED   a confirmed daily close went through the kill price after the view date
+//   EXPIRED  the expiry date has passed (New York close, 22:00 UTC)
+//   <text>   a manual status set by the daily debrief (an event kill, "superseded")
+// Views are typed into the "Views" box, one per line:
+//   date | level | kill | expiry | note | watch | status
+//   2026-12-11 | 1.10 | <1.0722 | 2026-12-22 | Alfie: euro favoured, fair value | strong PCE 23 Dec |
+// watch: event kill switches price cannot check, separated by "; " (one per row in the table).
+// level "-" = no line (table only). kill "<p" = daily close below p, ">p" = above, "-" = none.
+// Empty expiry = view date + 14 days. Author = text before the first ":" in note.
+// Shows what the analyst said and whether it still holds. Not a signal and not advice.
+indicator("Analyst Views", shorttitle = "Views", overlay = true, max_lines_count = 100, max_labels_count = 100)
+
+const string FMT = "date | level | kill | expiry | note | watch | status"
+string views    = input.text_area("", "Views (one per line)", tooltip = FMT + "\nkill: <price or >price (daily close), - for none. Empty expiry = date + 14 days. Lines starting with # are ignored.", display = display.none)
+bool   showOld  = input.bool(true, "Show killed / expired views in grey", display = display.none)
+bool   showTbl  = input.bool(true, "Show views table", display = display.none)
+bool   showRng  = input.bool(true, "Show live 1-year high / low", display = display.none)
+int    rngLen   = input.int(252, "1-year length (daily bars)", minval = 20, display = display.none)
+string txtIn    = input.string("Tiny", "Text size", options = ["Tiny", "Small", "Normal"], display = display.none)
+
+const int MAXV = 12
+const int DAY  = 86400000
+txtSz = txtIn == "Small" ? size.small : txtIn == "Normal" ? size.normal : size.tiny
+
+// ---------- parsing ----------
+f_skip(string r) =>
+    string s = str.trim(r)
+    s == "" or str.startswith(s, "#")
+
+f_field(array<string> f, int i) =>
+    i < array.size(f) ? str.trim(array.get(f, i)) : ""
+
+f_date(string s) =>
+    int t = na
+    if str.length(s) == 10 and str.substring(s, 4, 5) == "-" and str.substring(s, 7, 8) == "-"
+        float y = str.tonumber(str.substring(s, 0, 4))
+        float m = str.tonumber(str.substring(s, 5, 7))
+        float d = str.tonumber(str.substring(s, 8, 10))
+        if not na(y) and not na(m) and not na(d)
+            t := timestamp("UTC", int(y), int(m), int(d), 0, 0)
+    t
+
+// returns [ok, viewTime, level, killDir (1 above, -1 below, 0 none), killLevel, expiryTime, note, watch, status]
+f_parse(string row) =>
+    array<string> f = str.split(row, "|")
+    int t0 = f_date(f_field(f, 0))
+    string lv = f_field(f, 1)
+    bool noLevel = lv == "" or lv == "-"
+    float lvl = noLevel ? na : str.tonumber(lv)
+    string k = f_field(f, 2)
+    int kDir = 0
+    float kLvl = na
+    bool kBad = false
+    if k != "" and k != "-"
+        string c = str.substring(k, 0, 1)
+        if (c == "<" or c == ">") and str.length(k) > 1
+            kDir := c == ">" ? 1 : -1
+            kLvl := str.tonumber(str.trim(str.substring(k, 1)))
+            kBad := na(kLvl)
+        else
+            kBad := true
+    string ex = f_field(f, 3)
+    int tE0 = f_date(ex)
+    bool exBad = ex != "" and na(tE0)
+    int tE = na(t0) ? na : (na(tE0) ? t0 + 14 * DAY : tE0) + 22 * 3600000
+    bool ok = not na(t0) and (noLevel or not na(lvl)) and not kBad and not exBad
+    [ok, t0, lvl, kDir, kLvl, tE, f_field(f, 4), f_field(f, 5), f_field(f, 6)]
+
+f_bit(int mask, int i) =>
+    math.floor(mask / math.pow(2, i)) % 2 == 1
+
+// ---------- kill checks on confirmed daily closes (daily context, so every close is seen on any timeframe) ----------
+f_mask() =>
+    var int mask = 0
+    if bar_index > 0
+        int vi = 0
+        for r in str.split(views, "\n")
+            if not f_skip(r) and vi < MAXV
+                [ok, t0, lvl, kDir, kLvl, tE, nt, wt, st] = f_parse(r)
+                if ok
+                    if kDir != 0 and not f_bit(mask, vi) and time_close[1] > t0
+                        bool hit = kDir == 1 ? close[1] > kLvl : close[1] < kLvl
+                        if hit
+                            mask += int(math.pow(2, vi))
+                    vi += 1
+    mask
+
+int killMask = request.security(syminfo.tickerid, "D", f_mask(), lookahead = barmerge.lookahead_off)
+
+// ---------- live 1-year range (previous completed day, no repaint) ----------
+float hi1 = request.security(syminfo.tickerid, "D", ta.highest(high, rngLen)[1], lookahead = barmerge.lookahead_on)
+float lo1 = request.security(syminfo.tickerid, "D", ta.lowest(low, rngLen)[1], lookahead = barmerge.lookahead_on)
+bool inWin = time > timenow - 365 * DAY
+plot(showRng and inWin ? hi1 : na, "1y high", color.new(#8b949e, 35), 1, plot.style_stepline, display = display.pane)
+plot(showRng and inWin ? lo1 : na, "1y low", color.new(#8b949e, 35), 1, plot.style_stepline, display = display.pane)
+
+// ---------- drawing ----------
+f_author(string note) =>
+    str.contains(note, ":") ? str.trim(array.get(str.split(note, ":"), 0)) : ""
+
+f_col(string a) =>
+    a == "Alfie" ? #2f81f7 : a == "Ozkar" ? #f0883e : #c9d1d9
+
+f_day(int t) =>
+    str.format_time(t, "dd MMM", "UTC")
+
+f_px(float p) =>
+    str.tostring(p, format.mintick)
+
+const color GREY = #6e7681
+const color BG = #131722
+var array<line>  lns = array.new<line>()
+var array<label> lbs = array.new<label>()
+var table tb = table.new(position.bottom_left, 4, MAXV + 3, bgcolor = color.new(BG, 10), border_color = color.new(#30363d, 0), border_width = 1)
+
+if barstate.islast
+    for l in lns
+        line.delete(l)
+    for b in lbs
+        label.delete(b)
+    array.clear(lns)
+    array.clear(lbs)
+    table.clear(tb, 0, 0, 3, MAXV + 2)
+    if showRng
+        array.push(lbs, label.new(time, hi1, "1y high " + f_px(hi1), xloc = xloc.bar_time, style = label.style_label_lower_right, color = color.new(BG, 100), textcolor = #8b949e, size = txtSz))
+        array.push(lbs, label.new(time, lo1, "1y low " + f_px(lo1), xloc = xloc.bar_time, style = label.style_label_upper_right, color = color.new(BG, 100), textcolor = #8b949e, size = txtSz))
+    if showTbl
+        table.cell(tb, 0, 0, "View", text_color = #8b949e, text_size = txtSz, text_halign = text.align_left)
+        table.cell(tb, 1, 0, "Level", text_color = #8b949e, text_size = txtSz)
+        table.cell(tb, 2, 0, "Status", text_color = #8b949e, text_size = txtSz)
+        table.cell(tb, 3, 0, "Kill / watch", text_color = #8b949e, text_size = txtSz, text_halign = text.align_left)
+    int vi = 0
+    int row = 1
+    int cut = 0
+    string bad = ""
+    int ln = 0
+    for r in str.split(views, "\n")
+        ln += 1
+        if not f_skip(r)
+            [ok, t0, lvl, kDir, kLvl, tE, nt, wt, st] = f_parse(r)
+            if not ok
+                bad += (bad == "" ? "" : ", ") + str.tostring(ln)
+            else if vi >= MAXV
+                cut += 1
+            else
+                bool killed = f_bit(killMask, vi)
+                bool expired = timenow > tE
+                string stat = st != "" ? st : killed ? "KILLED" : expired ? "EXPIRED" : "VALID"
+                bool live = st == "" and not killed and not expired
+                string au = f_author(nt)
+                color c = live ? f_col(au) : GREY
+                string killTxt = kDir == 0 ? "" : "close " + (kDir == 1 ? "> " : "< ") + f_px(kLvl)
+                if not na(lvl) and (live or showOld)
+                    int x1 = math.min(t0, time)
+                    array.push(lns, line.new(x1, lvl, time, lvl, xloc = xloc.bar_time, extend = extend.right, color = c, style = live ? line.style_solid : line.style_dashed, width = live ? 2 : 1))
+                    string txt = nt + " (" + f_day(t0) + ") · " + stat + (live ? " · exp " + f_day(tE) : "")
+                    array.push(lbs, label.new(time, lvl, txt, xloc = xloc.bar_time, style = live ? label.style_label_lower_right : label.style_label_upper_right, color = color.new(BG, 100), textcolor = c, size = txtSz))
+                if live and kDir != 0
+                    array.push(lns, line.new(math.min(t0, time), kLvl, time, kLvl, xloc = xloc.bar_time, extend = extend.right, color = color.new(#f85149, 40), style = line.style_dotted, width = 1))
+                    array.push(lbs, label.new(time, kLvl, "kill: " + killTxt + " (" + au + " " + f_day(t0) + ")", xloc = xloc.bar_time, style = label.style_label_upper_right, color = color.new(BG, 100), textcolor = color.new(#f85149, 20), size = txtSz))
+                if showTbl
+                    color sc = live ? #3fb950 : killed or str.startswith(str.lower(st), "killed") ? #f85149 : st != "" ? #d29922 : GREY
+                    table.cell(tb, 0, row, nt + " (" + f_day(t0) + ")", text_color = c, text_size = txtSz, text_halign = text.align_left)
+                    table.cell(tb, 1, row, na(lvl) ? "-" : f_px(lvl), text_color = c, text_size = txtSz)
+                    table.cell(tb, 2, row, stat + (live ? "\nexp " + f_day(tE) : ""), text_color = sc, text_size = txtSz)
+                    table.cell(tb, 3, row, killTxt + (killTxt != "" and wt != "" ? "\n" : "") + str.replace_all(wt, "; ", "\n"), text_color = #c9d1d9, text_size = txtSz, text_halign = text.align_left)
+                    row += 1
+                vi += 1
+    if showTbl and (cut > 0 or bad != "")
+        string msg = (cut > 0 ? str.tostring(cut) + " views over the limit of " + str.tostring(MAXV) + " not shown. " : "") + (bad != "" ? "Bad line(s): " + bad + ". Format: " + FMT : "")
+        table.cell(tb, 0, row, msg, text_color = #d29922, text_size = txtSz, text_halign = text.align_left)
+    if showTbl and vi == 0 and bad == ""
+        table.cell(tb, 0, 1, "No views loaded", text_color = GREY, text_size = txtSz, text_halign = text.align_left)
