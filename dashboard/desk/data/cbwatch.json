@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-15T05:46:27.554Z",
+ "generatedAt": "2026-12-15T10:22:32.699Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 24
+   "kept": 22
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -140,10 +140,10 @@
    "summary": "Speech by Christopher Kent, Assistant Governor (Financial Markets), at the Reserve Bank of Australia",
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
    "quote": "We also allow for the continuing evolution of the foreign exchange market and growth of the economy.",
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -159,6 +159,45 @@
    "src": "boc_speech",
    "summary": "Financial stability in the age of AI — Governor Tiff Macklem speaks before the Greater Vancouver Board of Trade (14:35 (ET) approx.).",
    "mp": false,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "read": "page"
+  },
+  {
+   "id": "1f7pk2f",
+   "ccy": "CHF",
+   "date": "2026-12-15",
+   "kind": "speech",
+   "title": "Introductory remarks by the Governing Board, Swiss National Bank news conference",
+   "speaker": "Martin Schlegel",
+   "role": "Chairman",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261215-introductory-remarks-governing-board-swiss-national-bank-news-conference",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 1,
+   "dove": 0,
+   "quote": "We are closely monitoring the ongoing development of inflationary pressure, including potential second-round effects, and will not hesitate to adjust our monetary policy if necessary, in order to ensure price stability over the medium term. .",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "faaaf1",
+   "ccy": "EUR",
+   "date": "2026-12-15",
+   "kind": "speech",
+   "title": "The future of money and finance in Europe",
+   "speaker": "Claudia Buch",
+   "role": "Chair of the Supervisory Board of the European Central Bank",
+   "voter": false,
+   "url": "https://www.bis.org/speeches/20261215-future-money-and-finance-europe",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
    "tone": "neutral",
    "hawk": 0,
    "dove": 0,
