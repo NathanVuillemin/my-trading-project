@@ -72,9 +72,18 @@ Original "Forex" layout left untouched as backup. Why futures symbols: real exch
 - Source kept locally in `tradingview/third-party/` (git-ignored: someone else's code, repo is public).
 - Release dates are hard-coded (built 2026-11-17). Alfie's refresh job doesn't run here, so the chart shows a warning after 8 Dec 2026 until the dates are updated.
 - On every chart of all 30 layouts (28 desk pairs + Gold + silver) since 18 Nov 2026, next to HTF Highs.
-- Labels sit 2 bars right of the last candle; if they're cut off, raise the chart's right margin (right-click price scale → Settings → Canvas → Right margin, ~10–15 bars).
+- Labels end at the last candle and run left (v4, 15 Dec 2026), so the price scale no longer clips them.
+- Dates refreshed 15 Dec 2026 to the end of 2027 (Fed, BLS, BEA, Census, ECB). Currency-aware: US releases show only when USD is in the pair; the other currency's central bank / CPI / jobs dates are added pair by pair (EUR done).
+- "Group" input: Central banks / Inflation / Jobs / Growth. Macro-set-up layouts carry one hidden copy per group; switch a group on with its legend eye.
 - 18 Nov 2026: on every pane of all 28 desk-pair layouts (8 majors, every cross), plus Gold and silver. The 13 pairs that had no layout (EURGBP, EURAUD, EURNZD, EURCAD, GBPCAD, AUDNZD, AUDCAD, NZDUSD, NZDCAD, NZDCHF, NZDJPY, CADCHF, CADJPY) were copied from the EUR/JPY layout (D / 1H / 4H / 15m, IC Markets feed, Fractal Structure Break + HTF Highs).
 - Single-pane layouts still: GBP/USD (15m), USD/CAD (1D), GBP/CHF (1H); CHF/JPY has 3 panes.
+
+### 9. Macro Board (own script, `tradingview/macro-board.pine`)
+- Added 15 Dec 2026 to the weekly pane of macro-set-up layouts (EUR/USD first). Small panel top right: 2y rate gap (base minus quote) and 1-week change, the fair value it implies (daily close regressed on the gap, 120 days) and price's distance from it in sigma, then the linked markets currently moving with or against the pair (5-day changes, 60-day r > 0.35, 20-day r agreeing).
+- Draws the fair-value line for the last year; sigma bands and the middle-40% range shading are optional inputs. Replaces the earlier Rate Gap Fair Value and Driver Board panels.
+
+### 10. Extremes (Alfie's ATR bands, private, `tradingview/third-party/`)
+- Prior closed day / week / month close ± 0.5 and ± 1 ATR(14, EMA). Hidden by default on macro-set-up layouts; weekly pane shows W+M bands, 4H D+W, 1H D.
 
 ## Drawing horizontal liquidity lines
 - Hold **Shift** while drawing a trend line: it locks to 0° / 45° / 90°, so flat is easy. Let go of the mouse before Shift.
