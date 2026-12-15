@@ -8,6 +8,8 @@
 // the dollar index takes the gold row (gold read through the dollar).
 // Stock indices: US indices fit on the US 10y real yield, EUR / JPY indices on their home 2y yield; an extra row shows
 // the home currency (DXY, EUR/USD, USD/JPY) and the S&P 500 row is skipped on the S&P itself.
+// Oil and copper: fit on the dollar index (DXY); their own row is skipped, oil adds the US 10y breakeven
+// (inflation expectations, FRED:T10YIE) and copper adds AUD/USD.
 // Optional on the chart: the fair-value line (and sigma bands) for the last N days only.
 // Replaces the separate Rate Gap Fair Value and Driver Board panels. Inputs are kept out of the legend.
 indicator("Macro Board", shorttitle = "Macro", overlay = true)
@@ -39,6 +41,8 @@ sDxy   = input.symbol("TVC:DXY", "Dollar index (gold charts)", group = GD, displ
 sReal  = input.symbol("FRED:DFII10", "US 10y real yield (metals, US indices)", group = GD, display = display.none)
 sEur   = input.symbol("FX:EURUSD", "EUR/USD (euro indices)", group = GD, display = display.none)
 sJpy   = input.symbol("FX:USDJPY", "USD/JPY (Japan indices)", group = GD, display = display.none)
+sBe    = input.symbol("FRED:T10YIE", "US 10y breakeven (oil)", group = GD, display = display.none)
+sAud   = input.symbol("FX:AUDUSD", "AUD/USD (copper)", group = GD, display = display.none)
 
 string GP = "Panel"
 tblPos = input.string("Top right", "Position", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = GP, display = display.none)
@@ -60,16 +64,20 @@ y2(string ccy) =>
 bool   isGold = syminfo.basecurrency == "XAU" or str.startswith(syminfo.ticker, "XAU")
 bool   metal  = isGold or syminfo.basecurrency == "XAG" or str.startswith(syminfo.ticker, "XAG")
 bool   fxMap  = y2(syminfo.basecurrency) != "" and y2(syminfo.currency) != ""
-bool   idx    = not fxMap and not metal and syminfo.type == "index" and y2(syminfo.currency) != ""
+bool   idx    = not fxMap and not metal and syminfo.type == "index" and y2(syminfo.currency) != "" and not str.contains(syminfo.ticker, "DXY") and not str.contains(syminfo.ticker, "VIX")
 bool   usIdx  = idx and syminfo.currency == "USD"
 bool   isSpx  = str.contains(syminfo.ticker, "US500") or str.contains(syminfo.ticker, "SPX") or str.contains(syminfo.ticker, "ES1!")
+string tk     = syminfo.ticker
+bool   isOil  = not fxMap and not metal and not idx and (str.contains(tk, "OIL") or str.contains(tk, "BRENT") or str.contains(tk, "XTI") or str.contains(tk, "XBR") or str.contains(tk, "WTI") or str.startswith(tk, "CL"))
+bool   isCu   = not fxMap and not metal and not idx and (str.contains(tk, "COPPER") or str.startswith(tk, "HG"))
+bool   com    = isOil or isCu
 bool   useReal = metal or usIdx
-bool   mapped = fxMap or metal or idx
-string gapTk  = useReal ? sReal : idx ? y2(syminfo.currency) : fxMap ? y2(syminfo.basecurrency) + "-" + y2(syminfo.currency) : "TVC:US02Y"
-string gapNm  = useReal ? "real yield" : idx ? syminfo.currency + " 2y yield" : "gap"
-string rateLbl = useReal ? "US 10y real yield" : idx ? syminfo.currency + " 2y yield" : "2y gap " + syminfo.basecurrency + "-" + syminfo.currency
-string fxTk   = syminfo.currency == "EUR" ? sEur : syminfo.currency == "JPY" ? sJpy : sDxy
-string fxLbl  = syminfo.currency == "EUR" ? "EUR/USD" : syminfo.currency == "JPY" ? "USD/JPY" : "Dollar (DXY)"
+bool   mapped = fxMap or metal or idx or com
+string gapTk  = com ? sDxy : useReal ? sReal : idx ? y2(syminfo.currency) : fxMap ? y2(syminfo.basecurrency) + "-" + y2(syminfo.currency) : "TVC:US02Y"
+string gapNm  = com ? "dollar" : useReal ? "real yield" : idx ? syminfo.currency + " 2y yield" : "gap"
+string rateLbl = com ? "Dollar index (DXY)" : useReal ? "US 10y real yield" : idx ? syminfo.currency + " 2y yield" : "2y gap " + syminfo.basecurrency + "-" + syminfo.currency
+string fxTk   = isOil ? sBe : isCu ? sAud : syminfo.currency == "EUR" ? sEur : syminfo.currency == "JPY" ? sJpy : sDxy
+string fxLbl  = isOil ? "US 10y breakeven" : isCu ? "AUD/USD" : syminfo.currency == "EUR" ? "EUR/USD" : syminfo.currency == "JPY" ? "USD/JPY" : "Dollar (DXY)"
 
 // ---------- rate gap fit (daily) ----------
 gapD = request.security(gapTk, "D", close, ignore_invalid_symbol = true)
@@ -94,7 +102,7 @@ stats(float d, bool isYield) =>
     float c5 = isYield ? (d - d[5]) * 100 : (d / d[5] - 1) * 100
     [ta.correlation(pr, dr, lenS), ta.correlation(pr, dr, lenL), c5]
 
-[rS0, rL0, c0] = request.security(syminfo.tickerid, "D", stats(dv(gapTk), true))
+[rS0, rL0, c0] = request.security(syminfo.tickerid, "D", stats(dv(gapTk), not com))
 [rS1, rL1, c1] = request.security(syminfo.tickerid, "D", stats(dv(s2), true))
 [rS2, rL2, c2] = request.security(syminfo.tickerid, "D", stats(dv(sOil), false))
 [rS3, rL3, c3] = request.security(syminfo.tickerid, "D", stats(dv(sCu), false))
@@ -102,7 +110,7 @@ stats(float d, bool isYield) =>
 [rS5, rL5, c5] = request.security(syminfo.tickerid, "D", stats(dv(sSpx), false))
 [rS6, rL6, c6] = request.security(syminfo.tickerid, "D", stats(dv(sHy), false))
 [rS7, rL7, c7] = request.security(syminfo.tickerid, "D", stats(dv(sVix), false))
-[rS8, rL8, c8] = request.security(syminfo.tickerid, "D", stats(dv(fxTk), false))
+[rS8, rL8, c8] = request.security(syminfo.tickerid, "D", stats(dv(fxTk), isOil))
 
 // ---------- chart lines, last N days only ----------
 bool inWin = time >= timenow - lineDays * 86400000
@@ -150,9 +158,9 @@ if barstate.islast
     cell(0, 0, syminfo.ticker + "  macro", FG, color.new(#2a2e39, 0))
     table.merge_cells(t, 0, 0, 2, 0)
     cell(0, 1, rateLbl, FG, na)
-    cell(1, 1, useReal or idx ? str.tostring(gapD, "0.00") + "%" : mapped ? str.tostring(gapD * 100, "#") + "bp" : "-", FG, na)
-    cell(2, 1, mapped ? "1w " + str.tostring(gapChg1w * 100, "+#;-#") + "bp" : "", FG, na)
-    cell(0, 2, useReal ? "Real-yield fair value" : idx ? "Yield fair value" : "Gap fair value", FG, na)
+    cell(1, 1, com ? str.tostring(gapD, "0.00") : useReal or idx ? str.tostring(gapD, "0.00") + "%" : mapped ? str.tostring(gapD * 100, "#") + "bp" : "-", FG, na)
+    cell(2, 1, com ? "1w " + str.tostring(gapChg1w, "+0.00;-0.00") : mapped ? "1w " + str.tostring(gapChg1w * 100, "+#;-#") + "bp" : "", FG, na)
+    cell(0, 2, com ? "Dollar fair value" : useReal ? "Real-yield fair value" : idx ? "Yield fair value" : "Gap fair value", FG, na)
     cell(1, 2, mapped ? str.tostring(fv, format.mintick) : "-", FG, na)
     cell(2, 2, mapped ? str.tostring(z, "+0.0;-0.0") + "σ" : "", FG, na)
     string st = not mapped ? "No 2y yields for this pair" : not trusted ? "Price not tracking the " + gapNm + " now (r " + str.tostring(corr, "0.00") + ")" : z >= richZ ? "Price AHEAD of " + gapNm + " (rich), r " + str.tostring(corr, "0.00") : z <= -richZ ? "Price BEHIND " + gapNm + " (cheap), r " + str.tostring(corr, "0.00") : "Price in line with " + gapNm + ", r " + str.tostring(corr, "0.00")
@@ -164,13 +172,23 @@ if barstate.islast
     cell(2, 4, "1w", MUTED, na)
     int r = 5
     int n = 0
-    [u0, o0] = drow(r, useReal ? "10y real yield" : idx ? syminfo.currency + " 2y" : mapped ? "2y gap" : "2y gap (n/a)", rS0, rL0, c0, true)
+    [u0, o0] = drow(r, com ? "DXY" : useReal ? "10y real yield" : idx ? syminfo.currency + " 2y" : mapped ? "2y gap" : "2y gap (n/a)", rS0, rL0, c0, not com)
     r += u0
     [u1, o1] = drow(r, "US 2y", rS1, rL1, c1, true)
     r += u1
-    [u2, o2] = drow(r, "Crude oil", rS2, rL2, c2, false)
+    int u2 = 0
+    int o2 = 0
+    if not isOil
+        [a2, b2] = drow(r, "Crude oil", rS2, rL2, c2, false)
+        u2 := a2
+        o2 := b2
     r += u2
-    [u3, o3] = drow(r, "Copper", rS3, rL3, c3, false)
+    int u3 = 0
+    int o3 = 0
+    if not isCu
+        [a3, b3] = drow(r, "Copper", rS3, rL3, c3, false)
+        u3 := a3
+        o3 := b3
     r += u3
     [u4, o4] = drow(r, isGold ? "Dollar (DXY)" : "Gold", rS4, rL4, c4, false)
     r += u4
@@ -187,12 +205,12 @@ if barstate.islast
     r += u7
     int u8 = 0
     int o8 = 0
-    if idx
-        [a8, b8] = drow(r, fxLbl, rS8, rL8, c8, false)
+    if idx or com
+        [a8, b8] = drow(r, fxLbl, rS8, rL8, c8, isOil)
         u8 := a8
         o8 := b8
     r += u8
-    int tot = 8 + (idx ? 1 : 0) - (isSpx ? 1 : 0)
+    int tot = 8 + (idx or com ? 1 : 0) - (isSpx ? 1 : 0) - (com ? 1 : 0)
     n := o0 + o1 + o2 + o3 + o4 + o5 + o6 + o7 + o8
     cell(0, r, str.tostring(n) + " of " + str.tostring(tot) + " ON · blue = moves with, orange = against", MUTED, na)
     table.merge_cells(t, 0, r, 2, r)
