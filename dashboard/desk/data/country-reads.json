@@ -1,6 +1,6 @@
 {
   "note": "Latest print per economy for inflation, growth and labour, with the previous print and the consensus, read from the TradingView economic calendar by Claude (mcp-tv-get-economic-calendar). The Countries page turns these into the auto read and adds Market Context's labels and bank stance from this week's scorecard. Refresh: ask Claude to \"refresh the country reads\". Series follow Market Context's where a calendar version exists.",
-  "updated": "2026-12-07",
+  "updated": "2026-12-15",
   "currencies": {
     "USD": {
       "inflation": { "series": "PCE price index YoY", "period": "Oct 2026", "released": "2026-11-25", "actual": 3.8, "previous": 3.7, "consensus": 3.8, "also": "Core PCE MoM 0.3% (consensus 0.3%). CPI YoY was 3.7% in September." },
@@ -28,7 +28,7 @@
       "labour": { "series": "Unemployment rate (adjusted)", "period": "Nov 2026", "released": "2026-12-07", "actual": 3.1, "previous": 3.1, "consensus": null }
     },
     "CAD": {
-      "inflation": { "series": "CPI YoY", "period": "Oct 2026", "released": "2026-11-16", "actual": 3.1, "previous": 3.1, "consensus": 3.2 },
+      "inflation": { "series": "CPI YoY", "period": "Nov 2026", "released": "2026-12-14", "actual": 2.4, "previous": 3.1, "consensus": 2.6, "also": "BoC core CPI YoY 1.8% (previous 2.0%). Headline MoM -0.6% against -0.4% expected." },
       "growth": { "series": "GDP QoQ annualised", "period": "Q3 2026", "released": "2026-11-30", "actual": 2.2, "previous": 4.1, "consensus": 1.5 },
       "labour": { "series": "Unemployment rate", "period": "Nov 2026", "released": "2026-12-04", "actual": 6.4, "previous": 6.7, "consensus": 6.6, "also": "Employment +23.9k against +20k expected (previous -4.7k)." }
     },
