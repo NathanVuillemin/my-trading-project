@@ -4,6 +4,8 @@
 //   - the 2-year rate gap (base 2y minus quote 2y), its 1-week change, the fair value the gap implies
 //     (daily close regressed on the gap over a rolling window) and how far price sits from it in sigma;
 //   - which linked markets are moving with the pair right now (5-day changes correlated over 20 and 60 days).
+// Gold and silver (XAU / XAG): the US 10y real yield (FRED:DFII10) takes the place of the rate gap, and on gold
+// the dollar index takes the gold row (gold read through the dollar).
 // Optional on the chart: the fair-value line (and sigma bands) for the last N days only.
 // Replaces the separate Rate Gap Fair Value and Driver Board panels. Inputs are kept out of the legend.
 indicator("Macro Board", shorttitle = "Macro", overlay = true)
@@ -31,6 +33,8 @@ sAu    = input.symbol("TVC:GOLD", "Gold", group = GD, display = display.none)
 sSpx   = input.symbol("SP:SPX", "S&P 500", group = GD, display = display.none)
 sHy    = input.symbol("AMEX:HYG", "High-yield credit (HYG)", group = GD, display = display.none)
 sVix   = input.symbol("TVC:VIX", "VIX", group = GD, display = display.none)
+sDxy   = input.symbol("TVC:DXY", "Dollar index (gold charts)", group = GD, display = display.none)
+sReal  = input.symbol("FRED:DFII10", "US 10y real yield (metals)", group = GD, display = display.none)
 
 string GP = "Panel"
 tblPos = input.string("Top right", "Position", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = GP, display = display.none)
@@ -49,8 +53,12 @@ y2(string ccy) =>
         "CHF" => "TVC:CH02Y"
         => ""
 
-bool   mapped = y2(syminfo.basecurrency) != "" and y2(syminfo.currency) != ""
-string gapTk  = mapped ? y2(syminfo.basecurrency) + "-" + y2(syminfo.currency) : "TVC:US02Y"
+bool   isGold = syminfo.basecurrency == "XAU" or str.startswith(syminfo.ticker, "XAU")
+bool   metal  = isGold or syminfo.basecurrency == "XAG" or str.startswith(syminfo.ticker, "XAG")
+bool   fxMap  = y2(syminfo.basecurrency) != "" and y2(syminfo.currency) != ""
+bool   mapped = fxMap or metal
+string gapTk  = metal ? sReal : fxMap ? y2(syminfo.basecurrency) + "-" + y2(syminfo.currency) : "TVC:US02Y"
+string gapNm  = metal ? "real yield" : "gap"
 
 // ---------- rate gap fit (daily) ----------
 gapD = request.security(gapTk, "D", close, ignore_invalid_symbol = true)
@@ -79,7 +87,7 @@ stats(float d, bool isYield) =>
 [rS1, rL1, c1] = request.security(syminfo.tickerid, "D", stats(dv(s2), true))
 [rS2, rL2, c2] = request.security(syminfo.tickerid, "D", stats(dv(sOil), false))
 [rS3, rL3, c3] = request.security(syminfo.tickerid, "D", stats(dv(sCu), false))
-[rS4, rL4, c4] = request.security(syminfo.tickerid, "D", stats(dv(sAu), false))
+[rS4, rL4, c4] = request.security(syminfo.tickerid, "D", stats(dv(isGold ? sDxy : sAu), false))
 [rS5, rL5, c5] = request.security(syminfo.tickerid, "D", stats(dv(sSpx), false))
 [rS6, rL6, c6] = request.security(syminfo.tickerid, "D", stats(dv(sHy), false))
 [rS7, rL7, c7] = request.security(syminfo.tickerid, "D", stats(dv(sVix), false))
@@ -130,13 +138,13 @@ if barstate.islast
     string pair = syminfo.basecurrency + "-" + syminfo.currency
     cell(0, 0, syminfo.ticker + "  macro", FG, color.new(#2a2e39, 0))
     table.merge_cells(t, 0, 0, 2, 0)
-    cell(0, 1, "2y gap " + pair, FG, na)
-    cell(1, 1, mapped ? str.tostring(gapD * 100, "#") + "bp" : "-", FG, na)
+    cell(0, 1, metal ? "US 10y real yield" : "2y gap " + pair, FG, na)
+    cell(1, 1, metal ? str.tostring(gapD, "0.00") + "%" : mapped ? str.tostring(gapD * 100, "#") + "bp" : "-", FG, na)
     cell(2, 1, mapped ? "1w " + str.tostring(gapChg1w * 100, "+#;-#") + "bp" : "", FG, na)
-    cell(0, 2, "Gap fair value", FG, na)
+    cell(0, 2, metal ? "Real-yield fair value" : "Gap fair value", FG, na)
     cell(1, 2, mapped ? str.tostring(fv, format.mintick) : "-", FG, na)
     cell(2, 2, mapped ? str.tostring(z, "+0.0;-0.0") + "σ" : "", FG, na)
-    string st = not mapped ? "No 2y yields for this pair" : not trusted ? "Gap not driving price now (r " + str.tostring(corr, "0.00") + ")" : z >= richZ ? "Price AHEAD of gap (rich), r " + str.tostring(corr, "0.00") : z <= -richZ ? "Price BEHIND gap (cheap), r " + str.tostring(corr, "0.00") : "Price in line with gap, r " + str.tostring(corr, "0.00")
+    string st = not mapped ? "No 2y yields for this pair" : not trusted ? "Price not tracking the " + gapNm + " now (r " + str.tostring(corr, "0.00") + ")" : z >= richZ ? "Price AHEAD of " + gapNm + " (rich), r " + str.tostring(corr, "0.00") : z <= -richZ ? "Price BEHIND " + gapNm + " (cheap), r " + str.tostring(corr, "0.00") : "Price in line with " + gapNm + ", r " + str.tostring(corr, "0.00")
     color sc = not trusted ? color.new(color.gray, 30) : z >= richZ ? color.new(#d32f2f, 0) : z <= -richZ ? color.new(#388e3c, 0) : color.new(#2962ff, 0)
     cell(0, 3, st, color.white, sc)
     table.merge_cells(t, 0, 3, 2, 3)
@@ -145,7 +153,7 @@ if barstate.islast
     cell(2, 4, "1w", MUTED, na)
     int r = 5
     int n = 0
-    [u0, o0] = drow(r, mapped ? "2y gap" : "2y gap (n/a)", rS0, rL0, c0, true)
+    [u0, o0] = drow(r, metal ? "10y real yield" : mapped ? "2y gap" : "2y gap (n/a)", rS0, rL0, c0, true)
     r += u0
     [u1, o1] = drow(r, "US 2y", rS1, rL1, c1, true)
     r += u1
@@ -153,7 +161,7 @@ if barstate.islast
     r += u2
     [u3, o3] = drow(r, "Copper", rS3, rL3, c3, false)
     r += u3
-    [u4, o4] = drow(r, "Gold", rS4, rL4, c4, false)
+    [u4, o4] = drow(r, isGold ? "Dollar (DXY)" : "Gold", rS4, rL4, c4, false)
     r += u4
     [u5, o5] = drow(r, "S&P 500", rS5, rL5, c5, false)
     r += u5
@@ -168,5 +176,5 @@ if barstate.islast
 // ---------- alerts ----------
 goneRich  = ta.crossover(z, richZ)
 goneCheap = ta.crossunder(z, -richZ)
-alertcondition(trusted and goneRich, "Price ahead of rate gap", "{{ticker}} ran ahead of its 2y rate gap (rich vs fair value)")
-alertcondition(trusted and goneCheap, "Price behind rate gap", "{{ticker}} fell behind its 2y rate gap (cheap vs fair value)")
+alertcondition(trusted and goneRich, "Price ahead of rate gap", "{{ticker}} ran ahead of its rate driver (rich vs fair value)")
+alertcondition(trusted and goneCheap, "Price behind rate gap", "{{ticker}} fell behind its rate driver (cheap vs fair value)")
