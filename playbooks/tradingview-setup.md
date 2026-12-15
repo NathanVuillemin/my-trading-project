@@ -73,10 +73,10 @@ Original "Forex" layout left untouched as backup. Why futures symbols: real exch
 - Release dates are hard-coded (built 2026-11-17). Alfie's refresh job doesn't run here, so the chart shows a warning after 8 Dec 2026 until the dates are updated.
 - On every chart of all 30 layouts (28 desk pairs + Gold + silver) since 18 Nov 2026, next to HTF Highs.
 - Labels end at the last candle and run left (v4, 15 Dec 2026), so the price scale no longer clips them.
-- Dates refreshed 15 Dec 2026 to the end of 2027 (Fed, BLS, BEA, Census, ECB). Currency-aware: US releases show only when USD is in the pair; the other currency's central bank / CPI / jobs dates are added pair by pair (EUR done).
+- Dates refreshed 15 Dec 2026 to the end of 2027 (Fed, BLS, BEA, Census, ECB). Currency-aware: US releases show only when USD is in the pair; the other currency's central bank / CPI / jobs dates are added pair by pair (EUR done; GBP done in v5, 15 Dec 2026: BoE, UK CPI, UK labour market, from BoE MPC 2027 provisional dates and the ONS release calendar).
 - "Group" input: Central banks / Inflation / Jobs / Growth. Macro-set-up layouts carry one hidden copy per group; switch a group on with its legend eye.
 - 18 Nov 2026: on every pane of all 28 desk-pair layouts (8 majors, every cross), plus Gold and silver. The 13 pairs that had no layout (EURGBP, EURAUD, EURNZD, EURCAD, GBPCAD, AUDNZD, AUDCAD, NZDUSD, NZDCAD, NZDCHF, NZDJPY, CADCHF, CADJPY) were copied from the EUR/JPY layout (D / 1H / 4H / 15m, IC Markets feed, Fractal Structure Break + HTF Highs).
-- Single-pane layouts still: GBP/USD (15m), USD/CAD (1D), GBP/CHF (1H); CHF/JPY has 3 panes.
+- Single-pane layouts still: USD/CAD (1D), GBP/CHF (1H); CHF/JPY has 3 panes. GBP/USD became a 2x2 grid (1W / 4H / 1H / 15m) on 15 Dec 2026, set up like EUR/USD, with lines at the 1y low 1.2815 and the Apr-2025 low 1.2708.
 
 ### 9. Macro Board (own script, `tradingview/macro-board.pine`)
 - Added 15 Dec 2026 to the weekly pane of macro-set-up layouts (EUR/USD first). Small panel top right: 2y rate gap (base minus quote) and 1-week change, the fair value it implies (daily close regressed on the gap, 120 days) and price's distance from it in sigma, then the linked markets currently moving with or against the pair (5-day changes, 60-day r > 0.35, 20-day r agreeing).
