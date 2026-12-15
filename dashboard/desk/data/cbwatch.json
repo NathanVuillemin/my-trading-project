@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-14T22:43:18.623Z",
+ "generatedAt": "2026-12-15T05:46:27.554Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 41,
+   "items": 42,
    "kept": 1
   },
   "boj_speech": {
@@ -126,6 +126,46 @@
   }
  },
  "entries": [
+  {
+   "id": "b3s92u",
+   "ccy": "AUD",
+   "date": "2026-12-15",
+   "kind": "speech",
+   "title": "Speech: Managing Australia’s Official Reserve Assets",
+   "speaker": "Christopher Kent",
+   "role": "Assistant Governor (Financial Markets)",
+   "voter": false,
+   "url": "https://www.rba.gov.au/speeches/2026/sp-ag-2026-12-15.html",
+   "src": "rba_speech",
+   "summary": "Speech by Christopher Kent, Assistant Governor (Financial Markets), at the Reserve Bank of Australia",
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "We also allow for the continuing evolution of the foreign exchange market and growth of the economy.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "jsbzf",
+   "ccy": "CAD",
+   "date": "2026-12-15",
+   "kind": "speech",
+   "title": "Financial stability in the age of AI",
+   "speaker": "Tiff Macklem",
+   "role": "Governor",
+   "voter": true,
+   "url": "https://www.bankofcanada.ca/multimedia/speech-greater-vancouver-board-of-trade-2026-12-15/",
+   "src": "boc_speech",
+   "summary": "Financial stability in the age of AI — Governor Tiff Macklem speaks before the Greater Vancouver Board of Trade (14:35 (ET) approx.).",
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": null,
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "clolci",
    "ccy": "USD",
@@ -3161,26 +3201,6 @@
    "voter": true,
    "url": "https://www.bankofcanada.ca/2026/12/speech-tiff-macklem-governor-december-15-2026/",
    "src": "boc_events"
-  },
-  {
-   "ccy": "CAD",
-   "date": "2026-12-15",
-   "time": null,
-   "kind": "speech",
-   "title": "Financial stability in the age of AI",
-   "speaker": "Tiff Macklem",
-   "voter": true,
-   "url": "https://www.bankofcanada.ca/multimedia/speech-greater-vancouver-board-of-trade-2026-12-15/"
-  },
-  {
-   "ccy": "AUD",
-   "date": "2026-12-15",
-   "time": null,
-   "kind": "speech",
-   "title": "Speech: Managing Australia’s Official Reserve Assets",
-   "speaker": "Christopher Kent",
-   "voter": false,
-   "url": "https://www.rba.gov.au/speeches/2026/sp-ag-2026-12-15.html"
   },
   {
    "ccy": "USD",
