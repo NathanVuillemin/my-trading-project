@@ -407,7 +407,7 @@ render.hub = async (main) => {
   const today = ymd(), target = scMonday();
   const since = lastSession(new Date());
   const opt = (name) => loadLive(name, true).catch(() => null);
-  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos, tradesFile, , pricing] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), opt('trades'), loadPrices().catch(() => null), opt('pricing')]);
+  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos, tradesFile, , pricing, bondsCi, bondsTv] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), opt('trades'), loadPrices().catch(() => null), opt('pricing'), opt('bonds'), opt('bonds-tv')]);
   let attrKey = 'wtdPct', moveKey = 'z5d';
   // Unusual moves (Alfie's vol-adjusted ranking): each market's move against its own normal day, biggest first.
   const movesHtml = (k) => {
@@ -490,6 +490,16 @@ render.hub = async (main) => {
   const latestCell = (label, l, digits) => cell(label, l ? `<span class="num">${l.value.toFixed(digits)}</span> ${l.chg1d == null ? '' : pctHtml(l.chg1d)}` : noData, dayText(l?.asOf));
   const bpTone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'muted');
   const rateCell = (label, r) => cell(label, r?.value == null ? noData : `<span class="num">${r.value.toFixed(2)}%</span> ${r.chg21bp == null ? '' : `<span class="num small ${bpTone(r.chg21bp)}">${r.chg21bp > 0 ? '+' : ''}${r.chg21bp}bp 21d</span>`}`, dayText(r?.asOf));
+  // Alfie's four risk-off checks and the credit vs equity test (Bonds & Credit page), one line. No HY number here:
+  // the Stress cell already carries it.
+  const bondsCell = () => {
+    const B = window.BondsLogic;
+    if (!B || (!bondsCi && !bondsTv)) return cell('Risk-off checks', noData, '', 'bonds.html');
+    const m = B.mergeSeries(bondsCi, bondsTv, today), rc = B.riskChecks(m), w = B.creditVsEquity(m).word;
+    const short = { 'stocks down, credit holding: positioning': 'credit holding', 'credit falling with stocks: real break': 'credit breaking with stocks', 'credit not confirming the bounce': 'credit not confirming', 'no signal': 'credit: no signal' }[w] || w;
+    const newest = ['US10Y', 'HYG', 'VIX'].map((k) => m[k]?.asOf).filter(Boolean).sort().at(-1);
+    return cell('Risk-off checks', `<span class="num">${rc.day.score}/${rc.day.of}</span> (5d <span class="num">${rc.week.score}/${rc.week.of}</span>) · ${esc(short)}`, dayText(newest), 'bonds.html');
+  };
   const dailyHtml = () => {
     const link = (id) => corr?.links?.find((l) => l.id === id);
     const nom = corr?.rates?.nominal, vix = corr?.vol?.gauges?.find((g) => g.key === 'vix'), ratio = corr?.vol?.term?.vixOverVix3m;
@@ -506,6 +516,7 @@ render.hub = async (main) => {
       ${latestCell('Gold', link('gold-dxy')?.lastT, 1)}${latestCell('Oil', link('usdcad-wti')?.lastD, 2)}
       ${cell('Priced per bank', !card ? noData : priced.length ? priced.map((r) => `${esc(r.ccy)} <span class="num">${bp(r.priced12m)}</span>${autoTag(r.source)}${r.weekChange === null ? '' : `, wk <span class="num">${bp(r.weekChange)}</span>${autoTag(r.weekSource)}`}`).join(' · ') : 'not filled', priced.length ? pricedDate : '', !priced.length && card ? 'scorecard.html' : 'pricing.html')}
       ${cell('COT', cot.fresh ? 'Latest report in' : pos ? esc(cot.text) : noData, dayText(cot.fresh ? cot.date : pos?.cotDate), cot.fresh ? 'positioning.html' : '')}
+      ${bondsCell()}
       ${cell('Stress', st.word === 'no data yet' ? noData : `${esc(st.word)}${st.ratio ? ` · ratio <span class="num">${st.ratio.value.toFixed(2)}</span>` : ''}${st.hy ? ` · HY <span class="num">${st.hy.value.toFixed(2)}%</span> (${st.hy.chg4w > 0 ? '+' : st.hy.chg4w < 0 ? '−' : ''}${Math.abs(st.hy.chg4w).toFixed(2)}pp 4w)` : ''}`, stDates, 'regime.html')}</div>`;
   };
   const summaryHtml = () => `<div class="tdy">
