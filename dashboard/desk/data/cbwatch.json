@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-15T21:46:22.257Z",
+ "generatedAt": "2026-12-16T01:13:40.328Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -107,12 +107,12 @@
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
    "ok": true,
-   "items": 4
+   "items": 2
   },
   "boc_events": {
    "url": "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
    "ok": true,
-   "items": 5
+   "items": 4
   },
   "boe_events": {
    "url": "https://www.bankofengland.co.uk/rss/events",
@@ -1325,7 +1325,7 @@
    "read": "page"
   },
   {
-   "id": "opn5vu",
+   "id": "w545ax",
    "ccy": "JPY",
    "date": "2026-11-16",
    "kind": "report",
@@ -1333,15 +1333,15 @@
    "speaker": "Policy Board",
    "role": null,
    "voter": true,
-   "url": "https://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
+   "url": "http://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
    "src": "boj",
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 1,
    "quote": "As for the conduct of monetary policy, the Bank will continue to raise the policy interest rate and adjust the degree of monetary accommodation, in response to developments in economic activity and prices as well as financial conditions.",
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -1365,7 +1365,7 @@
    "read": "page"
   },
   {
-   "id": "w545ax",
+   "id": "opn5vu",
    "ccy": "JPY",
    "date": "2026-11-16",
    "kind": "report",
@@ -1373,15 +1373,15 @@
    "speaker": "Policy Board",
    "role": null,
    "voter": true,
-   "url": "http://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
+   "url": "https://www.boj.or.jp/en/mopo/outlook/highlight/ten202610.htm",
    "src": "boj",
    "summary": null,
    "mp": true,
    "tone": "neutral",
-   "toneBy": "words",
    "hawk": 0,
    "dove": 1,
    "quote": "As for the conduct of monetary policy, the Bank will continue to raise the policy interest rate and adjust the degree of monetary accommodation, in response to developments in economic activity and prices as well as financial conditions.",
+   "toneBy": "words",
    "read": "page"
   },
   {
@@ -3206,80 +3206,9 @@
    "dove": 0,
    "quote": "She compares the current episode with recent previous shocks and draws lessons for assessing the extent of second-round effects and the appropriate monetary policy strategy. .",
    "read": "page"
-  },
-  {
-   "id": "1v77ot4",
-   "ccy": "GBP",
-   "date": "2026-05-29",
-   "kind": "speech",
-   "title": "Remaining anchored: Monetary Policy in an unpredictable world",
-   "speaker": "Andrew Bailey",
-   "role": "Governor",
-   "voter": true,
-   "url": "https://www.bankofengland.co.uk/speech/2026/may/andrew-bailey-speech-at-the-reykjavik-2026-economic-conference",
-   "src": "boe_speech",
-   "summary": "Given at the Reykjavík Economic Conference 2026, Iceland",
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 10,
-   "dove": 8,
-   "quote": "With underlying disinflation, building slack in the real economy and a softening labour market, some further easing of monetary policy was on the cards.",
-   "read": "page"
-  },
-  {
-   "id": "hdg87h",
-   "ccy": "JPY",
-   "date": "2026-05-29",
-   "kind": "speech",
-   "title": "\"Stepping into the Future: Shaping the Evolution of Japan's Payment and Settlement Systems\"(Opening Remarks at the 11th Meeting of the Liaison and Coordination Committee on Central Bank Digital Currency)",
-   "speaker": "Kazushige Kamiyama",
-   "role": "Executive Director",
-   "voter": false,
-   "url": "https://www.boj.or.jp/en/about/press/koen_2026/ko260611a.htm",
-   "src": "boj_speech",
-   "summary": "KAMIYAMA Kazushige, Executive Director",
-   "mp": false,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 1,
-   "quote": "This report proposes building a new real-time payment system separate from the existing Zengin Data Telecommunication System (Zengin System), while also flexibly accommodating new technologies such as tokenized deposits, and envisions integration with tokenized current account deposits at the Bank.",
-   "read": "page"
   }
  ],
  "upcoming": [
-  {
-   "ccy": "USD",
-   "date": "2026-12-15",
-   "time": "10:00 a.m.",
-   "kind": "testimony",
-   "title": "Hearing on Oversight of Prudential Regulators",
-   "speaker": "Michelle W. Bowman",
-   "voter": true,
-   "url": "https://www.banking.senate.gov/"
-  },
-  {
-   "ccy": "USD",
-   "date": "2026-12-15",
-   "time": "7:00 a.m.",
-   "kind": "speech",
-   "title": "Opening Remarks (via pre-recorded video)",
-   "speaker": "Michelle W. Bowman",
-   "voter": true,
-   "url": "https://www.federalreserve.gov/newsevents/calendar.htm"
-  },
-  {
-   "ccy": "CAD",
-   "date": "2026-12-15",
-   "time": null,
-   "kind": "speech",
-   "title": "Tiff Macklem, Governor",
-   "speaker": "Tiff Macklem",
-   "voter": true,
-   "url": "https://www.bankofcanada.ca/2026/12/speech-tiff-macklem-governor-december-15-2026/",
-   "src": "boc_events"
-  },
   {
    "ccy": "USD",
    "date": "2026-12-16",
