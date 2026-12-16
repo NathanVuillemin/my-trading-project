@@ -147,6 +147,11 @@
   }
 
   // Per series: CI close history, with TradingView's value appended as today's live point when it is newer.
+  function prevBusinessDay(ymd) {
+    const d = new Date(`${ymd}T12:00:00Z`);
+    do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+    return d.toISOString().slice(0, 10);
+  }
   function mergeSeries(ci, tv, today) {
     const keys = new Set([...Object.keys(ci?.series || {}), ...Object.keys(tv?.quotes || {}), ...Object.keys(tv?.changes || {})]);
     const out = {};
@@ -156,6 +161,10 @@
       const lastCi = cl.length ? cl[cl.length - 1][0] : null;
       const e = { closes: cl, live: null, src: c?.src || null, asOf: c?.asOf || lastCi };
       if (q && q.value != null && (!lastCi || q.date > lastCi)) {
+        // CI a session or more behind (source late or missing a day): TradingView's previous close fills the session
+        // before, so the 1-day move is today's alone and not two days folded into one.
+        const prevDay = prevBusinessDay(q.date);
+        if (q.prevClose != null && lastCi && prevDay > lastCi) cl.push([prevDay, q.prevClose]);
         cl.push([q.date, q.value]);
         e.live = { value: q.value, time: q.time };
         e.src = `tv:${q.symbol}`;
