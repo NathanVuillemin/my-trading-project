@@ -6,7 +6,7 @@ latest prices, not settlements) and publishes what they imply to the desk
 session, which is why this runs as a Claude desktop scheduled task and not in GitHub Actions. The 18:45 Daily desk
 run then deploys it.
 
-Repo: `C:\Users\natha\OneDrive\Desktop\Trading System` (use absolute paths; run commands from this folder).
+Repo: `C:\Users\natha\Projects\Trading System` (use absolute paths; run commands from this folder; never the old OneDrive copy).
 Work on branch `main`. Do not touch any other file than the ones named here. Raw closes stay in
 `data/pricing-raw/` (git-ignored) and are never committed.
 
