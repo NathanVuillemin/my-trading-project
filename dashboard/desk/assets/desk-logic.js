@@ -361,13 +361,24 @@
     const fading = ratio && hy && ratio.value < 0.95 && hy.chg4w <= 0;
     return { ratio, hy, word: spreading ? 'stress spreading' : fading ? 'stress fading' : 'mixed' };
   }
-  // Priced-in 12-month move and week change for each active currency in the scorecard.
-  function pricedRows(scorecard) {
+  // Priced-in 12-month move and week change for each active currency in the scorecard. With the pricing feed
+  // (data/pricing.json), an empty box is prefilled from the futures: source 'auto' with the pricing date; a value
+  // Nathan typed (0 included) is his and always wins (source 'mine').
+  function pricedRows(scorecard, pricing) {
     if (!isObj(scorecard) || !Array.isArray(scorecard.active)) return [];
     const cur = isObj(scorecard.currencies) ? scorecard.currencies : {};
     return scorecard.active.filter((c) => typeof c === 'string').map((ccy) => {
       const c = cur[ccy];
-      return { ccy, priced12m: isObj(c) ? num(c.priced12m) : null, weekChange: isObj(c) ? num(c.weekChange) : null };
+      const own = { priced12m: isObj(c) ? num(c.priced12m) : null, weekChange: isObj(c) ? num(c.weekChange) : null };
+      if (!isObj(pricing)) return { ccy, ...own };
+      const p = pricing.currencies?.[ccy], autoM12 = num(p?.priced?.m12), autoW1 = num(p?.change?.w1);
+      return {
+        ccy,
+        priced12m: own.priced12m ?? autoM12, weekChange: own.weekChange ?? autoW1,
+        source: own.priced12m != null ? 'mine' : autoM12 != null ? 'auto' : null,
+        weekSource: own.weekChange != null ? 'mine' : autoW1 != null ? 'auto' : null,
+        asOf: p?.asOf ?? null,
+      };
     });
   }
 
@@ -442,6 +453,58 @@
     };
   }
 
+  // ---------- market pricing (data/pricing.json, data/fed-dots.json) ----------
+  // Weekdays after `a` up to and including `b`.
+  function businessDaysBetween(a, b) {
+    let n = 0;
+    for (let d = addDays(a, 1); d <= b; d = addDays(d, 1)) { const w = new Date(d + 'T12:00:00Z').getUTCDay(); if (w !== 0 && w !== 6) n++; }
+    return n;
+  }
+  const pricingStale = (asOf, today) => !asOf || businessDaysBetween(asOf, today) > 2;
+  const bpText = (n) => (n == null ? null : `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n)}bp`);
+  // The parts of one rail line: next-meeting odds (only where the futures allow it), 12-month pricing, week change.
+  function pricingRail(cur, today) {
+    if (!isObj(cur)) return null;
+    const next = cur.oddsAvailable ? (cur.meetings || []).find((m) => m.date >= today) : null;
+    return {
+      odds: next ? `${MONTHS[Number(next.date.slice(5, 7)) - 1]} ${next.label}` : null,
+      m12: bpText(num(cur.priced?.m12)),
+      qualifier: cur.rough ? 'rough' : cur.kind === 'quarterly' ? 'qtrly' : null,
+      wk: bpText(num(cur.change?.w1)),
+      asOf: cur.asOf ?? null,
+      stale: pricingStale(cur.asOf, today),
+    };
+  }
+  // Pricing of currency a minus currency b at each horizon (bp); null where either side has none.
+  function pricingPairDiff(a, b) {
+    const d = (k) => { const x = num(a?.priced?.[k]), y = num(b?.priced?.[k]); return x == null || y == null ? null : x - y; };
+    return { m3: d('m3'), m6: d('m6'), m12: d('m12') };
+  }
+  // Market rate on a date read off a pricing path (linear between points); null outside the path.
+  function pathAt(path, date) {
+    const t = (x) => new Date(x + 'T12:00:00Z').getTime(), p = (path || []).filter((x) => num(x.rate) != null);
+    for (let i = 0; i < p.length; i++) {
+      if (p[i].date === date) return p[i].rate;
+      if (i && p[i - 1].date < date && p[i].date > date) return p[i - 1].rate + (p[i].rate - p[i - 1].rate) * ((t(date) - t(p[i - 1].date)) / (t(p[i].date) - t(p[i - 1].date)));
+    }
+    return null;
+  }
+  // Market minus the Fed's dots median at each year-end (bp). The dots are the rate after the year's last meeting, so
+  // where the priced meetings reach past the year, use the post-meeting rate of its last one (today's rate when none
+  // is left); beyond them, the futures path at mid-December.
+  function dotsGap(sep, usdCur) {
+    const out = {}, ms = (usdCur?.meetings || []).filter((m) => num(m.post) != null);
+    for (const y of sep?.years || []) {
+      if (!/^\d{4}$/.test(y) || num(sep.median?.[y]) == null) continue;
+      const end = `${y}-12-31`, inYear = ms.filter((m) => m.date <= end);
+      const r = ms.some((m) => m.date > end) ? (inYear.length ? inYear.at(-1).post : num(usdCur?.anchor?.rate)) : pathAt(usdCur?.path, `${y}-12-15`);
+      if (r == null) continue;
+      const g = (r - sep.median[y]) * 100;
+      out[y] = Math.sign(g) * Math.round(Math.abs(Number(g.toFixed(6))));
+    }
+    return out;
+  }
+
   const DeskLogic = {
     CB_TONE_SIGN, CB_WEIGHT, cbTone, cbWindow, cbNetTone, cbShift, cbTrail, cbLatest, cbDecision, nextMeeting, printSurprise,
     CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_DIR, BIAS_GAP,
@@ -449,6 +512,7 @@
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
     addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, viewBeforeWeek, ksCurrency,
+    businessDaysBetween, pricingStale, pricingRail, pricingPairDiff, pathAt, dotsGap,
     actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;

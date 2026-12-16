@@ -145,6 +145,11 @@ jobs:
         continue-on-error: true
         run: node scripts/desk-cbwatch.mjs
 
+      - name: Fed dot plot for the desk (newest SEP, FRED cross-check)
+        id: dots
+        continue-on-error: true
+        run: node scripts/desk-dots.mjs
+
       - name: Build dashboard
         run: node scripts/build-dashboard.mjs
 
@@ -170,6 +175,7 @@ jobs:
             echo "| drivers | ${{ steps.drivers.outcome }} |"
             echo "| holdings | ${{ steps.holdings.outcome }} |"
             echo "| cbwatch | ${{ steps.cbwatch.outcome }} |"
+            echo "| fed-dots | ${{ steps.dots.outcome }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # A step succeeding does not mean its data is usable. Feeds degrade without failing —

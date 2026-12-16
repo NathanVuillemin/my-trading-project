@@ -1,0 +1,158 @@
+{
+ "note": "Fed dot plot: every FOMC participant's projected year-end federal funds rate (Figure 2 of the Summary of Economic Projections, counts per level), medians, and the SEP inflation, unemployment and GDP medians. Newest SEP first. Written by scripts/desk-dots.mjs (nightly CI); the medians are checked against FRED FEDTARMD / FEDTARMDLR and any disagreement is listed in problems.",
+ "retrievedAt": "2026-12-16T09:27:18.751Z",
+ "problems": [],
+ "seps": [
+  {
+   "date": "2026-12-09",
+   "url": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm",
+   "years": [
+    "2026",
+    "2027",
+    "2028",
+    "2029",
+    "Longer run"
+   ],
+   "dots": {
+    "2026": [
+     {
+      "rate": 4.125,
+      "n": 18
+     }
+    ],
+    "2027": [
+     {
+      "rate": 4.875,
+      "n": 8
+     },
+     {
+      "rate": 4.625,
+      "n": 9
+     },
+     {
+      "rate": 3.625,
+      "n": 1
+     }
+    ],
+    "2028": [
+     {
+      "rate": 4.875,
+      "n": 1
+     },
+     {
+      "rate": 4.625,
+      "n": 3
+     },
+     {
+      "rate": 4.375,
+      "n": 2
+     },
+     {
+      "rate": 4.125,
+      "n": 5
+     },
+     {
+      "rate": 3.875,
+      "n": 5
+     },
+     {
+      "rate": 3.625,
+      "n": 1
+     }
+    ],
+    "2029": [
+     {
+      "rate": 4.125,
+      "n": 2
+     },
+     {
+      "rate": 3.875,
+      "n": 6
+     },
+     {
+      "rate": 3.625,
+      "n": 4
+     },
+     {
+      "rate": 3.375,
+      "n": 3
+     },
+     {
+      "rate": 3.125,
+      "n": 2
+     }
+    ],
+    "Longer run": [
+     {
+      "rate": 4,
+      "n": 1
+     },
+     {
+      "rate": 3.875,
+      "n": 2
+     },
+     {
+      "rate": 3.625,
+      "n": 3
+     },
+     {
+      "rate": 3.5,
+      "n": 3
+     },
+     {
+      "rate": 3.375,
+      "n": 3
+     },
+     {
+      "rate": 3.25,
+      "n": 2
+     },
+     {
+      "rate": 3.125,
+      "n": 1
+     },
+     {
+      "rate": 3,
+      "n": 3
+     }
+    ]
+   },
+   "median": {
+    "2026": 4.125,
+    "2027": 4.625,
+    "2028": 4.125,
+    "2029": 3.625,
+    "Longer run": 3.4375
+   },
+   "projections": {
+    "gdp": {
+     "2026": 2.9,
+     "2027": 2.5,
+     "2028": 2.2,
+     "2029": 2.3,
+     "Longer run": 2.2
+    },
+    "unemployment": {
+     "2026": 4.1,
+     "2027": 4.2,
+     "2028": 4.2,
+     "2029": 4.2,
+     "Longer run": 4.2
+    },
+    "pce": {
+     "2026": 3.7,
+     "2027": 2.4,
+     "2028": 2.2,
+     "2029": 2,
+     "Longer run": 2
+    },
+    "corePce": {
+     "2026": 3.3,
+     "2027": 2.7,
+     "2028": 2.3,
+     "2029": 2
+    }
+   }
+  }
+ ]
+}

@@ -295,3 +295,16 @@ describe('schedules and regional Fed', () => {
     assert.ok(es.every((e) => e.speaker === 'Lorie K. Logan' && e.voter === true));
   });
 });
+
+// Market pricing needs every bank's meeting dates over the futures horizon (meeting odds are computed against them).
+describe('cb-banks.json calendar', () => {
+  const banks = JSON.parse(readFileSync(new URL('../../dashboard/desk/data/cb-banks.json', import.meta.url), 'utf8')).banks;
+  test('every bank has 2027 meetings through October', () => {
+    for (const ccy of ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD']) {
+      const y27 = (banks[ccy]?.meetings || []).filter((d) => d.startsWith('2027-')).sort();
+      const lastMin = ccy === 'CHF' ? '2027-09-01' : '2027-10-01';
+      assert.ok(y27.length >= 4, `${ccy}: ${y27.length} meetings in 2027`);
+      assert.ok(y27.at(-1) >= lastMin, `${ccy}: last 2027 meeting ${y27.at(-1)}`);
+    }
+  });
+});

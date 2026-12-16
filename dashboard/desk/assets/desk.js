@@ -21,6 +21,7 @@ const PAGES = [
   { id: 'holdings', href: 'holdings.html', label: 'Holdings', section: 'markets' },
   { id: 'countries', href: 'countries.html', label: 'Countries', section: 'markets' },
   { id: 'cbwatch', href: 'cbwatch.html', label: 'Central Banks', section: 'markets' },
+  { id: 'pricing', href: 'pricing.html', label: 'Rates Pricing', section: 'markets' },
   { id: 'scorecard', href: 'scorecard.html', label: 'Scorecard', section: 'book' },
   { id: 'bias', href: 'bias.html', label: 'Bias', section: 'book' },
   { id: 'trades', href: 'trades.html', label: 'Trades', section: 'book' },
@@ -281,6 +282,8 @@ const tone = (n) => (n > 0 ? 'bull' : n < 0 ? 'bear' : 'flat');
 const scoreChip = (n, big = false) => `<span class="score ${tone(n)}${big ? ' big' : ''}">${sign(n)}</span>`;
 const TRIG_TONE = { fired: 'bear', near: 'warn', armed: 'flat' };
 const trigPill = (s) => `<span class="pill ${TRIG_TONE[s] || 'flat'}">${esc(s)}</span>`;
+// '16 Dec': the date on pricing lines (retrieval date always visible).
+const shortDay = (iso) => (iso ? new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 const fmtDate = (iso) => new Date(iso + (iso.length === 10 ? 'T12:00:00Z' : '')).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
 // ---------- shell ----------
@@ -401,7 +404,7 @@ render.hub = async (main) => {
   const today = ymd(), target = scMonday();
   const since = lastSession(new Date());
   const opt = (name) => loadLive(name, true).catch(() => null);
-  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos, tradesFile] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), opt('trades'), loadPrices().catch(() => null)]);
+  const [index, ks, lv, news, drv, biasFile, checklist, corr, reads, pos, tradesFile, , pricing] = await Promise.all([loadLive('scorecard-index', true), loadLive('killswitches', true), loadLive('levels', true), opt('news'), opt('drivers'), opt('biases'), opt('bias-checklist'), opt('correlations'), opt('country-reads'), opt('positioning'), opt('trades'), loadPrices().catch(() => null), opt('pricing')]);
   let attrKey = 'wtdPct', moveKey = 'z5d';
   // Unusual moves (Alfie's vol-adjusted ranking): each market's move against its own normal day, biggest first.
   const movesHtml = (k) => {
@@ -487,15 +490,18 @@ render.hub = async (main) => {
   const dailyHtml = () => {
     const link = (id) => corr?.links?.find((l) => l.id === id);
     const nom = corr?.rates?.nominal, vix = corr?.vol?.gauges?.find((g) => g.key === 'vix'), ratio = corr?.vol?.term?.vixOverVix3m;
-    const priced = pricedRows(card).filter((r) => r.priced12m !== null), bp = (n) => `${n > 0 ? '+' : ''}${n}bp`;
+    const priced = pricedRows(card, pricing).filter((r) => r.priced12m !== null), bp = (n) => `${n > 0 ? '+' : ''}${n}bp`;
+    const autoTag = (src) => (src === 'auto' ? ' <span class="auto-tag" title="From rate futures (Rates pricing), not typed">auto</span>' : '');
+    const autoDay = priced.find((r) => r.source === 'auto' || r.weekSource === 'auto')?.asOf;
     const scDate = card ? (card.updated ? dayText(card.updated) : `week of ${dayText(card.monday)}`) : '';
+    const pricedDate = [priced.some((r) => r.source === 'mine') ? scDate : '', autoDay ? `auto ${esc(shortDay(autoDay))}` : ''].filter(Boolean).join(' · ');
     const cot = cotLine(pos, today), st = stressRead(corr, drv);
     const stDates = st.ratio?.asOf && st.hy?.asOf && dayOf(st.ratio.asOf) !== dayOf(st.hy.asOf) ? `ratio ${dayText(st.ratio.asOf)} · HY ${dayText(st.hy.asOf)}` : dayText(st.ratio?.asOf || st.hy?.asOf);
     return `<div class="tdy-cells">${latestCell('DXY', link('dxy-us2y')?.lastT, 2)}${rateCell('US 2Y', nom?.y2)}${rateCell('US 10Y', nom?.y10)}
       ${cell('VIX', vix?.value == null ? noData : `<span class="num">${vix.value.toFixed(2)}</span>`, dayText(vix?.asOf))}
       ${cell('VIX/VIX3M', ratio?.value == null ? noData : `<span class="num">${ratio.value.toFixed(2)}</span>`, dayText(ratio?.asOf))}
       ${latestCell('Gold', link('gold-dxy')?.lastT, 1)}${latestCell('Oil', link('usdcad-wti')?.lastD, 2)}
-      ${cell('Priced per bank', !card ? noData : priced.length ? priced.map((r) => `${esc(r.ccy)} <span class="num">${bp(r.priced12m)}</span>${r.weekChange === null ? '' : `, wk <span class="num">${bp(r.weekChange)}</span>`}`).join(' · ') : 'not filled', priced.length ? scDate : '', !priced.length && card ? 'scorecard.html' : '')}
+      ${cell('Priced per bank', !card ? noData : priced.length ? priced.map((r) => `${esc(r.ccy)} <span class="num">${bp(r.priced12m)}</span>${autoTag(r.source)}${r.weekChange === null ? '' : `, wk <span class="num">${bp(r.weekChange)}</span>${autoTag(r.weekSource)}`}`).join(' · ') : 'not filled', priced.length ? pricedDate : '', !priced.length && card ? 'scorecard.html' : 'pricing.html')}
       ${cell('COT', cot.fresh ? 'Latest report in' : pos ? esc(cot.text) : noData, dayText(cot.fresh ? cot.date : pos?.cotDate), cot.fresh ? 'positioning.html' : '')}
       ${cell('Stress', st.word === 'no data yet' ? noData : `${esc(st.word)}${st.ratio ? ` · ratio <span class="num">${st.ratio.value.toFixed(2)}</span>` : ''}${st.hy ? ` · HY <span class="num">${st.hy.value.toFixed(2)}%</span> (${st.hy.chg4w > 0 ? '+' : st.hy.chg4w < 0 ? '−' : ''}${Math.abs(st.hy.chg4w).toFixed(2)}pp 4w)` : ''}`, stDates, 'regime.html')}</div>`;
   };
@@ -660,8 +666,8 @@ render.scorecard = async (main) => {
   index.weeks = index.weeks || [];
   // The week is the hash (#2026-11-30); with no hash ?week= (links from other pages); with neither, this week or the newest.
   const monday = scorecardWeek({ hash: hashItem(), asked: new URLSearchParams(location.search).get('week') || '', today: ymd(), weeks: index.weeks });
-  const [pos, drv, views, biasesData, book] = await Promise.all([loadLive('positioning', true).catch(() => null), loadLive('drivers', true).catch(() => null), loadViews(),
-    loadLive('biases', true).catch(() => null), loadBook(), loadPrices()]);
+  const [pos, drv, views, biasesData, book, , pricing] = await Promise.all([loadLive('positioning', true).catch(() => null), loadLive('drivers', true).catch(() => null), loadViews(),
+    loadLive('biases', true).catch(() => null), loadBook(), loadPrices(), loadLive('pricing', true).catch(() => null)]);
   const PC = pos?.currencies || {}, biases = biasesData?.biases || [];
   // Only weeks listed in the index have a file; a new week starts blank without asking for one.
   const inIndex = index.weeks.some((w) => w.monday === monday), loaded = inIndex ? await loadLive(`scorecard-${monday}`, true) : null;
@@ -678,6 +684,11 @@ render.scorecard = async (main) => {
   const same = (list) => list.map((v) => [v, v]);
   const pick = (label, f, list, cur, cls = '') => `<label class="${cls}">${label}<select data-f="${f}">${opts(list, cur)}</select></label>`;
   const num = (label, f, cur, attrs = 'step="any"') => `<label>${label}<input type="number" ${attrs} data-f="${f}" value="${cur == null ? '' : esc(cur)}"></label>`;
+  // Priced boxes: when empty, the futures value shows as a placeholder tagged auto with its date. Untouched, it
+  // saves as empty (null): only a number Nathan types is stored as his.
+  const autoNum = (label, f, cur, auto, asOf) => (cur != null || auto == null ? num(label, f, cur)
+    : `<label>${label} <span class="auto-tag" title="From rate futures (Rates pricing). Type a number to use your own.">auto · ${esc(shortDay(asOf))}</span><input type="number" step="any" data-f="${f}" value="" placeholder="${esc(auto)}"></label>`);
+  const pc = (code) => pricing?.currencies?.[code];
   const scoreHtml = (code) => { const s = scScore(card.currencies[code]); return s == null ? '<span class="pill flat">no call</span>' : scoreChip(s); };
 
   // Confirmed pairs follow the scores: a pair whose two sides no longer differ drops out.
@@ -792,7 +803,7 @@ render.scorecard = async (main) => {
         ${pick('Unemployment level', 'labour.level', same(SC_LEVELS), r.labour.level)}${pick('Unemployment direction', 'labour.dir', same(SC_DIRS), r.labour.dir)}
         ${pick('Bank leans', 'lean', same(SC_LEANS), r.lean)}${num(r.rank1m == null && liveRank(code) != null ? '1-month move rank (live, 1 = strongest)' : '1-month move rank (1 = strongest)', 'rank1m', r.rank1m ?? liveRank(code), 'min="1" max="8" step="1" title="From the desk\'s own live prices unless you type another; stored when you save"')}
         <div class="full">${viewBlock(code)}</div>
-        ${num('Priced 12m (bp)', 'priced12m', r.priced12m)}${num("Week's change (bp)", 'weekChange', r.weekChange)}
+        ${autoNum('Priced 12m (bp)', 'priced12m', r.priced12m, pc(code)?.priced?.m12, pc(code)?.asOf)}${autoNum("Week's change (bp)", 'weekChange', r.weekChange, pc(code)?.change?.w1, pc(code)?.asOf)}
         ${pick('My call', 'call', Object.entries(SC_CALLS), r.call, 'wide')}
         <label class="check"><input type="checkbox" data-f="strong" ${r.strong ? 'checked' : ''}> Strong</label>
         <label class="check"><input type="checkbox" data-f="crowded" ${r.crowded ? 'checked' : ''}> COT crowded my way</label>
@@ -3551,6 +3562,119 @@ render.review = async (main) => {
     `<p class="small faint">A call counts as right when price moved more than 0.05% its way over the week. This grades direction only, not entries or exits. My own verdict per call and the monthly review come next.</p>`;
 };
 
+// ---------- rates pricing page (data/pricing.json, pricing-history.json, fed-dots.json) ----------
+// What rate futures price for each bank, the Fed's dot plot against the market, next-meeting odds, how pricing moved,
+// and one currency's pricing against another's. Every block shows the date of its data. Not a signal.
+const PX_MS = (d) => Date.parse(`${d.slice(0, 10)}T12:00:00Z`);
+// A small SVG line chart. series: [{ pts: [{ d, v }], cls, dash, hollow }]; x in dates, y in the units given.
+function pxChart(series, { w = 260, h = 90, x0, x1, y0, y1, ref = null, fmt = (v) => v.toFixed(2), label = '' } = {}) {
+  const pad = { l: 34, r: 6, t: 6, b: 14 };
+  const X = (d) => pad.l + ((PX_MS(d) - PX_MS(x0)) / Math.max(1, PX_MS(x1) - PX_MS(x0))) * (w - pad.l - pad.r);
+  const Y = (v) => pad.t + (1 - (v - y0) / Math.max(1e-9, y1 - y0)) * (h - pad.t - pad.b);
+  const refLine = ref == null ? '' : `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(ref).toFixed(1)}" y2="${Y(ref).toFixed(1)}" class="px-ref"/>`;
+  const lines = series.map((s) => {
+    const pts = s.pts.filter((p) => p.v != null && p.d >= x0 && p.d <= x1);
+    if (!pts.length) return '';
+    const poly = pts.length > 1 ? `<polyline points="${pts.map((p) => `${X(p.d).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ')}" class="px-line ${s.cls || ''}" ${s.dash ? 'stroke-dasharray="4 3"' : ''}/>` : '';
+    const dots = s.dots ? pts.map((p) => `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.4" class="px-dot ${s.cls || ''} ${p.hollow ? 'hollow' : ''}"><title>${esc(p.d)}: ${esc(fmt(p.v))}${p.hollow ? ' (rebuilt)' : ''}</title></circle>`).join('') : '';
+    return poly + dots;
+  }).join('');
+  const yTicks = [y0, y1].map((v) => `<text x="${pad.l - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" class="px-t">${esc(fmt(v))}</text>`).join('');
+  const xTicks = [x0, x1].map((d, i) => `<text x="${i ? w - pad.r : pad.l}" y="${h - 2}" text-anchor="${i ? 'end' : 'start'}" class="px-t">${esc(shortDay(d))} ${d.slice(2, 4)}</text>`).join('');
+  return `<svg class="px-chart" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(label)}">${refLine}${lines}${yTicks}${xTicks}</svg>`;
+}
+const pxRange = (vals, padBy = 0.1) => { const v = vals.filter((x) => x != null); const lo = Math.min(...v), hi = Math.max(...v), p = Math.max((hi - lo) * padBy, 0.05); return [lo - p, hi + p]; };
+
+// The Fed dot plot against the futures path: one bubble per rate level per year-end (size = number of officials),
+// the median marked, the market path as a line, today's rate dashed. Longer run in its own column.
+function dotsChart(sep, usd, today) {
+  if (!sep) return '<div class="empty small">No dot plot yet (data/fed-dots.json).</div>';
+  const years = sep.years.filter((y) => /^\d{4}$/.test(y)), w = 720, h = 280, pad = { l: 44, r: 110, t: 12, b: 22 };
+  const x0 = today, x1 = `${years.at(-1)}-12-31`;
+  const all = [...Object.values(sep.dots).flat().map((x) => x.rate), ...(usd?.path || []).map((p) => p.rate), usd?.anchor?.rate];
+  const [y0, y1] = pxRange(all, 0.06);
+  const X = (d) => pad.l + ((PX_MS(d) - PX_MS(x0)) / (PX_MS(x1) - PX_MS(x0))) * (w - pad.l - pad.r), xLR = w - 40;
+  const Y = (v) => pad.t + (1 - (v - y0) / (y1 - y0)) * (h - pad.t - pad.b);
+  const bubbles = (y, cx) => (sep.dots[y] || []).map((b) => `<circle cx="${cx.toFixed(1)}" cy="${Y(b.rate).toFixed(1)}" r="${(3 + Math.sqrt(b.n) * 2.2).toFixed(1)}" class="px-bub"><title>${b.n} official${b.n === 1 ? '' : 's'} at ${b.rate.toFixed(3)}% (end ${esc(y)})</title></circle>`).join('')
+    + (sep.median[y] != null ? `<line x1="${(cx - 12).toFixed(1)}" x2="${(cx + 12).toFixed(1)}" y1="${Y(sep.median[y]).toFixed(1)}" y2="${Y(sep.median[y]).toFixed(1)}" class="px-med"><title>Median ${sep.median[y]}%</title></line>` : '');
+  const cols = years.map((y) => bubbles(y, X(`${y}-12-15`)) + `<text x="${X(`${y}-12-15`).toFixed(1)}" y="${h - 6}" text-anchor="middle" class="px-t">end ${y}</text>`).join('')
+    + (sep.dots['Longer run'] ? bubbles('Longer run', xLR) + `<text x="${xLR}" y="${h - 6}" text-anchor="middle" class="px-t">longer run</text>` : '');
+  const pts = (usd?.path || []).filter((p) => p.date >= x0 && p.date <= x1);
+  const line = pts.length > 1 ? `<polyline points="${[{ date: today, rate: usd.anchor.rate }, ...pts].map((p) => `${X(p.date).toFixed(1)},${Y(p.rate).toFixed(1)}`).join(' ')}" class="px-line mkt"/>` : '';
+  const ref = usd?.anchor ? `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(usd.anchor.rate).toFixed(1)}" y2="${Y(usd.anchor.rate).toFixed(1)}" class="px-ref"/><text x="${w - pad.r - 2}" y="${(Y(usd.anchor.rate) - 4).toFixed(1)}" text-anchor="end" class="px-t">today ${usd.anchor.rate.toFixed(2)}%</text>` : '';
+  const ticks = [y0, (y0 + y1) / 2, y1].map((v) => `<text x="${pad.l - 6}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" class="px-t">${v.toFixed(2)}%</text>`).join('');
+  return `<svg class="px-chart px-dots" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Fed dot plot of ${esc(sep.date)} against the futures path">${ref}${cols}${line}${ticks}</svg>
+    <div class="px-legend small"><span><i class="px-k bub"></i>Fed officials (size = how many)</span><span><i class="px-k med"></i>median</span><span><i class="px-k mkt"></i>market path (futures)</span><span><i class="px-k ref"></i>rate today</span></div>`;
+}
+
+render.pricing = async (main) => {
+  const opt = (n) => loadLive(n, true).catch(() => null);
+  const [pricing, hist, dots] = await Promise.all([opt('pricing'), opt('pricing-history'), opt('fed-dots')]);
+  const today = ymd(), P = pricing?.currencies || {}, sep = dots?.seps?.[0] || null, rows = hist?.rows || [];
+  const newest = Object.values(P).map((c) => c.asOf).filter(Boolean).sort().at(-1);
+  const bp = (n) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n}bp`);
+  const dateStrip = `<div class="px-dates small">Futures closes: <b>${esc(newest ? fmtDate(newest) : 'none yet')}</b> (each card shows its own) · Fed dots: <b>SEP ${esc(sep ? fmtDate(sep.date) : '—')}</b>, fetched ${esc(dots?.retrievedAt ? fmtDate(dots.retrievedAt.slice(0, 10)) : '—')}${dots?.problems?.length ? ` · <span class="warn-t">${esc(dots.problems.join('; '))}</span>` : ''}</div>`;
+
+  // Fed vs market
+  const gap = dotsGap(sep, P.USD);
+  const gapHtml = Object.keys(gap).length ? `<div class="px-gaps">${Object.entries(gap).map(([y, g]) => `<span class="px-gap ${g < 0 ? 'bear' : g > 0 ? 'bull' : 'flat'}">end ${esc(y)}: market <b class="num">${Math.abs(g)}bp</b> ${g < 0 ? 'below' : g > 0 ? 'above' : 'at'} the Fed's median</span>`).join('')}</div>` : '';
+  const projRows = sep ? [['pce', 'PCE inflation'], ['corePce', 'Core PCE'], ['unemployment', 'Unemployment'], ['gdp', 'GDP growth']].map(([k, l]) => `<tr><td>${l}</td>${sep.years.map((y) => `<td class="num">${sep.projections?.[k]?.[y] ?? '—'}</td>`).join('')}</tr>`).join('') : '';
+  const projHtml = sep ? `<div class="px-scroll"><table class="px-proj small"><thead><tr><th>Fed median projections</th>${sep.years.map((y) => `<th>${esc(y)}</th>`).join('')}</tr></thead><tbody><tr><td>Fed funds rate</td>${sep.years.map((y) => `<td class="num">${sep.median[y] ?? '—'}</td>`).join('')}</tr>${projRows}</tbody></table></div>` : '';
+  const drift = (dots?.seps || []).length > 1 ? `<div class="small muted">Median drift: ${dots.seps.slice().reverse().map((s) => `SEP ${esc(shortDay(s.date))} ${s.date.slice(0, 4)}: ${s.median[String(Number(s.date.slice(0, 4)) + 1)] ?? '—'} next year, ${s.median['Longer run'] ?? '—'} longer run`).join(' → ')}</div>` : '';
+  const fedPanel = panel('Fed dot plot vs market', `${dotsChart(sep, P.USD, today)}${gapHtml}${projHtml}${drift}
+    <p class="small faint">The dots are each FOMC participant's view of the right rate at each year-end, from the Summary of Economic Projections (four times a year). The line is what 30-day Fed funds and SOFR futures price today. The gap is the one the podcasts talk about: one side has to move.</p>`, null, 'px-fed', sep ? [sep.date, P.USD?.asOf].filter(Boolean) : null);
+
+  // Small multiples: one card per currency, same y-scale per row of four.
+  const card = (c, y0, y1) => {
+    const cur = P[c];
+    if (!cur || !cur.asOf) return `<div class="px-card" id="${c}"><div class="px-card-h"><span class="ccy">${c}</span></div><div class="empty small">${esc(cur?.problem || 'No pricing yet.')}</div></div>`;
+    const r = pricingRail(cur, today), x1 = addDays(today, 400);
+    const pts = [{ d: today, v: cur.anchor?.rate }, ...(cur.path || []).map((p) => ({ d: p.date, v: p.rate }))];
+    const trend = rows.filter((x) => x.ccy === c).slice(-60);
+    const trendSvg = trend.length > 1 ? pxChart([{ pts: trend.map((x) => ({ d: x.date, v: x.m12, hollow: x.rebuilt })), cls: 'trend', dots: true }], { w: 260, h: 46, x0: trend[0].date, x1: trend.at(-1).date, y0: Math.min(...trend.map((x) => x.m12)) - 2, y1: Math.max(...trend.map((x) => x.m12)) + 2, fmt: (v) => `${Math.round(v)}bp`, label: `${c} 12-month pricing, last ${trend.length} days` }) : '<div class="small faint">Trend builds daily (needs 2+ days).</div>';
+    return `<div class="px-card ${location.hash.slice(1) === c ? 'on' : ''}" id="${c}">
+      <div class="px-card-h"><span class="ccy">${c}</span>${r.stale ? '<span class="rail-stale">STALE</span>' : ''}<span class="grow"></span><span class="small muted">${esc(shortDay(cur.asOf))}</span></div>
+      ${cur.kind === 'yield' ? `<div class="small">1Y yield <span class="num">${cur.yield?.rate ?? '—'}%</span> vs policy <span class="num">${cur.anchor?.rate}%</span></div>` : pxChart([{ pts, cls: 'mkt', dots: true }], { x0: today, x1, y0, y1, ref: cur.anchor?.rate, label: `${c} implied policy path` })}
+      <div class="px-nums"><span>3m <b class="num">${bp(cur.priced?.m3)}</b></span><span>6m <b class="num">${bp(cur.priced?.m6)}</b></span><span>12m <b class="num">${cur.rough ? '~' : ''}${bp(cur.priced?.m12)}</b></span><span>wk <b class="num">${bp(cur.change?.w1)}</b></span></div>
+      ${r.odds ? `<div class="small">Next: <b>${esc(r.odds)}</b></div>` : `<div class="small faint">${cur.rough ? 'Rough: no NZ rate futures; 1-year yield minus the OCR.' : 'Quarterly futures: a path, no meeting odds.'}</div>`}
+      <div class="px-trend"><div class="small muted">12m pricing, last ${trend.length} day${trend.length === 1 ? '' : 's'}</div>${trendSvg}</div>
+      <div class="small faint">${esc(cur.instrument || '')} · from ${esc(cur.anchor?.source || '')} ${cur.anchor?.rate ?? ''}%${cur.anchor?.fallback ? ` · <span class="warn-t">${esc(cur.anchor.fallback)}</span>` : ''}${cur.problem ? ` · <span class="warn-t">${esc(cur.problem)}</span>` : ''}</div>
+    </div>`;
+  };
+  // Each card on its own level but the same height in bp across all eight, so slopes compare.
+  const own = (c) => [P[c]?.anchor?.rate, ...(P[c]?.path || []).map((p) => p.rate)].filter((v) => v != null);
+  const span = Math.max(0.5, ...CCYS.map((c) => { const v = own(c); return v.length ? Math.max(...v) - Math.min(...v) : 0; })) * 1.2;
+  const grid = CCYS.map((c) => { const v = own(c), mid = v.length ? (Math.max(...v) + Math.min(...v)) / 2 : 0; return card(c, mid - span / 2, mid + span / 2); }).join('');
+  const pathsPanel = panel('What each bank has priced', `<div class="px-grid">${grid}</div><p class="small faint">Line: implied policy rate from rate futures (100 minus price), starting at today's overnight rate (dashed). Every card spans the same number of bp, so slopes compare. Dots on the trend: hollow = rebuilt from past closes.</p>`, null, '', newest ? [newest] : null);
+
+  // Next-meeting odds
+  const oddsRows = CCYS.filter((c) => P[c]?.oddsAvailable).map((c) => {
+    const ms = (P[c].meetings || []).filter((m) => m.date >= today).slice(0, 3);
+    return `<tr><td><span class="ccy">${c}</span></td>${ms.map((m) => `<td><div>${esc(fmtDate(m.date))}</div><b>${esc(m.label)}</b> <span class="small muted">→ ${m.post.toFixed(2)}%</span></td>`).join('')}<td class="small muted">${esc(shortDay(P[c].asOf))}</td></tr>`;
+  }).join('');
+  const oddsPanel = panel('Next meetings: what is priced', oddsRows ? `<div class="px-scroll"><table class="px-odds"><thead><tr><th></th><th>Next</th><th>Then</th><th>Then</th><th>Closes</th></tr></thead><tbody>${oddsRows}</tbody></table></div>
+    <p class="small faint">Odds of a 25bp move from monthly or meeting-dated futures. CAD and CHF trade only 3-month futures, NZD none: no odds for them.</p>` : '<div class="empty small">No meeting odds yet.</div>', null, '', newest ? [newest] : null);
+
+  // Pair view
+  const pairPanel = panel('One bank against another', `<div class="px-pair-pick"><select data-px="a">${CCYS.map((c) => `<option ${c === 'GBP' ? 'selected' : ''}>${c}</option>`).join('')}</select> minus <select data-px="b">${CCYS.map((c) => `<option ${c === 'USD' ? 'selected' : ''}>${c}</option>`).join('')}</select></div><div data-px-out></div>
+    <p class="small faint">A pair moves when what is priced for one bank changes against the other. Lines: each bank's priced move from today's rate, in bp.</p>`, null);
+
+  main.innerHTML = head('Rates pricing', 'What the market has priced for each central bank, from rate futures, and the Fed\'s own projections (dot plot) against it. Context for my read, not a signal.', '<a class="small" href="https://rateprobability.com" target="_blank" rel="noopener">RateProbability ↗</a>')
+    + dateStrip + fedPanel + oddsPanel + pathsPanel + pairPanel;
+
+  const drawPair = () => {
+    const a = $('[data-px="a"]', main).value, b = $('[data-px="b"]', main).value, d = pricingPairDiff(P[a], P[b]);
+    const rel = (c) => [{ d: today, v: 0 }, ...(P[c]?.path || []).map((p) => ({ d: p.date, v: Math.round((p.rate - P[c].anchor.rate) * 100) }))];
+    const sa = rel(a), sb = rel(b), [y0, y1] = pxRange([...sa, ...sb].map((p) => p.v), 0.15);
+    $('[data-px-out]', main).innerHTML = `<div class="px-nums"><span>${a}−${b} 3m <b class="num">${bp(d.m3)}</b></span><span>6m <b class="num">${bp(d.m6)}</b></span><span>12m <b class="num">${bp(d.m12)}</b></span><span class="small muted">${esc(shortDay(P[a]?.asOf))} / ${esc(shortDay(P[b]?.asOf))}</span></div>
+      ${pxChart([{ pts: sa, cls: 'mkt' }, { pts: sb, cls: 'alt', dash: true }], { w: 520, h: 140, x0: today, x1: addDays(today, 400), y0, y1, ref: 0, fmt: (v) => `${Math.round(v)}bp`, label: `${a} and ${b} priced moves` })}
+      <div class="px-legend small"><span><i class="px-k mkt"></i>${a}</span><span><i class="px-k alt"></i>${b}</span></div>`;
+  };
+  main.addEventListener('change', (ev) => { if (ev.target.closest('[data-px]')) drawPair(); });
+  drawPair();
+  const on = location.hash.slice(1); if (CCYS.includes(on)) document.getElementById(on)?.scrollIntoView({ block: 'center' });
+};
+
 // ---------- central bank watch + bias rail ----------
 // What each bank says, from data/cbwatch.json (scripts/desk-cbwatch.mjs, daily in CI): statements, minutes, pressers,
 // speeches, with a tone DRAFT (word count, or Claude on request). Nathan's own tone per entry is saved apart in
@@ -3561,10 +3685,10 @@ const CB_KIND = { statement: 'decision', minutes: 'minutes', presser: 'presser',
 const CB_BY = { me: 'mine', claude: 'Claude draft', words: 'word-count draft' };
 async function loadCb() {
   const opt = (n) => loadLive(n, true).catch(() => null);
-  const [watch, mine, banks, reads, index] = await Promise.all([opt('cbwatch'), opt('cb-tones'), opt('cb-banks'), opt('country-reads'), opt('scorecard-index')]);
+  const [watch, mine, banks, reads, index, pricing] = await Promise.all([opt('cbwatch'), opt('cb-tones'), opt('cb-banks'), opt('country-reads'), opt('scorecard-index'), opt('pricing')]);
   const monday = index?.weeks?.[0]?.monday;
   const card = monday ? await opt(`scorecard-${monday}`) : null;
-  return { watch, tones: mine?.tones || {}, banks: banks?.banks || {}, reads, card };
+  return { watch, tones: mine?.tones || {}, banks: banks?.banks || {}, reads, card, pricing };
 }
 const cbToneWord = (s) => (s == null ? 'no read' : s >= 0.34 ? 'hawkish' : s <= -0.34 ? 'dovish' : 'neutral');
 // Tone gauge: a half dial from dovish (left, red) to hawkish (right, green); the needle is the weighted net tone.
@@ -3612,6 +3736,18 @@ function cbPrintChips(reads, ccy) {
   }).join('');
 }
 
+// One rail line of market pricing per currency (data/pricing.json): next-meeting odds where the futures allow it,
+// 12-month pricing, week change, and always the date of the closes. STALE when over 2 business days old.
+function pricingLine(pricing, ccy, today) {
+  if (!pricing) return '<div class="rail-l3 small faint">Pricing not loaded</div>';
+  const cur = pricing.currencies?.[ccy], p = pricingRail(cur, today);
+  if (!p || (!p.m12 && !p.odds)) return `<div class="rail-l3 small faint">No pricing${cur?.problem ? ` (${esc(cur.problem)})` : ''}</div>`;
+  const m12 = p.m12 ? `12m ${p.qualifier === 'rough' ? '~' : ''}<span class="num">${esc(p.m12)}</span>${p.qualifier ? ` (${p.qualifier})` : ''}` : '';
+  const parts = [p.odds && esc(p.odds), m12, p.wk && `wk <span class="num">${esc(p.wk)}</span>`].filter(Boolean).join(' · ');
+  const tip = `Rate futures: ${cur.instrument || ''}. Closes of ${cur.asOf}${cur.anchor?.fallback ? `. Anchor: ${cur.anchor.fallback}` : ''}${cur.problem ? `. ${cur.problem}` : ''}`;
+  return `<a class="rail-l3 small rail-px" href="pricing.html#${ccy}" title="${esc(tip)}">${p.stale ? '<span class="rail-stale">STALE</span> ' : ''}${parts} · <span class="rail-px-d">${esc(shortDay(p.asOf))}</span></a>`;
+}
+
 // ----- the rail: a glass column on the right, collapsible, remembered per page -----
 const RAIL_OPEN_BY_DEFAULT = ['hub', 'bias'];
 const railKey = (page) => `desk.rail.${page}`;
@@ -3643,6 +3779,7 @@ async function rail(page) {
         <span class="small ${CB_TONE_CLS[cbToneWord(net.score)]}-t" title="Net tone of the last 30 days, policy-setters, decisions weigh more${shift.label ? `; ${shift.label} against the 60 days before` : ''}">${cbToneWord(net.score)}${shift.label ? ` <span class="warn-t">${shift.label === 'turning hawkish' ? '↑' : '↓'}</span>` : ''}</span></div>
       ${dec ? `<div class="rail-l3 small" title="Last decision (${esc(dec.date)}), Claude's read of the statement">${cbFactsHtml(dec.facts)}</div>` : ''}
       ${r ? `<div class="rail-l3 small" title="Market Context, scorecard week">${dec ? '' : `<span class="num">${esc(r.policy || '—')}</span> · `}${esc(r.priced || '')}${r.spreadBp != null ? ` · 2Y <span class="num">${r.spreadBp > 0 ? '+' : ''}${r.spreadBp}bp</span>` : ''}</div>` : ''}
+      ${pricingLine(d.pricing, c, today)}
       <div class="rail-l4">${cbPrintChips(d.reads, c)}</div>
       ${last ? `<a class="rail-q" href="${esc(last.url)}" target="_blank" rel="noopener" title="${esc(last.title)}"><span class="pill ${CB_TONE_CLS[lt.tone] || 'flat'}">${esc(lt.tone || '?')}</span> ${cbLine(last)} <span class="faint">— ${esc(last.speaker || bank?.short || '')}, ${esc(fmtDate(last.date))}</span></a>` : ''}
     </div>`;
@@ -3650,7 +3787,7 @@ async function rail(page) {
   const dates = [d.watch?.generatedAt, d.reads?.updated, d.card?.updated].filter(Boolean);
   el.querySelector('.rail-body').innerHTML = `<div class="rail-head"><b>Bias rail</b><a href="cbwatch.html">Central Bank Watch →</a><button type="button" class="link-btn" data-rail="toggle" title="Hide the rail">✕</button></div>
     ${d.watch ? '' : '<div class="small warn-t" style="padding:6px 10px">No central-bank feed yet (data/cbwatch.json).</div>'}${rows}
-    <div class="rail-foot small faint">Gauge and dots: tone of what each bank said (drafts until I tag them; filled = votes, square = decision). Pill, rate and pricing: Market Context, scorecard week. Chips: latest print vs previous (arrow) and consensus.${dates.length ? ` ${asOfStamp(...dates)}` : ''}</div>`;
+    <div class="rail-foot small faint">Gauge and dots: tone of what each bank said (drafts until I tag them; filled = votes, square = decision). Pill, rate and pricing: Market Context, scorecard week. Futures line: implied by rate futures via TradingView, date per line (Rates pricing). Chips: latest print vs previous (arrow) and consensus.${dates.length ? ` ${asOfStamp(...dates)}` : ''}</div>`;
 }
 
 render.cbwatch = async (main) => {

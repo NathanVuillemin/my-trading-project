@@ -1,5 +1,5 @@
 {
-  "note": "The eight central banks the Central Bank Watch follows: who sets policy, who votes, and the policy-meeting calendar (decision days). Written by hand. Members checked on 2026-12-08 against the banks' own pages (Fed FOMC page, ECB Governing Council page, BoE MPC page, BoJ Policy Board page); BoC, RBA, RBNZ and SNB pages block scripts, so for those the collector reads the speaker's role instead (Governor or Deputy Governor = sets policy, Assistant Governor = staff). Meeting days: December 2026 from the TradingView economic calendar; 2027 from the Fed, ECB, BoE and BoJ calendars. Refresh: ask Claude to \"refresh the central bank calendar\" (TradingView calendar, about 31 days ahead) and once a year for the new rosters and schedules.",
+  "note": "The eight central banks the Central Bank Watch follows: who sets policy, who votes, and the policy-meeting calendar (decision days). Written by hand. Members checked on 2026-12-08 against the banks' own pages (Fed FOMC page, ECB Governing Council page, BoE MPC page, BoJ Policy Board page); BoC, RBA, RBNZ and SNB pages block scripts, so for those the collector reads the speaker's role instead (Governor or Deputy Governor = sets policy, Assistant Governor = staff). Meeting days: December 2026 from the TradingView economic calendar; 2027 from the Fed, ECB, BoE and BoJ calendars. 2027 schedules added 2026-12-16 for the pricing feed: Fed from its FOMC calendar page (revised 12 Nov 2026: Oct 26-27 is a strategy meeting with no decision, last decision 17 Nov, next 26 Jan 2028); BoE MPC dates for 2027 (Feb to Jul on the Bank's page, Sep/Nov/Dec from calendars citing it); BoC 2027 schedule (published Jul 2026); RBA 2027 board dates (calendars, RBA site blocks scripts); RBNZ OCR dates to Feb 2028; SNB 2027 assessments. Refresh: ask Claude to \"refresh the central bank calendar\" (TradingView calendar, about 31 days ahead) and once a year for the new rosters and schedules.",
   "updated": "2026-12-08",
   "banks": {
     "USD": {
@@ -27,7 +27,7 @@
         { "name": "Alberto G. Musalem", "role": "St. Louis Fed", "checked": false },
         { "name": "Jeffrey R. Schmid", "role": "Kansas City Fed", "checked": false }
       ],
-      "meetings": ["2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-10-27"],
+      "meetings": ["2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17", "2028-01-26"],
       "links": { "speeches": "https://www.federalreserve.gov/newsevents/speeches.htm", "calendar": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }
     },
     "EUR": {
@@ -79,7 +79,7 @@
         { "name": "Catherine L Mann", "role": "External member" },
         { "name": "Alan Taylor", "role": "External member" }
       ],
-      "meetings": ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29"],
+      "meetings": ["2026-12-17", "2027-02-04", "2027-03-18", "2027-04-29", "2027-06-17", "2027-07-29", "2027-09-16", "2027-11-04", "2027-12-16"],
       "links": { "speeches": "https://www.bankofengland.co.uk/news/speeches", "calendar": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates" }
     },
     "JPY": {
@@ -104,7 +104,7 @@
       "votes": "Decides by consensus, no vote published. The Governor and the Deputy Governors sit on it.",
       "roleRule": "governor",
       "members": [{ "name": "Tiff Macklem", "role": "Governor", "checked": false }],
-      "meetings": ["2026-12-09"],
+      "meetings": ["2026-12-09", "2027-01-27", "2027-03-03", "2027-04-28", "2027-06-02", "2027-07-21", "2027-09-08", "2027-10-27", "2027-12-08"],
       "links": { "speeches": "https://www.bankofcanada.ca/press/speeches/", "calendar": "https://www.bankofcanada.ca/press/upcoming-events/" }
     },
     "AUD": {
@@ -112,7 +112,7 @@
       "votes": "Board votes; the unattributed split is published. The Governor and Deputy Governor sit on it; Assistant Governors do not.",
       "roleRule": "governor",
       "members": [{ "name": "Michele Bullock", "role": "Governor", "checked": false }, { "name": "Andrew Hauser", "role": "Deputy Governor", "checked": false }],
-      "meetings": ["2026-12-08"],
+      "meetings": ["2026-12-08", "2027-02-09", "2027-03-23", "2027-05-04", "2027-06-22", "2027-08-10", "2027-09-28", "2027-11-02", "2027-12-14"],
       "links": { "speeches": "https://www.rba.gov.au/speeches/", "calendar": "https://www.rba.gov.au/schedules-events/" }
     },
     "NZD": {
@@ -120,7 +120,7 @@
       "votes": "Committee decides by consensus or vote; the record names no one. The Governor and Deputy Governor sit on it.",
       "roleRule": "governor",
       "members": [{ "name": "Anna Breman", "role": "Governor", "checked": false }],
-      "meetings": ["2026-12-09"],
+      "meetings": ["2026-12-09", "2027-02-10", "2027-03-17", "2027-05-05", "2027-06-16", "2027-08-04", "2027-09-15", "2027-10-27", "2027-12-08"],
       "links": { "speeches": "https://www.rbnz.govt.nz/news-and-events", "calendar": "https://www.rbnz.govt.nz/monetary-policy/about-monetary-policy/monetary-policy-decision-dates" }
     },
     "CHF": {
@@ -131,7 +131,7 @@
         { "name": "Antoine Martin", "role": "Vice Chairman", "checked": false },
         { "name": "Petra Tschudin", "role": "Member", "checked": false }
       ],
-      "meetings": ["2026-12-10"],
+      "meetings": ["2026-12-10", "2027-03-18", "2027-06-24", "2027-09-23", "2027-12-16"],
       "links": { "speeches": "https://www.snb.ch/en/news-publications/speeches", "calendar": "https://www.snb.ch/en/news-publications/calendar" }
     }
   }
