@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-16T12:46:27.707Z",
+ "generatedAt": "2026-12-16T15:59:39.263Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -65,7 +65,7 @@
   "snb_mopo": {
    "url": "https://www.snb.ch/public/rss/en/mopo",
    "ok": true,
-   "items": 16,
+   "items": 17,
    "kept": 9
   },
   "boc_policy": {
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 22
+   "kept": 20
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -112,7 +112,7 @@
   "boc_events": {
    "url": "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
    "ok": true,
-   "items": 4
+   "items": 5
   },
   "boe_events": {
    "url": "https://www.bankofengland.co.uk/rss/events",
@@ -126,6 +126,26 @@
   }
  },
  "entries": [
+  {
+   "id": "us16cz",
+   "ccy": "USD",
+   "date": "2026-12-16",
+   "kind": "speech",
+   "title": "Cross Currents in the U.S. Economy and Outlook for Monetary Policy",
+   "speaker": "Michelle W. Bowman",
+   "role": "Vice Chair for Supervision",
+   "voter": true,
+   "url": "https://www.federalreserve.gov/newsevents/speech/bowman20261216a.htm",
+   "src": "fed_speech",
+   "summary": "Speech At \"Balancing Innovation with Ideals and Integrity: Evolution and Revolution with Lessons from Legacies\" Yale CEO Summit hosted by the Chief Executive Leadership Institute, Yale School of Management, New York, New York",
+   "mp": true,
+   "tone": "hawkish",
+   "hawk": 4,
+   "dove": 0,
+   "quote": "Update on the Most Recent FOMC Meeting Beginning with the decision at last week's FOMC meeting, the Committee voted to raise the target range for the federal funds rate by 1/4 percentage point, bringing it to 4 to 4-1/4 percent, which I supported.",
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "b3s92u",
    "ccy": "AUD",
