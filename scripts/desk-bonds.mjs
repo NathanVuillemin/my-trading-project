@@ -25,7 +25,7 @@ const r4 = (x) => Math.round(x * 1e4) / 1e4;
 
 // ---------- free sources ----------
 const LONG = new Set(['US10Y', 'US2Y', 'REAL10Y', 'BE10Y', 'HY', 'CCC', 'BBB', 'IG']);   // 300 closes (1y percentile, borrowing rate)
-const YAHOO = { HYG: ['HYG'], JNK: ['JNK'], LQD: ['LQD'], BKLN: ['BKLN'], IEF: ['IEF'], VIX: ['^VIX'], ES: ['ES=F', '^GSPC'] };
+const YAHOO = { HYG: ['HYG'], JNK: ['JNK'], LQD: ['LQD'], BKLN: ['BKLN'], IEF: ['IEF'], VIX: ['^VIX'], ES: ['^GSPC'] };   // ES key = S&P 500 cash index on both sides: continuous futures roll and jump
 const FRED = { US2Y: 'DGS2', US10Y: 'DGS10', REAL10Y: 'DFII10', BE10Y: 'T10YIE', HY: 'BAMLH0A0HYM2', CCC: 'BAMLH0A3HYC', BBB: 'BAMLC0A4CBBB', IG: 'BAMLC0A0CM' };
 const CB = { DE10Y: ['EUR', '10Y'], GB10Y: ['GBP', '10Y'], JP10Y: ['JPY', '10Y'], JP30Y: ['JPY', '30Y'], CA10Y: ['CAD', '10Y'], AU10Y: ['AUD', '10Y'],
   DE2Y: ['EUR', '2Y'], GB2Y: ['GBP', '2Y'], JP2Y: ['JPY', '2Y'], CA2Y: ['CAD', '2Y'], AU2Y: ['AUD', '2Y'] };
@@ -66,8 +66,54 @@ async function main() {
   console.log(`bonds.json: ${Object.keys(out.series).length} series${out.errors.length ? `; errors: ${out.errors.join('; ')}` : ''}`);
 }
 
-// ---------- TradingView mode (Task 4) ----------
-async function tvMode() { throw new Error('--tv not implemented yet'); }
+// ---------- TradingView mode ----------
+// Symbols the local task asks TradingView for, one mcp-tv-get-symbol-data-batch call (columns close, change_abs,
+// update_mode) saved as quotes.json. TV_ONLY also get mcp-tv-get-ohlcv summary calls (count 6 and 22) saved as
+// <KEY>-5.json and <KEY>-21.json: their 5-day and 1-month changes, since no free source has their history.
+export const TV_SYMBOLS = {
+  HYG: 'AMEX:HYG', JNK: 'AMEX:JNK', LQD: 'AMEX:LQD', BKLN: 'AMEX:BKLN', IEF: 'NASDAQ:IEF', VIX: 'CBOE:VIX', ES: 'SP:SPX',
+  US2Y: 'TVC:US02Y', US10Y: 'TVC:US10Y',
+  DE10Y: 'TVC:DE10Y', GB10Y: 'TVC:GB10Y', JP10Y: 'TVC:JP10Y', JP30Y: 'TVC:JP30Y', CA10Y: 'TVC:CA10Y', AU10Y: 'TVC:AU10Y',
+  NZ10Y: 'TVC:NZ10Y', CH10Y: 'TVC:CH10Y', FR10Y: 'TVC:FR10Y', IT10Y: 'TVC:IT10Y',
+  DE2Y: 'TVC:DE02Y', GB2Y: 'TVC:GB02Y', JP2Y: 'TVC:JP02Y', CA2Y: 'TVC:CA02Y', AU2Y: 'TVC:AU02Y',
+};
+export const TV_ONLY = ['FR10Y', 'IT10Y', 'NZ10Y', 'CH10Y'];
+const readJson = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null);
+const r1 = (x) => Math.round(x * 10) / 10;
+const r2 = (x) => Math.round(x * 100) / 100;
+
+export function parseTv(dir, prev, now = new Date()) {
+  const time = now.toISOString(), date = time.slice(0, 10);
+  const data = readJson(join(dir, 'quotes.json'))?.data || {}, quotes = {}, missing = [];
+  for (const [k, sym] of Object.entries(TV_SYMBOLS)) {
+    const q = data[sym];
+    if (!q || q.close == null || !Number.isFinite(q.close)) { missing.push(k); continue; }
+    quotes[k] = { value: r4(q.close), prevClose: r4(q.close - (q.change_abs || 0)), date, time, symbol: sym, mode: q.update_mode || null };
+  }
+  const changes = {};
+  for (const k of TV_ONLY) {
+    const s5 = readJson(join(dir, `${k}-5.json`))?.summary, s21 = readJson(join(dir, `${k}-21.json`))?.summary;
+    if (!s5 && !s21) continue;
+    const last = (s21 || s5).last_t;
+    // net_change = last close minus the first bar's open: about the change over 5 / 21 sessions.
+    changes[k] = { c5: s5 ? r2(s5.net_change * 100) : null, c21: s21 ? r2(s21.net_change * 100) : null, asOf: last ? new Date(last * 1000).toISOString().slice(0, 10) : date };
+  }
+  const roll = (series, a, b) => {
+    const kept = (series || []).filter(([d]) => d !== date);
+    if (quotes[a] && quotes[b]) kept.push([date, r1((quotes[a].value - quotes[b].value) * 100)]);
+    return kept.slice(-260);
+  };
+  const derived = { ITDE: roll(prev?.derived?.ITDE, 'IT10Y', 'DE10Y'), FRDE: roll(prev?.derived?.FRDE, 'FR10Y', 'DE10Y') };
+  return { asOf: time, quotes, changes, derived, missing };
+}
+
+async function tvMode(dir) {
+  const file = join(DATA, 'bonds-tv.json');
+  const out = parseTv(dir, readJson(file));
+  if (!Object.keys(out.quotes).length) throw new Error(`no TradingView quotes in ${dir}`);
+  writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
+  console.log(`bonds-tv.json: ${Object.keys(out.quotes).length} quotes${out.missing.length ? `; missing: ${out.missing.join(', ')}` : ''}`);
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => { console.error(e); process.exit(1); });
