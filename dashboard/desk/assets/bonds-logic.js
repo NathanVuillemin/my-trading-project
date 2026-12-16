@@ -72,9 +72,10 @@
   function check(key, s, unit, dir, span, extra) {
     const typ = typicalMove(s, unit);
     const mv = span === 1 ? dayMove(s, unit)?.value ?? null : changeOver(s, span, unit);
-    if (typ == null || mv == null) return { key, pass: null, value: mv, typical: typ == null ? null : rnd(typ) };
+    const to = s?.length ? s[s.length - 1][0] : null;
+    if (typ == null || mv == null) return { key, pass: null, value: mv, typical: typ == null ? null : rnd(typ), to };
     const thr = typ * Math.sqrt(span), pass = dir * mv > 0 && dir * mv >= thr && (extra ? extra() : true);
-    return { key, pass, value: mv, typical: rnd(thr) };
+    return { key, pass, value: mv, typical: rnd(thr), to };
   }
   function scoreOf(items) {
     const known = items.filter((i) => i.pass !== null), score = known.filter((i) => i.pass).length;

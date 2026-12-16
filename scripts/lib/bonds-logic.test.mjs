@@ -72,6 +72,13 @@ describe('risk-off checks', () => {
     assert.equal(r.day.verdict, 'genuine risk-off');
     assert.deepEqual(r.day.items.map((i) => i.key), ['treasuries', 'curve', 'vix', 'credit']);
   });
+  test('each check carries the date of its last point, so mixed dates can be shown', () => {
+    const m = base(); m.HYG = ent(m.HYG.closes.slice(0, -1)); m.IEF = ent(m.IEF.closes.slice(0, -1));
+    const r = riskChecks(m), y10 = r.day.items.find((i) => i.key === 'treasuries'), cr = r.day.items.find((i) => i.key === 'credit');
+    assert.equal(y10.to, m.US10Y.closes.at(-1)[0]);
+    assert.equal(cr.to, m.HYG.closes.at(-1)[0]);
+    assert.notEqual(cr.to, y10.to);
+  });
   test('a series with too little history counts as no data, not a fail', () => {
     const m = base(); m.VIX = ent(mk(20, 1, 10, [3]));
     const r = riskChecks(m);

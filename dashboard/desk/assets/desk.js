@@ -16,6 +16,7 @@ const SECTIONS = [
 const PAGES = [
   { id: 'hub', href: 'index.html', label: 'Today', section: 'today' },
   { id: 'regime', href: 'regime.html', label: 'Regime', section: 'markets' },
+  { id: 'bonds', href: 'bonds.html', label: 'Bonds & Credit', section: 'markets' },
   { id: 'drivers', href: 'drivers.html', label: 'Drivers', section: 'markets' },
   { id: 'positioning', href: 'positioning.html', label: 'Positioning', section: 'markets' },
   { id: 'holdings', href: 'holdings.html', label: 'Holdings', section: 'markets' },
@@ -347,6 +348,8 @@ function srcLink(code, d) {
     case 'coinbase': return { label: 'Live quotes (Coinbase)', url: QUOTES_URL };
     case 'mc': return { label: 'Market Context', url: 'https://marketcontext.com/market-flow' };
     case 'cb2y': return { label: `${id} 2Y`, url: CB2Y_URL[id] || `https://www.google.com/search?q=${encodeURIComponent(id + ' 2 year government bond yield')}` };
+    case 'tv': return { label: `TradingView ${id.split(':').pop()}`, url: `https://www.tradingview.com/symbols/${id.replace(':', '-')}/` };
+    case 'cb': return { label: { EUR: 'Bundesbank', GBP: 'Bank of England', JPY: 'Japan MoF', CAD: 'Bank of Canada', AUD: 'RBA' }[id] || id, url: CB2Y_URL[id] || '#' };
     case 'gdt': return { label: 'Global Dairy Trade', url: 'https://www.globaldairytrade.info/en/product-results/' };
     default: return null;
   }
@@ -3060,6 +3063,114 @@ render.regime = async (main) => {
 
   main.innerHTML = head('Regime', 'Which regime are we in? In the course\'s order: risk appetite, then growth, inflation and liquidity, then where policy and bonds place us, and options as the timing layer on top. Each box names what the tide tends to favour: a default, not a law.', '<a class="btn" href="drivers.html">Drivers →</a>') +
     (c ? regimeBanner(c.regime) + gilPanel(drv) + policyPanel + ratesPanel(c.rates, drv, c) + creditPanel + banksPanel(c.banks, c) + volPanel(c.vol) : '<section class="panel"><div class="empty">No regime data yet: it is written nightly by scripts/correlations.mjs.</div></section>');
+};
+
+// ---------- bonds & credit (Tier 1: Alfie Kerswell's credit and rates reads) ----------
+// Two snapshots merged per series in the browser: data/bonds.json (CI, free sources, close history) and
+// data/bonds-tv.json (local Claude task, TradingView latest values twice a day). Newer wins; every value says
+// where it came from and when. All math in assets/bonds-logic.js. States what moved, never a call.
+const BC_ROWS = [['US10Y', 'US2Y', 'US'], ['DE10Y', 'DE2Y', 'Germany'], ['GB10Y', 'GB2Y', 'UK'], ['JP10Y', 'JP2Y', 'Japan'], ['JP30Y', null, 'Japan 30Y'],
+  ['CA10Y', 'CA2Y', 'Canada'], ['AU10Y', 'AU2Y', 'Australia'], ['NZ10Y', null, 'New Zealand'], ['CH10Y', null, 'Switzerland'], ['FR10Y', null, 'France'], ['IT10Y', null, 'Italy']];
+const BC_CHECK = { treasuries: ['Treasuries bid', 'US 10Y yield down', 'bp'], curve: ['Curve bull-steepens', '2s10s up while the 2Y falls', 'bp'],
+  vix: ['VIX up', 'points', 'pt'], credit: ['Credit wider', 'HYG/IEF down (live credit read)', '%'] };
+render.bonds = async (main) => {
+  const B = window.BondsLogic;
+  const [ci, tv] = await Promise.all([loadLive('bonds', true).catch(() => null), loadLive('bonds-tv', true).catch(() => null)]);
+  const intro = 'Credit and bonds the way Alfie Kerswell reads them: is credit confirming the equity move, are his four risk-off checks lit, is the bond rally easing borrowing costs (real yield + credit spread), and what are yields doing outside the US. Free sources nightly, TradingView twice a day; the newer value wins.';
+  if (!B || (!ci && !tv)) { main.innerHTML = head('Bonds & Credit', intro) + '<section class="panel"><div class="empty">No bonds data yet: written by scripts/desk-bonds.mjs (nightly) and the "Desk bonds from TradingView" task.</div></section>'; return; }
+  const today = ymd(), m = B.mergeSeries(ci, tv, today), U = (k) => B.KEYS[k]?.unit || 'yield', cl = (k) => m[k]?.closes || null;
+  const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const unitTxt = (u) => (u === 'price' ? '%' : u === 'points' ? 'pt' : 'bp');
+  const sg = (v, u, d) => (v == null ? '<span class="faint">—</span>' : `<span class="num ${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${Number(v).toFixed(d ?? (u === 'price' ? 2 : 1))}${u}</span>`);
+  const when = (k) => {
+    const e = m[k]; if (!e) return '<span class="faint small">no data</span>';
+    const l = e.src ? srcLink(e.src, e.asOf) : null, src = l ? ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>` : '';
+    const t = e.live ? `live ${hhmm(e.live.time)}` : `${U(k) === 'oas' ? 'ICE via FRED, ' : ''}${esc(fmtDate(e.asOf))}`;
+    return `<span class="small ${e.stale ? 'warn-t' : 'faint'}">${t}${e.stale ? ' (stale)' : ''}${src}</span>`;
+  };
+  // 1d / 5d / 1m for a key: from its history, or TradingView's summary changes for the series with no free history.
+  const moves = (k) => {
+    const s = cl(k), u = U(k), ch = m[k]?.changes;
+    const d1 = B.dayMove(s, u)?.value ?? ch?.d1 ?? null, c5 = B.changeOver(s, 5, u) ?? ch?.c5 ?? null, c21 = B.changeOver(s, 21, u) ?? ch?.c21 ?? null;
+    return { d1, c5, c21 };
+  };
+  const stamps = (...keys) => keys.filter((k) => m[k]).map((k) => sd(m[k].asOf, m[k].src));
+
+  // Risk-off checks
+  const rc = B.riskChecks(m), cve = B.creditVsEquity(m);
+  const live = m.US10Y?.live ? `today so far (live ${hhmm(m.US10Y.live.time)})` : `last session${m.US10Y ? `, ${esc(fmtDate(m.US10Y.asOf))}` : ''}`;
+  const dots = (c) => `<span class="bc-dots" aria-label="${c.score} of ${c.of}">${c.items.map((i) => `<i class="${i.pass === null ? 'nd' : i.pass ? 'on' : ''}"></i>`).join('')}</span>`;
+  const vTone = (c) => (c.score >= 4 ? 'bear' : c.score === 3 ? 'warn' : c.score === 2 ? 'flat' : 'rg-on');
+  const checkCol = (title, c) => `<div class="bc-col"><div class="bc-col-h"><b>${title}</b> ${dots(c)} <span class="num big">${c.score}/${c.of}</span> <span class="pill ${vTone(c)}">${esc(c.verdict)}</span></div>
+    <table class="bc-table"><tbody>${c.items.map((i) => { const [name, what, u] = BC_CHECK[i.key];
+      return `<tr><td>${i.pass === null ? '<span class="faint">–</span>' : i.pass ? '<span class="bc-yes">✓</span>' : '<span class="faint">✗</span>'}</td><td>${esc(name)}<div class="faint small">${esc(what)}${i.to && m.US10Y && i.to !== m.US10Y.closes.at(-1)[0] ? ` · <span class="warn-t">to ${esc(fmtDate(i.to))}</span>` : ''}</div></td><td>${sg(i.value, u)}</td><td class="faint small">${i.typical == null ? 'not enough history' : `needs ${Number(i.typical).toFixed(u === '%' ? 2 : 1)}${u}`}</td></tr>`; }).join('')}</tbody></table></div>`;
+  const cveTone = cve.word.includes('real break') || cve.word.includes('not confirming') ? 'bear' : cve.word.includes('positioning') ? 'warn' : 'flat';
+  const checksPanel = panel('Risk-off checks', `<div class="bc-two">${checkCol(live, rc.day)}${checkCol('Last 5 sessions', rc.week)}</div>
+    <div class="bc-cve"><b>Credit vs equity (5 sessions)</b> <span class="pill ${cveTone}">${esc(cve.word)}</span> <span class="small muted">S&amp;P ${sg(cve.es5d, '%')} · HYG/IEF ${sg(cve.credit5d, '%')}</span></div>
+    <p class="small faint">Alfie's four checks: treasuries bid, curve bull-steepens, VIX up, credit wider. Three of four = scare, all four = genuine growth risk-off, two = rotation / in between. A check is lit when the move is at least one typical move (standard deviation of daily moves over the 60 sessions before; ×√5 over 5 sessions) in the risk-off direction. Credit vs equity: stocks down with credit holding = positioning, reversible; credit falling with them = real break; credit falling while stocks bounce = bounce not confirmed. The ICE high-yield spread is in Credit below but does not decide: it lags a day.</p>`,
+    null, '', stamps('US10Y', 'US2Y', 'VIX', 'HYG', 'IEF', 'ES'));
+
+  // Credit
+  const etfRow = (k) => { const mv = moves(k), e = m[k];
+    return `<tr><td>${esc(B.KEYS[k].label)}</td><td class="num">${e ? e.closes.at(-1)[1].toFixed(2) : '—'}</td><td>${sg(mv.d1, '%')}</td><td>${sg(mv.c5, '%')}</td><td>${sg(mv.c21, '%')}</td><td>${when(k)}</td></tr>`; };
+  const ratio = cl('HYG') && cl('IEF') ? B.ratioSeries(cl('HYG'), cl('IEF')) : [];
+  const rMv = { d1: B.dayMove(ratio, 'price')?.value, c5: B.changeOver(ratio, 5, 'price'), c21: B.changeOver(ratio, 21, 'price') };
+  const oasRow = (k) => { const s = cl(k), e = m[k], p = B.percentile(s, 260);
+    return `<tr><td>${esc(B.KEYS[k].label)}</td><td class="num">${e ? Math.round(e.closes.at(-1)[1] * 100) + 'bp' : '—'}</td><td>${sg(B.changeOver(s, 5, 'oas'), 'bp', 0)}</td><td>${sg(B.changeOver(s, 21, 'oas'), 'bp', 0)}</td><td>${p == null ? '—' : pctileBar(p)}</td><td>${when(k)}</td></tr>`; };
+  const fl = B.creditFlags(m);
+  const flags = [fl.hy50 ? `<span class="pill warn">High yield +${Math.round(fl.hy21bp)}bp in a month</span>` : '', fl.cccFaster ? `<span class="pill warn">CCC widening faster than high yield (+${Math.round(fl.ccc21bp)}bp vs +${Math.round(fl.hy21bp)}bp)</span>` : ''].filter(Boolean).join(' ');
+  const creditPanel = panel('Credit', `${flags ? `<div class="bc-flags">${flags}</div>` : ''}
+    <div class="bc-two"><div><table class="bc-table"><thead><tr><th>Fund</th><th>Price</th><th>1d</th><th>5d</th><th>1m</th><th></th></tr></thead><tbody>${['HYG', 'JNK', 'LQD', 'BKLN'].map(etfRow).join('')}</tbody></table></div>
+      <div><div class="bc-col-h"><b>HYG / IEF</b> <span class="small muted">high-yield bonds against Treasuries: the live credit read</span></div>
+        <div class="small">1d ${sg(rMv.d1, '%')} · 5d ${sg(rMv.c5, '%')} · 1m ${sg(rMv.c21, '%')}</div>${lineSvg(ratio.slice(-60), { w: 300, h: 70, label: 'HYG/IEF, 60 sessions' })}</div></div>
+    <table class="bc-table"><thead><tr><th>Spread (ICE OAS)</th><th>Level</th><th>1w</th><th>1m</th><th>1-year range</th><th></th></tr></thead><tbody>${['CCC', 'HY', 'BBB', 'IG'].map(oasRow).join('')}</tbody></table>
+    <p class="small faint">Flags: high yield +50bp or more over 21 sessions; CCC's 21-session widening more than twice high yield's. Spreads are ICE BofA option-adjusted spreads via FRED, a day late. Alfie: an equity bounce credit does not confirm usually fails.</p>`,
+    null, '', stamps('HYG', 'JNK', 'LQD', 'BKLN', 'IEF', 'CCC', 'HY', 'BBB', 'IG'));
+
+  // Borrowing rate + 10Y split
+  const br = B.borrowingRate(m), last = (s) => (s?.length ? s.at(-1)[1] : null);
+  const brHy = br.hy.slice(-260), brIg = br.ig.slice(-260);
+  const borrowPanel = panel('Borrowing rate: real yield + credit spread', `<div class="bc-two"><div>
+      <div class="kpis bc-k"><div><label>Real 10Y + high yield</label><span class="num big">${last(brHy) == null ? '—' : last(brHy).toFixed(2) + '%'}</span><div class="small">1m ${sg(B.changeOver(brHy, 21, 'yield'), 'bp', 0)}</div></div>
+        <div><label>Real 10Y + investment grade</label><span class="num big">${last(brIg) == null ? '—' : last(brIg).toFixed(2) + '%'}</span><div class="small">1m ${sg(B.changeOver(brIg, 21, 'yield'), 'bp', 0)}</div></div></div>
+      ${lineSvg(brHy, { w: 300, h: 90, label: 'Real 10Y + HY, 1 year', extra: brIg.length ? [{ data: brIg, color: 'var(--faint)', offset: Math.max(0, brHy.length - brIg.length) }] : [] })}
+      <div class="small faint">Solid: real 10Y + high yield. Faint: real 10Y + investment grade. One year.</div></div>
+    <div><div class="bc-col-h"><b>Where the 10Y move came from</b> <select id="bc-win"><option value="20">20 sessions</option><option value="60">60 sessions</option><option value="date">since a date…</option></select> <input type="date" id="bc-from" hidden></div><div id="bc-split"></div></div></div>
+    <p class="small faint">Alfie (15 Dec): for anyone but the government the borrowing rate is real yield plus credit spread, so a bond rally eases conditions only if this sum falls. Split the nominal 10Y change into its real leg (TIPS, DFII10) and its breakeven leg (inflation expectations, T10YIE): a rally out of breakevens is the market pricing damage, not relief.</p>`,
+    null, '', stamps('REAL10Y', 'HY', 'IG', 'US10Y', 'BE10Y'));
+
+  // Global 10Y board
+  const us = cl('US10Y');
+  const boardRow = ([k, k2, name]) => { const e = m[k], mv = moves(k);
+    if (!e) return `<tr><td>${esc(name)}</td><td colspan="7" class="faint small">no data</td></tr>`;
+    const g = k === 'US10Y' ? null : B.gap(e.closes, us), gs = k === 'US10Y' || !us ? [] : B.diffSeries(e.closes, us);
+    const g1m = gs.length > 21 ? B.changeOver(gs, 21, 'yield') : null;
+    const c2 = k2 && cl(k2) ? B.gap(e.closes, cl(k2)) : null;
+    const gTxt = g ? `<span class="num">${g.bp > 0 ? '+' : ''}${Math.round(g.bp)}bp</span>${g.dateA !== g.dateB ? `<div class="faint small" title="The two legs have different dates">${esc(fmtDate(g.dateA))} vs ${esc(fmtDate(g.dateB))}</div>` : ''}` : '<span class="faint">—</span>';
+    return `<tr><td>${esc(name)}</td><td class="num">${e.closes.at(-1)[1].toFixed(2)}%</td><td>${sg(mv.d1, 'bp')}</td><td>${sg(mv.c5, 'bp')}</td><td>${sg(mv.c21, 'bp')}</td><td>${gTxt}${g1m == null ? '' : ` <span class="small">1m ${sg(g1m, 'bp', 0)}</span>`}</td><td>${c2 ? `<span class="num">${Math.round(c2.bp)}bp</span>` : '<span class="faint">—</span>'}</td><td>${when(k)}</td></tr>`; };
+  const der = tv?.derived || {};
+  const spreadRow = (name, a, b, s) => { const g = m[a] && m[b] ? B.gap(m[a].closes, m[b].closes) : null, c21 = s?.length > 21 ? B.changeOver(s, 21, 'points') : null;
+    return `<tr><td>${esc(name)}</td><td>${g ? `<span class="num">${Math.round(g.bp)}bp</span>${g.dateA !== g.dateB ? `<div class="faint small">${esc(fmtDate(g.dateA))} vs ${esc(fmtDate(g.dateB))}</div>` : ''}` : '<span class="faint">no data</span>'}</td><td>${c21 == null ? '<span class="faint small">building history</span>' : sg(c21, 'bp', 0)}</td><td style="width:40%">${s?.length > 1 ? lineSvg(s.slice(-60), { w: 300, h: 40, label: name }) : '<span class="faint small">fills in day by day</span>'}</td></tr>`; };
+  const boardPanel = panel('10-year yields', `<table class="bc-table"><thead><tr><th>Market</th><th>10Y</th><th>1d</th><th>5d</th><th>1m</th><th>Gap vs US</th><th>2s10s</th><th></th></tr></thead><tbody>${BC_ROWS.map(boardRow).join('')}</tbody></table>
+    <table class="bc-table"><thead><tr><th>Euro spreads</th><th>Now</th><th>1m</th><th>60 sessions</th></tr></thead><tbody>${spreadRow('Italy − Germany', 'IT10Y', 'DE10Y', der.ITDE)}${spreadRow('France − Germany', 'FR10Y', 'DE10Y', der.FRDE)}</tbody></table>
+    <p class="small faint">Changes in bp. Gap vs US = that 10Y minus the US 10Y. 2s10s = 10Y minus 2Y where a 2Y is carried. Italy and France minus Germany read stress in the euro area. France, Italy, New Zealand and Switzerland come from TradingView only (no free daily source), so they go stale when the TradingView task has not run. Central-bank 10Ys (Bundesbank curve, BoE par yield) can sit a few bp off the benchmark bond TradingView shows.</p>`,
+    null, '', stamps(...BC_ROWS.map((r) => r[0])));
+
+  main.innerHTML = head('Bonds & Credit', intro) + checksPanel + creditPanel + borrowPanel + boardPanel;
+
+  const splitBox = $('#bc-split'), win = $('#bc-win'), from = $('#bc-from');
+  const drawSplit = () => {
+    const f = win.value === 'date' ? from.value : Number(win.value);
+    const s = f ? B.split10y(m, f) : null;
+    if (!s) { splitBox.innerHTML = '<p class="faint small">Not enough shared history for this window.</p>'; return; }
+    const tot = Math.abs(s.real) + Math.abs(s.breakeven) || 1, w = (v) => `${(Math.abs(v) / tot) * 100}%`;
+    splitBox.innerHTML = `<p>Of the 10Y's ${sg(s.nominal, 'bp', 0)}, ${sg(s.real, 'bp', 0)} came from the real yield and ${sg(s.breakeven, 'bp', 0)} from breakevens.</p>
+      <div class="bc-split"><span style="width:${w(s.real)}" class="r" title="Real leg">real</span><span style="width:${w(s.breakeven)}" class="b" title="Breakeven leg">breakeven</span></div>
+      <div class="small faint">${esc(fmtDate(s.from))} to ${esc(fmtDate(s.to))}${Math.abs(s.residual) > B.RULES.splitResidualBp ? ` · ${sg(s.residual, 'bp', 0)} not explained by the two legs (rounding, different curve points)` : ''}</div>`;
+  };
+  win.addEventListener('change', () => { from.hidden = win.value !== 'date'; if (win.value !== 'date') drawSplit(); });
+  from.addEventListener('change', drawSplit);
+  drawSplit();
 };
 
 // ---------- countries (layer 1: the slow structural profile behind each currency) ----------
