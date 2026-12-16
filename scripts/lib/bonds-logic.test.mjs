@@ -72,6 +72,10 @@ describe('risk-off checks', () => {
     assert.equal(r.day.verdict, 'genuine risk-off');
     assert.deepEqual(r.day.items.map((i) => i.key), ['treasuries', 'curve', 'vix', 'credit']);
   });
+  test('fewer than three checks with data: no verdict, says not enough data', () => {
+    assert.equal(riskChecks({}).day.verdict, 'not enough data');
+    assert.equal(riskChecks({}).day.of, 0);
+  });
   test('each check carries the date of its last point, so mixed dates can be shown', () => {
     const m = base(); m.HYG = ent(m.HYG.closes.slice(0, -1)); m.IEF = ent(m.IEF.closes.slice(0, -1));
     const r = riskChecks(m), y10 = r.day.items.find((i) => i.key === 'treasuries'), cr = r.day.items.find((i) => i.key === 'credit');
@@ -154,6 +158,20 @@ describe('mergeSeries', () => {
     assert.deepEqual(m.HYG.closes.at(-1), ['2026-12-15', 76.07]);
     assert.equal(m.HYG.live, null);
     assert.equal(m.HYG.asOf, '2026-12-15');
+  });
+  test('central-bank curve: history rebased onto the TradingView benchmark level, 1d is the benchmark move', () => {
+    const ci2 = { series: { DE10Y: { src: 'cb:EUR', asOf: '2026-12-16', closes: [['2026-12-14', 3.18], ['2026-12-15', 3.17], ['2026-12-16', 3.17]] } } };
+    const tv2 = { quotes: { DE10Y: { value: 3.0839, prevClose: 3.1055, date: '2026-12-16', time: '2026-12-16T11:45:00Z', symbol: 'TVC:DE10Y' } } };
+    const m = mergeSeries(ci2, tv2, '2026-12-16');
+    assert.deepEqual(m.DE10Y.closes, [['2026-12-14', 3.1155], ['2026-12-15', 3.1055], ['2026-12-16', 3.0839]]);
+    assert.equal(Math.round(dayMove(m.DE10Y.closes, 'yield').value * 100) / 100, -2.16);
+    assert.equal(m.DE10Y.src, 'tv:TVC:DE10Y');
+    assert.equal(m.DE10Y.rebased.from, 'cb:EUR');
+  });
+  test('central-bank curve with no point on the day before: TradingView alone, no splice', () => {
+    const ci2 = { series: { AU10Y: { src: 'cb:AUD', asOf: '2026-12-09', closes: [['2026-12-08', 4.8], ['2026-12-09', 4.76]] } } };
+    const tv2 = { quotes: { AU10Y: { value: 4.667, prevClose: 4.656, date: '2026-12-16', time: '2026-12-16T11:45:00Z', symbol: 'TVC:AU10Y' } } };
+    assert.deepEqual(mergeSeries(ci2, tv2, '2026-12-16').AU10Y.closes, [['2026-12-15', 4.656], ['2026-12-16', 4.667]]);
   });
   test('previous-close fill steps back over the weekend', () => {
     const ci2 = { series: { HYG: { src: 'yahoo:HYG', asOf: '2026-12-10', closes: [['2026-12-09', 76], ['2026-12-10', 76.2]] } } };

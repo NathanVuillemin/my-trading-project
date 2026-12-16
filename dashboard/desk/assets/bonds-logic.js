@@ -79,7 +79,8 @@
   }
   function scoreOf(items) {
     const known = items.filter((i) => i.pass !== null), score = known.filter((i) => i.pass).length;
-    return { score, of: known.length, items, verdict: VERDICT[score] };
+    // Under three checks with data the score can't reach Alfie's thresholds: no verdict rather than a false "calm".
+    return { score, of: known.length, items, verdict: known.length < 3 ? 'not enough data' : VERDICT[score] };
   }
   // Alfie's four risk-off checks: treasuries bid, curve bull steepens, VIX up, credit wider (HYG/IEF, live).
   function riskChecks(m) {
@@ -160,7 +161,22 @@
       const cl = c?.closes ? c.closes.map((p) => [p[0], p[1]]) : [];
       const lastCi = cl.length ? cl[cl.length - 1][0] : null;
       const e = { closes: cl, live: null, src: c?.src || null, asOf: c?.asOf || lastCi };
-      if (q && q.value != null && (!lastCi || q.date > lastCi)) {
+      const curve = c?.src?.startsWith('cb:');
+      if (q && q.value != null && curve && q.date >= lastCi) {
+        // A central bank's 10Y is a fitted-curve point; TradingView's is the benchmark bond, several bp apart. Never
+        // splice one onto the other: shift the curve history by the gap measured on the same day (TradingView's
+        // previous close vs the curve that day), so levels and 1d are the benchmark's and 5d/1m keep the curve's
+        // moves. With no curve point on that day there is nothing to align on: TradingView alone.
+        const prevDay = prevBusinessDay(q.date), ref = cl.find((p) => p[0] === prevDay);
+        const basis = ref && q.prevClose != null ? q.prevClose - ref[1] : null;
+        e.closes = basis != null ? cl.filter((p) => p[0] < q.date).map(([d, v]) => [d, Math.round((v + basis) * 1e4) / 1e4])
+          : q.prevClose != null ? [[prevDay, q.prevClose]] : [];
+        e.closes.push([q.date, q.value]);
+        e.rebased = { from: c.src, basis: basis == null ? null : Math.round(basis * 1e4) / 1e4, on: basis == null ? null : prevDay };
+        e.live = q.live === false ? null : { value: q.value, time: q.time };
+        e.src = `tv:${q.symbol}`;
+        e.asOf = q.date;
+      } else if (q && q.value != null && (!lastCi || q.date > lastCi)) {
         // CI a session or more behind (source late or missing a day): TradingView's previous close fills the session
         // before, so the 1-day move is today's alone and not two days folded into one.
         const prevDay = prevBusinessDay(q.date);

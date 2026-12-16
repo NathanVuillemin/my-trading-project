@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { parseTv, TV_SYMBOLS, TV_ONLY, dropForming } from '../desk-bonds.mjs';
+import { parseTv, TV_SYMBOLS, TV_ONLY, dropForming, carryForward } from '../desk-bonds.mjs';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'bonds', 'tv');
 const NOW = new Date('2026-12-16T13:40:00Z');
@@ -78,8 +78,21 @@ test('quote date: North American symbols before the New York open carry the prev
   assert.equal(q.JP10Y.date, '2026-12-16'); assert.equal(q.DE10Y.date, '2026-12-16');
   q = at('2026-12-16T15:00:00Z');
   assert.equal(q.HYG.date, '2026-12-16'); assert.equal(q.HYG.live, true);
+  q = at('2026-12-16T11:45:00Z');   // 06:45 New York: VIX trades from 03:15, cash markets not yet
+  assert.equal(q.VIX.date, '2026-12-16'); assert.equal(q.VIX.live, true); assert.equal(q.HYG.date, '2026-12-15');
   q = at('2026-12-14T07:40:00Z');   // Monday morning: Friday's close
   assert.equal(q.HYG.date, '2026-12-11');
   q = at('2026-12-16T22:00:00Z');   // after the close: today's close, no longer live
   assert.equal(q.HYG.date, '2026-12-16'); assert.equal(q.HYG.live, false);
+});
+
+// A dead source must not wipe its series: the page then shows the last good values, dated and marked stale.
+test('carryForward keeps the previous series for a key that failed this run, with its old date', () => {
+  const prev = { series: { HYG: { src: 'yahoo:HYG', asOf: '2026-12-14', closes: [['2026-12-14', 76.1]] }, DE10Y: { src: 'cb:EUR', asOf: '2026-12-10', closes: [['2026-12-10', 3.2]] } } };
+  const fresh = { series: { HYG: { src: 'yahoo:HYG', asOf: '2026-12-15', closes: [['2026-12-15', 76.0]] } }, errors: ['DE10Y: HTTP 500'] };
+  const out = carryForward(fresh, prev);
+  assert.equal(out.series.HYG.asOf, '2026-12-15');
+  assert.deepEqual(out.series.DE10Y, prev.series.DE10Y);
+  assert.deepEqual(out.kept, ['DE10Y']);
+  assert.equal(carryForward(fresh, null).series.DE10Y, undefined);
 });

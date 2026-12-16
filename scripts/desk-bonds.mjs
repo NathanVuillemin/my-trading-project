@@ -67,13 +67,24 @@ async function freeSnapshot() {
   return { asOf: new Date().toISOString().slice(0, 10), generatedAt: new Date().toISOString(), series: ordered, errors: errors.sort() };
 }
 
+// A source that failed this run keeps its last good series from the previous file, with its old asOf, so the page
+// shows those values dated and stale instead of "no data".
+export function carryForward(fresh, prev) {
+  const series = { ...fresh.series }, kept = [];
+  for (const [k, v] of Object.entries(prev?.series || {})) if (!series[k]) { series[k] = v; kept.push(k); }
+  const ordered = Object.fromEntries([...Object.keys(KEYS), ...Object.keys(series)].filter((k, i, a) => series[k] && a.indexOf(k) === i).map((k) => [k, series[k]]));
+  return { ...fresh, series: ordered, kept };
+}
+
 async function main() {
   const tvDir = arg('tv');
   if (tvDir) { await tvMode(tvDir); return; }
-  const out = await freeSnapshot();
-  if (has('json')) { console.log(JSON.stringify(out, null, 2)); return; }
+  const snap = await freeSnapshot();
+  if (has('json')) { console.log(JSON.stringify(snap, null, 2)); return; }
+  if (!Object.keys(snap.series).length) throw new Error(`no series fetched, bonds.json left as it was: ${snap.errors.join('; ')}`);
+  const out = carryForward(snap, readJson(join(DATA, 'bonds.json')));
   writeFileSync(join(DATA, 'bonds.json'), JSON.stringify(out) + '\n');
-  console.log(`bonds.json: ${Object.keys(out.series).length} series${out.errors.length ? `; errors: ${out.errors.join('; ')}` : ''}`);
+  console.log(`bonds.json: ${Object.keys(snap.series).length} series fresh${out.kept.length ? `, kept from last run: ${out.kept.join(', ')}` : ''}${out.errors.length ? `; errors: ${out.errors.join('; ')}` : ''}`);
 }
 
 // ---------- TradingView mode ----------
@@ -92,10 +103,12 @@ const readJson = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : n
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 
-// Which session a quote belongs to. North American cash markets (US funds, the S&P, VIX, Canada bonds) open 09:30 and
-// close 16:00 New York: before the open TradingView shows the previous session's close. Everything else (Treasuries
-// round the clock, Europe and Asia-Pacific bonds) is dated by the run day.
+// Which session a quote belongs to. North American cash markets (US funds, the S&P, Canada bonds) open 09:30 and close
+// 16:00 New York: before the open TradingView shows the previous session's close. VIX is computed from 03:15 to 16:15
+// (TradingView's VIX bar opens 08:15 UTC). Everything else (Treasuries round the clock, Europe and Asia-Pacific bonds)
+// is dated by the run day.
 const NA_SESSION = /^(AMEX|NASDAQ|NYSE|SP|CBOE):|^TVC:CA\d/;
+const NA_HOURS = (symbol) => (symbol === 'CBOE:VIX' ? [3 * 60 + 15, 16 * 60 + 15] : [9 * 60 + 30, 16 * 60]);
 function nyParts(d) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(d).map((x) => [x.type, x.value]));
   return { ymd: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) * 60 + Number(p.minute), weekend: p.weekday === 'Sat' || p.weekday === 'Sun' };
@@ -107,9 +120,9 @@ function prevWeekday(ymd) {
 }
 export function quoteSession(symbol, now) {
   if (!NA_SESSION.test(symbol)) return { date: now.toISOString().slice(0, 10), live: true };
-  const ny = nyParts(now);
-  if (ny.weekend || ny.mins < 9 * 60 + 30) return { date: prevWeekday(ny.ymd), live: false };
-  return { date: ny.ymd, live: ny.mins < 16 * 60 };
+  const ny = nyParts(now), [open, close] = NA_HOURS(symbol);
+  if (ny.weekend || ny.mins < open) return { date: prevWeekday(ny.ymd), live: false };
+  return { date: ny.ymd, live: ny.mins < close };
 }
 
 export function parseTv(dir, prev, now = new Date()) {
