@@ -116,6 +116,18 @@ show a clean flat→flat cycle. Reported honestly as 0 rather than guessed at.
 
 ---
 
+## Trap 6 — two sources for "the 10Y" are two different bonds
+
+The Bonds & Credit page (`bonds.html`) takes each yield from a free central-bank source (CI, `bonds.json`)
+and from TradingView (local task `desk-bonds-tv`, `bonds-tv.json`), newer wins. They do not measure the same
+thing: the Bundesbank 10Y is a fitted-curve point, TradingView `TVC:DE10Y` is the benchmark Bund, and on
+16 Dec 2026 they sat 9bp apart (3.17 vs 3.08). Subtract a TradingView Italy from a Bundesbank Germany and
+the "spread" is off by those 9bp. So the euro spreads are built only from TradingView legs
+(`derived.ITDE` / `derived.FRDE`), and any gap whose legs have different dates shows both dates.
+
+Same family: S&P "ES" is the cash index on both sides (Yahoo `^GSPC`, TradingView `SP:SPX`). Front-month
+futures (`ES1!`, `ES=F`) sit ~100pt off cash and off each other around rolls.
+
 ## The signal taxonomy (why `macro-flows` has two sections)
 
 Not decoration. The two answer different questions and must not be averaged together.
