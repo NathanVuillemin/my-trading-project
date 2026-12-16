@@ -92,13 +92,34 @@ const readJson = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : n
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 
+// Which session a quote belongs to. North American cash markets (US funds, the S&P, VIX, Canada bonds) open 09:30 and
+// close 16:00 New York: before the open TradingView shows the previous session's close. Everything else (Treasuries
+// round the clock, Europe and Asia-Pacific bonds) is dated by the run day.
+const NA_SESSION = /^(AMEX|NASDAQ|NYSE|SP|CBOE):|^TVC:CA\d/;
+function nyParts(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { ymd: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) * 60 + Number(p.minute), weekend: p.weekday === 'Sat' || p.weekday === 'Sun' };
+}
+function prevWeekday(ymd) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+export function quoteSession(symbol, now) {
+  if (!NA_SESSION.test(symbol)) return { date: now.toISOString().slice(0, 10), live: true };
+  const ny = nyParts(now);
+  if (ny.weekend || ny.mins < 9 * 60 + 30) return { date: prevWeekday(ny.ymd), live: false };
+  return { date: ny.ymd, live: ny.mins < 16 * 60 };
+}
+
 export function parseTv(dir, prev, now = new Date()) {
   const time = now.toISOString(), date = time.slice(0, 10);
   const data = readJson(join(dir, 'quotes.json'))?.data || {}, quotes = {}, missing = [];
   for (const [k, sym] of Object.entries(TV_SYMBOLS)) {
     const q = data[sym];
     if (!q || q.close == null || !Number.isFinite(q.close)) { missing.push(k); continue; }
-    quotes[k] = { value: r4(q.close), prevClose: r4(q.close - (q.change_abs || 0)), date, time, symbol: sym, mode: q.update_mode || null };
+    const ses = quoteSession(sym, now);
+    quotes[k] = { value: r4(q.close), prevClose: r4(q.close - (q.change_abs || 0)), date: ses.date, live: ses.live, time, symbol: sym, mode: q.update_mode || null };
   }
   const changes = {};
   for (const k of TV_ONLY) {

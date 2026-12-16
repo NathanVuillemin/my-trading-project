@@ -23,7 +23,7 @@ test('quotes: value, previous close, date, time, symbol', () => {
   const o = parseTv(DIR, null, NOW);
   assert.equal(o.quotes.HYG.value, 76.07);
   assert.equal(o.quotes.HYG.prevClose, 76.1);
-  assert.equal(o.quotes.HYG.date, '2026-12-16');
+  assert.equal(o.quotes.HYG.date, '2026-12-15');   // 08:40 New York: before the open, so this is the 15 Dec close
   assert.equal(o.quotes.HYG.time, '2026-12-16T13:40:00.000Z');
   assert.equal(o.quotes.HYG.symbol, 'AMEX:HYG');
   assert.equal(o.asOf, '2026-12-16T13:40:00.000Z');
@@ -65,4 +65,21 @@ test('dropForming keeps everything when the last bar is an earlier, finished ses
   const map = new Map([['2026-12-14', 76.1], ['2026-12-15', 76.0]]);
   assert.equal(dropForming(map, meta, Date.parse('2026-12-16T03:00:00Z')).size, 2);
   assert.equal(dropForming(map, undefined, Date.parse('2026-12-16T03:00:00Z')).size, 2);
+});
+
+// A quote is dated by its own market's session, not the run date. Both runs (08:40, 14:40 CET) come before the
+// New York open, so US funds, the S&P, VIX and Canada yields still show the previous session's close.
+test('quote date: North American symbols before the New York open carry the previous session', () => {
+  const at = (iso) => parseTv(DIR, null, new Date(iso)).quotes;
+  let q = at('2026-12-16T07:40:00Z');
+  assert.equal(q.HYG.date, '2026-12-15'); assert.equal(q.HYG.live, false);
+  assert.equal(q.ES.date, '2026-12-15'); assert.equal(q.VIX.date, '2026-12-15'); assert.equal(q.CA10Y.date, '2026-12-15');
+  assert.equal(q.US10Y.date, '2026-12-16'); assert.equal(q.US10Y.live, true);   // Treasuries trade round the clock
+  assert.equal(q.JP10Y.date, '2026-12-16'); assert.equal(q.DE10Y.date, '2026-12-16');
+  q = at('2026-12-16T15:00:00Z');
+  assert.equal(q.HYG.date, '2026-12-16'); assert.equal(q.HYG.live, true);
+  q = at('2026-12-14T07:40:00Z');   // Monday morning: Friday's close
+  assert.equal(q.HYG.date, '2026-12-11');
+  q = at('2026-12-16T22:00:00Z');   // after the close: today's close, no longer live
+  assert.equal(q.HYG.date, '2026-12-16'); assert.equal(q.HYG.live, false);
 });

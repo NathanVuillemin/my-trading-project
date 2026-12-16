@@ -166,7 +166,7 @@
         const prevDay = prevBusinessDay(q.date);
         if (q.prevClose != null && lastCi && prevDay > lastCi) cl.push([prevDay, q.prevClose]);
         cl.push([q.date, q.value]);
-        e.live = { value: q.value, time: q.time };
+        e.live = q.live === false ? null : { value: q.value, time: q.time };   // a closed session's quote is a close, not live
         e.src = `tv:${q.symbol}`;
         e.asOf = q.date;
       }

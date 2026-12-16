@@ -147,6 +147,14 @@ describe('mergeSeries', () => {
     assert.deepEqual(m.HYG.closes.slice(-2), [['2026-12-15', 76.1], ['2026-12-16', 76.07]]);
     assert.equal(dayMove(m.HYG.closes, 'price').from, '2026-12-15');
   });
+  test('a closed-session quote extends history but is not live', () => {
+    const ci2 = { series: { HYG: { src: 'yahoo:HYG', asOf: '2026-12-14', closes: [['2026-12-11', 76.12], ['2026-12-14', 76.1]] } } };
+    const tv2 = { quotes: { HYG: { value: 76.07, prevClose: 76.1, date: '2026-12-15', live: false, time: '2026-12-16T07:40:00Z', symbol: 'AMEX:HYG' } } };
+    const m = mergeSeries(ci2, tv2, '2026-12-16');
+    assert.deepEqual(m.HYG.closes.at(-1), ['2026-12-15', 76.07]);
+    assert.equal(m.HYG.live, null);
+    assert.equal(m.HYG.asOf, '2026-12-15');
+  });
   test('previous-close fill steps back over the weekend', () => {
     const ci2 = { series: { HYG: { src: 'yahoo:HYG', asOf: '2026-12-10', closes: [['2026-12-09', 76], ['2026-12-10', 76.2]] } } };
     const tv2 = { quotes: { HYG: { value: 76.3, prevClose: 76.25, date: '2026-12-14', time: '15:00', symbol: 'AMEX:HYG' } } };
