@@ -3092,7 +3092,10 @@ render.bonds = async (main) => {
   const today = ymd(), m = B.mergeSeries(ci, tv, today), U = (k) => B.KEYS[k]?.unit || 'yield', cl = (k) => m[k]?.closes || null;
   const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const unitTxt = (u) => (u === 'price' ? '%' : u === 'points' ? 'pt' : 'bp');
-  const sg = (v, u, d) => (v == null ? '<span class="faint">—</span>' : `<span class="num ${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${Number(v).toFixed(d ?? (u === 'price' ? 2 : 1))}${u}</span>`);
+  // Sign and colour from the rounded figure, so a -0.04 move reads 0.0, not a red -0.0.
+  const sg = (v, u, d) => { if (v == null) return '<span class="faint">—</span>';
+    const t = Number(v).toFixed(d ?? (u === 'price' ? 2 : 1)), r = Number(t) || 0;
+    return `<span class="num ${r > 0 ? 'up' : r < 0 ? 'down' : ''}">${r > 0 ? '+' : ''}${r === 0 ? t.replace('-', '') : t}${u}</span>`; };
   const when = (k) => {
     const e = m[k]; if (!e) return '<span class="faint small">no data</span>';
     const l = e.src ? srcLink(e.src, e.asOf) : null, src = l ? ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>` : '';

@@ -48,6 +48,7 @@ export async function yahooDaily(symbol, range = '6y') {
     if (fx) date = prevBusinessDay(date);
     out.set(date, v);
   });
+  out.meta = res.meta;   // trading-period info, for callers that must skip a session still trading
   return out;
 }
 

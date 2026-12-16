@@ -30,11 +30,21 @@ const FRED = { US2Y: 'DGS2', US10Y: 'DGS10', REAL10Y: 'DFII10', BE10Y: 'T10YIE',
 const CB = { DE10Y: ['EUR', '10Y'], GB10Y: ['GBP', '10Y'], JP10Y: ['JPY', '10Y'], JP30Y: ['JPY', '30Y'], CA10Y: ['CAD', '10Y'], AU10Y: ['AUD', '10Y'],
   DE2Y: ['EUR', '2Y'], GB2Y: ['GBP', '2Y'], JP2Y: ['JPY', '2Y'], CA2Y: ['CAD', '2Y'], AU2Y: ['AUD', '2Y'] };
 
+// Yahoo's daily series includes the session still trading. Drop that bar when the run is before the session's end,
+// so a mid-session price never enters history as a close (the Daily desk runs several times a day).
+export function dropForming(map, meta, nowMs = Date.now()) {
+  const reg = meta?.currentTradingPeriod?.regular;
+  if (!reg?.end || nowMs >= reg.end * 1000) return map;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: meta.exchangeTimezoneName || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(reg.end * 1000));
+  if (!map.has(day)) return map;
+  const out = new Map(map); out.delete(day); return out;
+}
+
 async function fetchFree(key) {
   if (YAHOO[key]) {
     let last;
     for (const sym of YAHOO[key]) {
-      try { return { map: await yahooDaily(sym, '2y'), src: `yahoo:${sym}` }; } catch (e) { last = e; }
+      try { const m = await yahooDaily(sym, '2y'); return { map: dropForming(m, m.meta), src: `yahoo:${sym}` }; } catch (e) { last = e; }
     }
     throw last;
   }

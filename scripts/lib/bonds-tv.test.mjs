@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { parseTv, TV_SYMBOLS, TV_ONLY } from '../desk-bonds.mjs';
+import { parseTv, TV_SYMBOLS, TV_ONLY, dropForming } from '../desk-bonds.mjs';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'bonds', 'tv');
 const NOW = new Date('2026-12-16T13:40:00Z');
@@ -50,4 +50,19 @@ test('a symbol missing from the batch lands in missing', () => {
   const o = parseTv(tmp, null, NOW);
   assert.deepEqual(o.missing, ['NZ10Y']);
   assert.equal(o.quotes.NZ10Y, undefined);
+});
+
+// Yahoo serves the session still trading as a daily bar. The Daily desk runs several times a day, so without this a
+// mid-session price lands in history as a close (seen 16 Dec 2026: ^VIX bar "2026-12-16" at 06:45 New York).
+test('dropForming drops the bar of a session that has not closed yet', () => {
+  const meta = { exchangeTimezoneName: 'America/New_York', currentTradingPeriod: { regular: { start: Date.parse('2026-12-16T14:30:00Z') / 1000, end: Date.parse('2026-12-16T21:15:00Z') / 1000 } } };
+  const map = new Map([['2026-12-14', 24.61], ['2026-12-16', 24.58]]);
+  assert.deepEqual([...dropForming(map, meta, Date.parse('2026-12-16T11:45:00Z')).keys()], ['2026-12-14']);
+  assert.deepEqual([...dropForming(map, meta, Date.parse('2026-12-16T21:30:00Z')).keys()], ['2026-12-14', '2026-12-16']);
+});
+test('dropForming keeps everything when the last bar is an earlier, finished session', () => {
+  const meta = { exchangeTimezoneName: 'America/New_York', currentTradingPeriod: { regular: { start: Date.parse('2026-12-16T14:30:00Z') / 1000, end: Date.parse('2026-12-16T21:00:00Z') / 1000 } } };
+  const map = new Map([['2026-12-14', 76.1], ['2026-12-15', 76.0]]);
+  assert.equal(dropForming(map, meta, Date.parse('2026-12-16T03:00:00Z')).size, 2);
+  assert.equal(dropForming(map, undefined, Date.parse('2026-12-16T03:00:00Z')).size, 2);
 });
