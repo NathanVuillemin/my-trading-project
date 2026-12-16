@@ -1,16 +1,16 @@
 {
  "note": "What rate futures price for each of the eight central banks, built daily on Nathan's PC by scripts/desk-pricing.mjs from TradingView closes (raw closes stay local). path: implied rate per contract (100 - price), dated mid-month (monthly), at the meeting (dated) or mid-quarter (3-month). meetings: post-meeting rate and odds of a move, only where the futures allow it (oddsAvailable). priced: bp priced 3/6/12 months out against the anchor (today's overnight rate). change: 12-month pricing against 1 and 5 snapshots back. asOf: date of the closes, per currency; a currency whose pull failed keeps its previous values and date. Not a signal.",
- "updated": "2026-12-16T11:47:33.827Z",
+ "updated": "2026-12-16T18:16:00.578Z",
  "currencies": {
   "USD": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "monthly",
    "instrument": "30-day Fed funds futures + 3M SOFR futures",
    "anchor": {
     "rate": 4.14,
     "source": "FRED EFFR",
-    "date": "2026-12-14"
+    "date": "2026-12-15"
    },
    "path": [
     {
@@ -30,7 +30,7 @@
     },
     {
      "date": "2027-03-15",
-     "rate": 4.42,
+     "rate": 4.43,
      "symbol": "CBOT:ZQH2027"
     },
     {
@@ -40,73 +40,73 @@
     },
     {
      "date": "2027-05-15",
-     "rate": 4.57,
+     "rate": 4.58,
      "symbol": "CBOT:ZQK2027"
     },
     {
      "date": "2027-06-15",
-     "rate": 4.61,
+     "rate": 4.63,
      "symbol": "CBOT:ZQM2027"
     },
     {
      "date": "2027-07-15",
-     "rate": 4.63,
+     "rate": 4.65,
      "symbol": "CBOT:ZQN2027"
     },
     {
      "date": "2027-08-15",
-     "rate": 4.62,
+     "rate": 4.65,
      "symbol": "CBOT:ZQQ2027"
     },
     {
      "date": "2027-09-15",
-     "rate": 4.61,
+     "rate": 4.64,
      "symbol": "CBOT:ZQU2027"
     },
     {
      "date": "2027-10-15",
-     "rate": 4.59,
+     "rate": 4.62,
      "symbol": "CBOT:ZQV2027"
     },
     {
      "date": "2027-11-15",
-     "rate": 4.55,
+     "rate": 4.58,
      "symbol": "CBOT:ZQX2027"
     },
     {
      "date": "2027-12-15",
-     "rate": 4.5,
+     "rate": 4.54,
      "symbol": "CBOT:ZQZ2027"
     },
     {
      "date": "2028-01-29",
-     "rate": 4.51,
+     "rate": 4.56,
      "symbol": "CME:SR3Z2027"
     },
     {
      "date": "2028-04-29",
-     "rate": 4.41,
+     "rate": 4.45,
      "symbol": "CME:SR3H2028"
     },
     {
      "date": "2028-08-05",
-     "rate": 4.32,
+     "rate": 4.36,
      "symbol": "CME:SR3M2028"
     },
     {
      "date": "2028-11-04",
-     "rate": 4.28,
+     "rate": 4.32,
      "symbol": "CME:SR3U2028"
     }
    ],
    "priced": {
-    "m3": 28,
-    "m6": 47,
-    "m12": 36
+    "m3": 29,
+    "m6": 49,
+    "m12": 40
    },
    "change": {
-    "d1": -1,
-    "w1": -40
+    "d1": 3,
+    "w1": -36
    },
    "rough": false,
    "oddsAvailable": true,
@@ -122,47 +122,47 @@
     {
      "date": "2027-03-17",
      "pre": 4.345,
-     "post": 4.511,
-     "moveBp": 17,
-     "odds": 0.66,
-     "label": "hike 66%"
+     "post": 4.522,
+     "moveBp": 18,
+     "odds": 0.71,
+     "label": "hike 71%"
     },
     {
      "date": "2027-04-28",
-     "pre": 4.511,
-     "post": 4.565,
-     "moveBp": 5,
-     "odds": 0.22,
-     "label": "hike 22%"
+     "pre": 4.522,
+     "post": 4.58,
+     "moveBp": 6,
+     "odds": 0.23,
+     "label": "hike 23%"
     },
     {
      "date": "2027-06-09",
-     "pre": 4.565,
-     "post": 4.629,
-     "moveBp": 6,
-     "odds": 0.26,
-     "label": "hike 26%"
+     "pre": 4.58,
+     "post": 4.651,
+     "moveBp": 7,
+     "odds": 0.29,
+     "label": "hike 29%"
     },
     {
      "date": "2027-07-28",
-     "pre": 4.629,
-     "post": 4.62,
-     "moveBp": -1,
-     "odds": 0.04,
-     "label": "hold 96%"
+     "pre": 4.651,
+     "post": 4.65,
+     "moveBp": 0,
+     "odds": 0.01,
+     "label": "hold 99%"
     },
     {
      "date": "2027-09-15",
-     "pre": 4.62,
-     "post": 4.59,
+     "pre": 4.65,
+     "post": 4.62,
      "moveBp": -3,
      "odds": 0.12,
      "label": "cut 12%"
     },
     {
      "date": "2027-11-17",
-     "pre": 4.585,
-     "post": 4.493,
+     "pre": 4.62,
+     "post": 4.528,
      "moveBp": -9,
      "odds": 0.37,
      "label": "cut 37%"
@@ -171,7 +171,7 @@
   },
   "EUR": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "dated",
    "instrument": "ECB-dated €STR futures + €STR futures",
    "anchor": {
@@ -194,34 +194,34 @@
     },
     {
      "date": "2027-03-18",
-     "rate": 2.87,
+     "rate": 2.85,
      "symbol": "ICEEUR:EMPH2027",
      "step": true
     },
     {
      "date": "2027-06-10",
-     "rate": 2.92,
+     "rate": 2.87,
      "symbol": "ICEEUR:EMPM2027",
      "step": true
     },
     {
      "date": "2027-07-31",
-     "rate": 2.87,
+     "rate": 2.88,
      "symbol": "CME:ESRM2027"
     },
     {
      "date": "2027-10-30",
-     "rate": 2.91,
+     "rate": 2.85,
      "symbol": "CME:ESRU2027"
     },
     {
      "date": "2028-01-29",
-     "rate": 2.86,
+     "rate": 2.78,
      "symbol": "CME:ESRZ2027"
     },
     {
      "date": "2028-04-29",
-     "rate": 2.81,
+     "rate": 2.75,
      "symbol": "CME:ESRH2028"
     },
     {
@@ -237,12 +237,12 @@
    ],
    "priced": {
     "m3": 30,
-    "m6": 47,
-    "m12": 44
+    "m6": 43,
+    "m12": 37
    },
    "change": {
-    "d1": 0,
-    "w1": -6
+    "d1": -7,
+    "w1": -13
    },
    "rough": false,
    "oddsAvailable": true,
@@ -258,26 +258,26 @@
     {
      "date": "2027-02-04",
      "pre": 2.7,
-     "post": 2.743,
+     "post": 2.735,
      "moveBp": 4,
-     "odds": 0.17,
-     "label": "hike 17%"
+     "odds": 0.14,
+     "label": "hike 14%"
     },
     {
      "date": "2027-03-18",
-     "pre": 2.743,
-     "post": 2.868,
-     "moveBp": 13,
-     "odds": 0.5,
-     "label": "hike 50%"
+     "pre": 2.735,
+     "post": 2.85,
+     "moveBp": 12,
+     "odds": 0.46,
+     "label": "hike 46%"
     },
     {
      "date": "2027-06-10",
-     "pre": 2.868,
-     "post": 2.923,
-     "moveBp": 6,
-     "odds": 0.22,
-     "label": "hike 22%"
+     "pre": 2.85,
+     "post": 2.873,
+     "moveBp": 2,
+     "odds": 0.09,
+     "label": "hold 91%"
     }
    ],
    "missing": [
@@ -289,7 +289,7 @@
   },
   "GBP": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "dated",
    "instrument": "MPC-dated SONIA futures + 3M SONIA futures",
    "anchor": {
@@ -312,40 +312,40 @@
     },
     {
      "date": "2027-03-18",
-     "rate": 4.42,
+     "rate": 4.37,
      "symbol": "ICEEUR:MPCH2027",
      "step": true
     },
     {
      "date": "2027-04-29",
-     "rate": 4.52,
+     "rate": 4.45,
      "symbol": "ICEEUR:MPCJ2027",
      "step": true
     },
     {
      "date": "2027-06-17",
-     "rate": 4.51,
+     "rate": 4.48,
      "symbol": "ICEEUR:MPCM2027",
      "step": true
     },
     {
      "date": "2027-07-31",
-     "rate": 4.54,
+     "rate": 4.53,
      "symbol": "ICEEUR:SO3M2027"
     },
     {
      "date": "2027-10-30",
-     "rate": 4.56,
+     "rate": 4.54,
      "symbol": "ICEEUR:SO3U2027"
     },
     {
      "date": "2028-01-29",
-     "rate": 4.51,
+     "rate": 4.5,
      "symbol": "ICEEUR:SO3Z2027"
     },
     {
      "date": "2028-04-29",
-     "rate": 4.45,
+     "rate": 4.43,
      "symbol": "ICEEUR:SO3H2028"
     },
     {
@@ -361,12 +361,12 @@
    ],
    "priced": {
     "m3": 30,
-    "m6": 53,
-    "m12": 55
+    "m6": 46,
+    "m12": 53
    },
    "change": {
-    "d1": -7,
-    "w1": -26
+    "d1": -9,
+    "w1": -28
    },
    "rough": false,
    "oddsAvailable": true,
@@ -374,42 +374,42 @@
     {
      "date": "2026-12-17",
      "pre": 3.986,
-     "post": 4.178,
+     "post": 4.18,
      "moveBp": 19,
-     "odds": 0.77,
-     "label": "hike 77%"
+     "odds": 0.78,
+     "label": "hike 78%"
     },
     {
      "date": "2027-02-04",
-     "pre": 4.178,
-     "post": 4.285,
+     "pre": 4.18,
+     "post": 4.29,
      "moveBp": 11,
-     "odds": 0.43,
-     "label": "hike 43%"
+     "odds": 0.44,
+     "label": "hike 44%"
     },
     {
      "date": "2027-03-18",
-     "pre": 4.285,
-     "post": 4.42,
-     "moveBp": 14,
-     "odds": 0.54,
-     "label": "hike 54%"
+     "pre": 4.29,
+     "post": 4.373,
+     "moveBp": 8,
+     "odds": 0.33,
+     "label": "hike 33%"
     },
     {
      "date": "2027-04-29",
-     "pre": 4.42,
-     "post": 4.518,
-     "moveBp": 10,
-     "odds": 0.39,
-     "label": "hike 39%"
+     "pre": 4.373,
+     "post": 4.448,
+     "moveBp": 8,
+     "odds": 0.3,
+     "label": "hike 30%"
     },
     {
      "date": "2027-06-17",
-     "pre": 4.518,
-     "post": 4.505,
-     "moveBp": -1,
-     "odds": 0.05,
-     "label": "hold 95%"
+     "pre": 4.448,
+     "post": 4.483,
+     "moveBp": 4,
+     "odds": 0.14,
+     "label": "hike 14%"
     }
    ],
    "missing": [
@@ -420,7 +420,7 @@
   },
   "JPY": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "dated",
    "instrument": "BoJ-dated TONA futures + 3M TONA futures",
    "anchor": {
@@ -572,7 +572,7 @@
   },
   "CHF": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "quarterly",
    "instrument": "3M SARON futures",
    "anchor": {
@@ -588,22 +588,22 @@
     },
     {
      "date": "2027-05-01",
-     "rate": 0.04,
+     "rate": 0.05,
      "symbol": "ICEEUR:SA3H2027"
     },
     {
      "date": "2027-07-31",
-     "rate": 0.14,
+     "rate": 0.15,
      "symbol": "ICEEUR:SA3M2027"
     },
     {
      "date": "2027-10-30",
-     "rate": 0.22,
+     "rate": 0.23,
      "symbol": "ICEEUR:SA3U2027"
     },
     {
      "date": "2028-01-29",
-     "rate": 0.26,
+     "rate": 0.27,
      "symbol": "ICEEUR:SA3Z2027"
     },
     {
@@ -618,25 +618,25 @@
     },
     {
      "date": "2028-11-04",
-     "rate": 0.31,
+     "rate": 0.32,
      "symbol": "ICEEUR:SA3U2028"
     }
    ],
    "priced": {
-    "m3": -1,
-    "m6": 9,
-    "m12": 24
+    "m3": 0,
+    "m6": 10,
+    "m12": 25
    },
    "change": {
-    "d1": -4,
-    "w1": -28
+    "d1": -3,
+    "w1": -27
    },
    "rough": false,
    "oddsAvailable": false
   },
   "CAD": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "quarterly",
    "instrument": "3M CORRA futures",
    "anchor": {
@@ -652,7 +652,7 @@
     },
     {
      "date": "2027-05-01",
-     "rate": 2.91,
+     "rate": 2.89,
      "symbol": "TMX:CRAH2027"
     },
     {
@@ -662,45 +662,45 @@
     },
     {
      "date": "2027-10-30",
-     "rate": 3.04,
+     "rate": 3.05,
      "symbol": "TMX:CRAU2027"
     },
     {
      "date": "2028-01-29",
-     "rate": 3.07,
+     "rate": 3.09,
      "symbol": "TMX:CRAZ2027"
     },
     {
      "date": "2028-04-29",
-     "rate": 3.09,
+     "rate": 3.1,
      "symbol": "TMX:CRAH2028"
     },
     {
      "date": "2028-08-05",
-     "rate": 3.09,
+     "rate": 3.11,
      "symbol": "TMX:CRAM2028"
     },
     {
      "date": "2028-11-04",
-     "rate": 3.11,
+     "rate": 3.13,
      "symbol": "TMX:CRAU2028"
     }
    ],
    "priced": {
-    "m3": 10,
-    "m6": 20,
-    "m12": 31
+    "m3": 9,
+    "m6": 19,
+    "m12": 32
    },
    "change": {
-    "d1": -1,
-    "w1": -13
+    "d1": 0,
+    "w1": -12
    },
    "rough": false,
    "oddsAvailable": false
   },
   "AUD": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "monthly",
    "instrument": "ASX 30-day cash rate futures",
    "anchor": {
@@ -860,7 +860,7 @@
   },
   "NZD": {
    "asOf": "2026-12-16",
-   "retrievedAt": "2026-12-16T11:47:33.827Z",
+   "retrievedAt": "2026-12-16T18:16:00.578Z",
    "kind": "yield",
    "instrument": "NZ 1-year government yield (rough: no NZ rate futures on TradingView)",
    "anchor": {
