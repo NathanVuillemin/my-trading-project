@@ -11,6 +11,8 @@
 // Oil and copper: fit on the dollar index (DXY); their own row is skipped, oil adds the US 10y breakeven
 // (inflation expectations, FRED:T10YIE) and copper adds AUD/USD.
 // Crypto (BTC, ETH): fit on the US 10y real yield (liquidity) and an extra row shows the Nasdaq 100.
+// FX pairs: the chart background is shaded by the size of the 2y gap - blue = large (base pays clearly more),
+// grey = small (0 up to the threshold), orange = inverted (base pays less than quote) - and the panel names it.
 // Optional on the chart: the fair-value line (and sigma bands) for the last N days only.
 // Replaces the separate Rate Gap Fair Value and Driver Board panels. Inputs are kept out of the legend.
 indicator("Macro Board", shorttitle = "Macro", overlay = true)
@@ -24,6 +26,8 @@ showFv   = input.bool(true, "Fair-value line on the chart", group = GA, display 
 showBand = input.bool(false, "Sigma bands on the chart", group = GA, display = display.none)
 showRng  = input.bool(false, "Shade the middle 40% of the 1-year range", group = GA, display = display.none)
 lineDays = input.int(365, "Draw chart lines for the last N days", minval = 30, group = GA, display = display.none)
+showReg  = input.bool(true, "Shade the chart by gap size (FX)", group = GA, display = display.none)
+regThr   = input.float(1.0, "Large gap from (percentage points)", minval = 0.1, step = 0.25, group = GA, display = display.none, tooltip = "Gap at or above this = large, 0 up to it = small, below 0 = inverted. 1.0 = 100bp.")
 
 string GD = "Drivers"
 hor    = input.int(5, "Change horizon (days)", minval = 1, maxval = 20, group = GD, display = display.none)
@@ -125,6 +129,13 @@ pRt = plot(showRng and inWin ? lo1y + 0.70 * (hi1y - lo1y) : na, "Range 70%", co
 pRb = plot(showRng and inWin ? lo1y + 0.30 * (hi1y - lo1y) : na, "Range 30%", color.new(color.orange, 60), 1, plot.style_linebr, display = display.pane)
 fill(pRt, pRb, color.new(color.orange, 92), "Middle 40% of 1y range")
 
+// ---------- gap regime shading (FX) ----------
+int   reg    = na(gapD) ? 0 : gapD < 0 ? -1 : gapD >= regThr ? 2 : 1
+string regNm = reg == 2 ? "LARGE" : reg == 1 ? "SMALL" : reg == -1 ? "INVERTED" : "-"
+color regBg  = reg == 2 ? color.new(#2962ff, 88) : reg == 1 ? color.new(#787b86, 90) : reg == -1 ? color.new(#f57c00, 86) : na
+color regCel = reg == 2 ? color.new(#2962ff, 25) : reg == 1 ? color.new(#787b86, 40) : reg == -1 ? color.new(#f57c00, 25) : na
+bgcolor(fxMap and showReg ? regBg : na, title = "Gap regime")
+
 // ---------- panel ----------
 pos = switch tblPos
     "Top right"    => position.top_right
@@ -160,7 +171,7 @@ if barstate.islast
     table.clear(t, 0, 0, 2, 14)
     cell(0, 0, syminfo.ticker + "  macro", FG, color.new(#2a2e39, 0))
     table.merge_cells(t, 0, 0, 2, 0)
-    cell(0, 1, rateLbl, FG, na)
+    cell(0, 1, fxMap ? rateLbl + "  " + regNm : rateLbl, FG, fxMap ? regCel : na)
     cell(1, 1, com ? str.tostring(gapD, "0.00") : useReal or idx ? str.tostring(gapD, "0.00") + "%" : mapped ? str.tostring(gapD * 100, "#") + "bp" : "-", FG, na)
     cell(2, 1, com ? "1w " + str.tostring(gapChg1w, "+0.00;-0.00") : mapped ? "1w " + str.tostring(gapChg1w * 100, "+#;-#") + "bp" : "", FG, na)
     cell(0, 2, com ? "Dollar fair value" : useReal ? "Real-yield fair value" : idx ? "Yield fair value" : "Gap fair value", FG, na)
