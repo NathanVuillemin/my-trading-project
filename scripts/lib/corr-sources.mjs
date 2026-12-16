@@ -82,46 +82,61 @@ export async function fred(id, years = 6) {
 const MON = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
 const since6y = () => iso(new Date(Date.now() - 6 * 365.25 * 864e5));
 
-// Government 2-year yield, % per annum, from each central bank's (or finance ministry's) public data.
-export async function cb2y(ccy) {
+// Government bond yield, % per annum, from each central bank's (or finance ministry's) public data.
+// tenor: '2Y' | '10Y' | '30Y' (30Y only for JPY). Columns are picked by header or series code, not position.
+const CB_CODES = {
+  CAD: { '2Y': 'BD.CDN.2YR.DQ.YLD', '10Y': 'BD.CDN.10YR.DQ.YLD' },
+  GBP: { '2Y': 'IUDSNPY', '10Y': 'IUDMNPY' },
+  AUD: { '2Y': 'FCMYGBAG2D', '10Y': 'FCMYGBAG10D' },
+  JPY: { '2Y': '2Y', '10Y': '10Y', '30Y': '30Y' },
+  EUR: { '2Y': 'R02XX', '10Y': 'R10XX' },
+};
+export async function cbYield(ccy, tenor = '2Y') {
+  const code = CB_CODES[ccy]?.[tenor];
+  if (!code) throw new Error(`${ccy} ${tenor}: no free daily source`);
   const out = new Map(), from = since6y();
   const put = (d, v) => { if (d >= from && v !== '' && v != null && Number.isFinite(+v)) out.set(d, +v); };
   if (ccy === 'CAD') {
-    const j = await (await get(`https://www.bankofcanada.ca/valet/observations/BD.CDN.2YR.DQ.YLD/json?start_date=${from}`)).json();
-    for (const o of j.observations || []) put(o.d, o['BD.CDN.2YR.DQ.YLD']?.v);
+    const j = await (await get(`https://www.bankofcanada.ca/valet/observations/${code}/json?start_date=${from}`)).json();
+    for (const o of j.observations || []) put(o.d, o[code]?.v);
   } else if (ccy === 'GBP') {
     const [y, m, d] = from.split('-'), mon = Object.keys(MON)[+m - 1];
-    const t = await (await get(`https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=${d}/${mon}/${y}&Dateto=now&SeriesCodes=IUDSNPY&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N`)).text();
+    const t = await (await get(`https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=${d}/${mon}/${y}&Dateto=now&SeriesCodes=${code}&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N`)).text();
     for (const line of t.trim().split('\n').slice(1)) {
       const [ds, v] = line.split(','), p = ds.trim().split(' ');
       if (p.length === 3) put(`${p[2]}-${MON[p[1]]}-${p[0].padStart(2, '0')}`, v);
     }
   } else if (ccy === 'AUD') {
     const t = await (await get('https://www.rba.gov.au/statistics/tables/csv/f2-data.csv')).text();
+    let col = -1;
     for (const line of t.split('\n')) {
-      const c = line.split(','), p = c[0].split('-');
-      if (p.length === 3 && MON[p[1]]) put(`${p[2]}-${MON[p[1]]}-${p[0].padStart(2, '0')}`, c[1]);
+      const c = line.split(',').map((x) => x.trim());
+      if (c[0] === 'Series ID') { col = c.indexOf(code); continue; }
+      const p = c[0].split('-');
+      if (col > 0 && p.length === 3 && MON[p[1]]) put(`${p[2]}-${MON[p[1]]}-${p[0].padStart(2, '0')}`, c[col]);
     }
+    if (col < 0) throw new Error(`RBA F2: series ${code} not found`);
   } else if (ccy === 'JPY') {
     // History file runs to the end of last month; the current-month file adds this month.
     const base = 'https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/';
     for (const u of [`${base}historical/jgbcme_all.csv`, `${base}jgbcme.csv`]) {
       const t = await (await get(u)).text();
+      let col = -1;
       for (const line of t.split('\n')) {
-        const c = line.split(','), p = c[0].split('/');
-        if (p.length === 3 && /^\d{4}$/.test(p[0])) put(`${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`, c[2] === '-' ? '' : c[2]);
+        const c = line.split(',').map((x) => x.trim()), p = c[0].split('/');
+        if (c[0] === 'Date') { col = c.indexOf(code); continue; }
+        if (col > 0 && p.length === 3 && /^\d{4}$/.test(p[0])) put(`${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}`, c[col] === '-' ? '' : c[col]);
       }
     }
   } else if (ccy === 'EUR') {
-    // German federal securities, Svensson term structure, 2-year (Bundesbank).
-    const t = await (await get('https://api.statistiken.bundesbank.de/rest/download/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R02XX.R.A.A._Z._Z.A?format=csv&lang=en')).text();
+    // German federal securities, Svensson term structure (Bundesbank).
+    const t = await (await get(`https://api.statistiken.bundesbank.de/rest/download/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.${code}.R.A.A._Z._Z.A?format=csv&lang=en`)).text();
     for (const line of t.split('\n')) { const c = line.split(','); if (/^\d{4}-\d{2}-\d{2}$/.test(c[0])) put(c[0], c[1]); }
-  } else {
-    throw new Error(`${ccy}: no free daily 2Y source`);
   }
-  if (out.size < 100) throw new Error(`${ccy} 2Y: only ${out.size} rows`);
+  if (out.size < 100) throw new Error(`${ccy} ${tenor}: only ${out.size} rows`);
   return out;
 }
+export const cb2y = (ccy) => cbYield(ccy, '2Y');
 
 // Global Dairy Trade price index, one value per auction (every two weeks), last ten years.
 export async function gdt() {
