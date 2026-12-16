@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-16T15:59:39.263Z",
+ "generatedAt": "2026-12-16T17:46:19.395Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 20
+   "kept": 19
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -140,10 +140,10 @@
    "summary": "Speech At \"Balancing Innovation with Ideals and Integrity: Evolution and Revolution with Lessons from Legacies\" Yale CEO Summit hosted by the Chief Executive Leadership Institute, Yale School of Management, New York, New York",
    "mp": true,
    "tone": "hawkish",
+   "toneBy": "words",
    "hawk": 4,
    "dove": 0,
    "quote": "Update on the Most Recent FOMC Meeting Beginning with the decision at last week's FOMC meeting, the Committee voted to raise the target range for the federal funds rate by 1/4 percentage point, bringing it to 4 to 4-1/4 percent, which I supported.",
-   "toneBy": "words",
    "read": "page"
   },
   {
