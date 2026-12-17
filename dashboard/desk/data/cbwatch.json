@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-17T11:42:15.007Z",
+ "generatedAt": "2026-12-17T12:46:16.767Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 23
+   "kept": 22
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -140,9 +140,29 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 1,
    "dove": 0,
    "quote": "In economies where the cost of living is already a structural issue, these changes call for particular vigilance.",
+   "read": "page"
+  },
+  {
+   "id": "1wqgwa3",
+   "ccy": "GBP",
+   "date": "2026-12-17",
+   "kind": "statement",
+   "title": "Bank Rate maintained at 4% - December 2026 Monetary Policy Summary and Minutes",
+   "speaker": "Monetary Policy Committee",
+   "role": null,
+   "voter": true,
+   "url": "https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/2026/december-2026",
+   "src": "boe_news",
+   "summary": "The Bank of England’s Monetary Policy Committee is responsible for making decisions about Bank Rate.",
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 42,
+   "dove": 25,
+   "quote": "I had preferred to increase Bank Rate by 50 basis points.",
    "toneBy": "words",
    "read": "page"
   },
@@ -160,10 +180,10 @@
    "summary": null,
    "mp": true,
    "tone": "hawkish",
+   "toneBy": "words",
    "hawk": 4,
    "dove": 1,
    "quote": "At its meeting last week, the FOMC raised the target range for the federal funds rate by one quarter of a percentage point, to 4- to 4-1/4 percent. 4 This policy action will help support a timely return of inflation to the Committee’s 2 percent goal.",
-   "toneBy": "words",
    "read": "page"
   },
   {
