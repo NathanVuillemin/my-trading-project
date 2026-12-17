@@ -62,10 +62,11 @@ async function main() {
   const argv = process.argv.slice(2);
   const i = argv.indexOf('--dir');
   const dir = i >= 0 ? argv[i + 1] : join(tmpdir(), 'desk-bonds-tv');
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+  if (!dir || dir.startsWith('--')) throw new Error('--dir needs a folder');
   const { quotes, changes } = toMcpFiles(await fetchScan());
   if (quotes.count < 20) throw new Error(`only ${quotes.count} of ${Object.keys(TV_SYMBOLS).length} quotes from the scanner; nothing written`);
+  rmSync(dir, { recursive: true, force: true }); // only after a good fetch, so a failed run keeps the last files
+  mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'quotes.json'), JSON.stringify(quotes));
   for (const [k, c] of Object.entries(changes)) {
     if (c[5]) writeFileSync(join(dir, `${k}-5.json`), JSON.stringify(c[5]));

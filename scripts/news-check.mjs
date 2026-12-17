@@ -13,11 +13,11 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BIAS = /\b(bullish|bearish|should|likely|unlikely|expect(?:s|ed)? to (?:rise|fall|move)|buy|sell|long|short|we think|in our view|could rally|could fall)\b/i;
+const BIAS = /\b(bullish|bearish|should|likely|unlikely|expect(?:s|ed)? to (?:rise|fall|move)|(?:go|went|stay|get) (?:long|short)|(?:buy|sell) (?:the|on)|we think|in our view|could rally|could fall)\b/i;
 
 export function parseInputs(text) {
   const ids = {};
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^- ([FEH]\d+): (.*)$/);
     if (m) ids[m[1]] = m[2];
   }
@@ -27,7 +27,7 @@ export function parseInputs(text) {
 // Numbers as written ("6,974.08" -> "6974.08", "+1.17%" -> "1.17"); drops 1-digit day numbers and years
 // that appear as dates, which the checker cannot tie to one line.
 export function numbersIn(s) {
-  return (s.match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, '').replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
+  return (s.replace(/(^|[^\d])\.(\d)/g, '$10.$2').match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, '').replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
 }
 
 export function checkBullet(bullet, ids) {
