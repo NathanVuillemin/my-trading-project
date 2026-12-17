@@ -1,6 +1,6 @@
 {
   "note": "Latest print per economy for inflation, growth and labour, with the previous print and the consensus, read from the TradingView economic calendar by Claude (mcp-tv-get-economic-calendar). The Countries page turns these into the auto read and adds Market Context's labels and bank stance from this week's scorecard. Refresh: ask Claude to \"refresh the country reads\". Series follow Market Context's where a calendar version exists.",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "currencies": {
     "USD": {
       "inflation": { "series": "PCE price index YoY", "period": "Oct 2026", "released": "2026-11-25", "actual": 3.8, "previous": 3.7, "consensus": 3.8, "also": "Core PCE MoM 0.3% (consensus 0.3%). CPI YoY was 3.7% in September." },
@@ -13,7 +13,7 @@
       "labour": { "series": "Unemployment rate", "period": "Oct 2026", "released": "2026-12-02", "actual": 6.6, "previous": 6.5, "consensus": 6.5 }
     },
     "GBP": {
-      "inflation": { "series": "CPI YoY", "period": "Oct 2026", "released": "2026-11-18", "actual": 3.6, "previous": 3.5, "consensus": 3.6, "also": "Core CPI MoM 0.3%, in line." },
+      "inflation": { "series": "CPI YoY", "period": "Nov 2026", "released": "2026-12-16", "actual": 3.6, "previous": 3.6, "consensus": 3.7, "also": "Core CPI YoY 2.8% against 2.9% expected (previous 2.8%)." },
       "growth": { "series": "GDP QoQ preliminary", "period": "Q3 2026", "released": "2026-11-12", "actual": 0.7, "previous": 0.4, "consensus": 0.7, "also": "September GDP MoM +0.2% against 0.0% expected." },
       "labour": { "series": "ILO unemployment rate", "period": "Oct 2026", "released": "2026-12-15", "actual": 4.7, "previous": 4.6, "consensus": 4.6, "also": "Employment change +114k against +165k expected (previous +156k)." }
     },
@@ -35,11 +35,11 @@
     "AUD": {
       "inflation": { "series": "Monthly CPI indicator YoY", "period": "Oct 2026", "released": "2026-11-25", "actual": 4.9, "previous": 4.3, "consensus": 4.8, "also": "Trimmed mean 3.8% against 3.6% expected: core is heating too." },
       "growth": { "series": "GDP QoQ", "period": "Q3 2026", "released": "2026-12-02", "actual": 0.3, "previous": 0.5, "consensus": 0.5, "also": "YoY 1.9% against 2.1% expected. Q2 revised up to 0.5% from 0.4%." },
-      "labour": { "series": "Unemployment rate", "period": "Oct 2026", "released": "2026-11-19", "actual": 4.9, "previous": 4.7, "consensus": 4.7, "also": "Employment -43.5k against +25k expected (previous -36.4k)." }
+      "labour": { "series": "Unemployment rate", "period": "Nov 2026", "released": "2026-12-17", "actual": 4.8, "previous": 4.9, "consensus": 4.9, "also": "Employment +17.9k against +25k expected (previous -43.9k)." }
     },
     "NZD": {
       "inflation": { "series": "CPI QoQ", "period": "Q3 2026", "released": "2026-10-21", "actual": 0.7, "previous": 1.5, "consensus": 0.8, "also": "Annual rate 3.7% (Market Context)." },
-      "growth": { "series": "GDP QoQ", "period": "Q2 2026", "released": "2026-09-16", "actual": 0.2, "previous": 0.9, "consensus": 0.1 },
+      "growth": { "series": "GDP QoQ", "period": "Q3 2026", "released": "2026-12-16", "actual": 0.3, "previous": 0.0, "consensus": 0.5, "also": "YoY 1.7% against 2.1% expected. Q2 revised down to 0.0% from 0.2%." },
       "labour": { "series": "Unemployment rate", "period": "Q3 2026", "released": "2026-11-03", "actual": 5.7, "previous": 5.6, "consensus": 5.5, "also": "Employment -0.1% QoQ against +0.4% expected." }
     }
   }
