@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-17T12:46:16.767Z",
+ "generatedAt": "2026-12-17T17:46:30.988Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 22
+   "kept": 21
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -126,6 +126,46 @@
   }
  },
  "entries": [
+  {
+   "id": "1g2u0ga",
+   "ccy": "EUR",
+   "date": "2026-12-17",
+   "kind": "presser",
+   "title": "Monetary policy statement",
+   "speaker": "Christine Lagarde",
+   "role": "President",
+   "voter": true,
+   "url": "https://www.ecb.europa.eu/press/press_conference/monetary-policy-statement/2026/html/ecb.is261217~6ec8abb070.en.html",
+   "src": "ecb",
+   "summary": null,
+   "mp": true,
+   "tone": "hawkish",
+   "hawk": 3,
+   "dove": 0,
+   "quote": "Our past interest rate increases are gradually feeding into higher borrowing costs for firms and households.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "1343v2z",
+   "ccy": "EUR",
+   "date": "2026-12-17",
+   "kind": "statement",
+   "title": "Monetary policy decisions",
+   "speaker": "Governing Council",
+   "role": null,
+   "voter": true,
+   "url": "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html",
+   "src": "ecb",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Monetary policy decisions. 17 December 2026 .",
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "1b0zl8l",
    "ccy": "EUR",
@@ -160,10 +200,10 @@
    "summary": "The Bank of England’s Monetary Policy Committee is responsible for making decisions about Bank Rate.",
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 42,
    "dove": 25,
    "quote": "I had preferred to increase Bank Rate by 50 basis points.",
-   "toneBy": "words",
    "read": "page"
   },
   {
