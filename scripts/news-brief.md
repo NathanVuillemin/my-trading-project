@@ -4,38 +4,51 @@ Run by the scheduled task `desk-news-brief` every morning. Rewrites the two brie
 `dashboard/desk/data/news.json`, which the Today page's News panel shows ("Today" and "Week of ..."). The desk reads
 the file from GitHub, so a push is enough; no deploy is needed.
 
-## Rules
+Since 2026-12-17 the work is split to save Claude usage: a script gathers the facts (no model), a free model drafts
+(`news-brief-free`, Omni AI system), a script checks the draft, Claude checks the meaning and publishes. Claude no
+longer searches the web for this task.
+
+## Rules (for whoever writes a bullet)
 - **Facts only.** What happened and what is scheduled. Never a call, a bias, a forecast or a trade idea: those are
-  Nathan's (Trading Routine Backbone, principle 5).
-- **Every price figure comes from `node scripts/news-facts.mjs`.** Never type a level or a move from memory or from a
-  headline. If the script errors for a market, leave that market out.
-- **Every other fact needs a source** found today (web search). Prefer the company, central bank, agency or a major
-  wire. If sources disagree, use the primary source or leave it out. Dates must be checked, not assumed.
-- **Scheduled events:** take days, times and central-bank decision dates from the TradingView MCP
-  (`mcp-tv-get-economic-calendar`, countries `US,EU,GB,JP,CH,CA,AU,NZ`; times are UTC, write them as UK time).
-  Never give a time you did not confirm there or at the source. If a central-bank date is not in the calendar or
-  confirmed by the bank, say so.
-- **TradingView MCP (paid) is the first source** for calendar, headlines (`mcp-tv-get-news`, `mcp-tv-get-news-story`)
-  and any extra market read the script does not cover (`mcp-tv-get-ohlcv`, e.g. CBOE:VIX3M, TVC:MOVE, INDEX:S5FI).
-  A headline still needs a source link in `sources`. If the MCP is unavailable, fall back to web search.
-- Short, plain sentences. 3 to 5 bullets per list. Write currencies and pairs as codes (AUD, AUDJPY).
-- Keep `links` and `note` as they are.
+  Nathan's (Trading Routine Backbone, principle 5). A calendar forecast is fine, labelled "forecast".
+- **Only the inputs file.** Every fact comes from a line of `inbox/news/inputs-<date>.md` and every bullet ends with
+  the ids it used, e.g. `[F1, E12]`. Prices only from `F` lines (from `scripts/news-facts.mjs`), copied exactly. Data
+  and times only from `E` lines (already UK time). News only from `H` headlines, attributed, never more than the
+  headline says.
+- Short, plain sentences. 3 to 5 bullets per list. Currencies and pairs as codes (AUD, AUDJPY).
+- Keep `links` and `note` in news.json as they are.
 
 ## Steps
 1. `git pull --rebase --autostash origin main` in the trading repo.
-2. `node scripts/news-facts.mjs` and keep the output.
-3. Pull the TradingView calendar (yesterday to the end of next week, `min_importance` 0) and TradingView news.
-   Then search the web for anything missing: the last session's market story (equities, rates, FX, commodities, crypto) and its causes;
-   anything since the close (Asia session, overnight headlines); this week's economic calendar for the eight FX
-   majors (US, euro area, UK, Japan, Switzerland, Canada, Australia, New Zealand) and central-bank meetings.
-4. Write `brief` = the latest session (and any overnight news):
-   `{ date: today (YYYY-MM-DD, local), summary: [what happened], watch: [what to look for today and tomorrow], sources: [2-4 {title, url}] }`.
-5. Write `week`:
-   - Monday to Friday: `weekOf` = this week's Monday; `happened` = the week so far (from Monday's open; on Monday,
-     the previous week in one or two bullets); `ahead` = the rest of this week's calendar.
-   - Saturday and Sunday: `weekOf` = the coming Monday; `happened` = the week just gone; `ahead` = the coming week.
-   - Same shape: `{ weekOf, happened: [], ahead: [], sources: [] }`.
-6. Check the file parses: `node -e "JSON.parse(require('fs').readFileSync('dashboard/desk/data/news.json','utf8'))"`.
-7. Commit only `dashboard/desk/data/news.json` with message `News brief YYYY-MM-DD (desk)` and push. If the push is
+2. `node scripts/news-inputs.mjs` prints the inputs path. If it exits non-zero, stop and report the error. If the
+   file ends with a `## Problems` section, carry on with what is there and mention it in the report.
+3. **Free draft.** Call the omniroute MCP tool `omni_agent` (load with ToolSearch
+   `select:mcp__omniroute__omni_agent` if deferred) with agent `news-brief-free`, cwd the trading repo, prompt:
+   ```
+   Inputs: <inputs path>
+   Draft: <repo>\inbox\news\draft-<date>.json
+   Today: <YYYY-MM-DD> (<weekday>)
+   ```
+4. **Script check.** `node scripts/news-check.mjs <inputs> <draft>`. It checks shape, bullet counts, that every id
+   exists, that every number appears in a cited line, and bias words.
+   - On `RESULT: FAILED`, call `omni_agent` once more with the same three lines, then
+     `The draft file already exists. A check failed. Read the draft, fix these, keep everything else, write the file again:`
+     and one `Fix: ...` line per FAIL line. Check again.
+5. **Fallback.** If `omni_agent` errors, times out, writes no draft, or the draft still fails after the one repair:
+   write the draft yourself from the inputs file, same JSON shape and rules (the agent file
+   `agents/trading-opencode/news-brief-free.md` in the Omni AI system repo has the shape), then run the check until
+   it passes. Say "fallback: Claude wrote the draft (<reason>)" in the report.
+6. **Claude meaning check** (the script cannot see these). Read each bullet next to the lines it cites and fix the
+   draft in place:
+   - labels stay with their own numbers (deposit vs refi rate, MoM vs YoY, core vs headline, which country);
+   - one time per bullet, and it is the time of every item in that bullet (split or drop otherwise);
+   - `watch` is today and tomorrow only; `ahead` is only what is still to come; `happened` only what is out;
+   - nothing the cited headline does not say; nothing that reads as a view;
+   - the most market-moving items are in (central-bank decisions, CPI, GDP, jobs for the eight majors).
+   Run the check again after any edit.
+7. `node scripts/news-check.mjs <inputs> <draft> --apply` writes `brief` and `week` into news.json without the ids.
+   Then `node -e "JSON.parse(require('fs').readFileSync('dashboard/desk/data/news.json','utf8'))"`.
+8. Commit only `dashboard/desk/data/news.json` with message `News brief YYYY-MM-DD (desk)` and push. If the push is
    rejected, `git pull --rebase --autostash origin main` and push again (up to 3 times).
-8. Report in two lines: the brief's date and the first summary bullet.
+9. Report in three lines: the brief's date and first summary bullet; who drafted (free model first try / after repair
+   / Claude fallback); how many bullets you changed in step 6.
