@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-17T05:46:34.434Z",
+ "generatedAt": "2026-12-17T11:42:15.007Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 19
+   "kept": 23
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -126,6 +126,46 @@
   }
  },
  "entries": [
+  {
+   "id": "1b0zl8l",
+   "ccy": "EUR",
+   "date": "2026-12-17",
+   "kind": "speech",
+   "title": "60 years of the IEOM",
+   "speaker": "Emmanuel Moulin",
+   "role": "Banque de France",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261217-60-years-ieom",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 1,
+   "dove": 0,
+   "quote": "In economies where the cost of living is already a structural issue, these changes call for particular vigilance.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "sky731",
+   "ccy": "USD",
+   "date": "2026-12-17",
+   "kind": "speech",
+   "title": "Undiscovered country",
+   "speaker": "John C. Williams",
+   "role": "Vice Chair FOMC, New York Fed",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261217-undiscovered-country",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "hawkish",
+   "hawk": 4,
+   "dove": 1,
+   "quote": "At its meeting last week, the FOMC raised the target range for the federal funds rate by one quarter of a percentage point, to 4- to 4-1/4 percent. 4 This policy action will help support a timely return of inflation to the Committee’s 2 percent goal.",
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "us16cz",
    "ccy": "USD",
