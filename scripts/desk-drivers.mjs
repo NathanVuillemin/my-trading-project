@@ -10,7 +10,8 @@
 //   inflation   05 Inflation / FX II: US CPI year on year vs recent annualised pace, and where the pace leads in 6 months.
 //   bounce      Alfie's test (00.4): was the equity bounce positioning or durable?
 //   stockBond   08 Correlations: rolling 60-day correlation of S&P and long Treasuries.
-//   pairs       00.9 Regimes: each of the 28 pairs as trend state x volatility state.
+//   regimes     00.9 Regimes: 28 pairs, DXY, indices, gold, oil, BTC as 21-day trend x volatility, with odds the state holds.
+//   reaction    Usual reaction: last move vs what 20-session sensitivity to the US 10y and WTI explains.
 //
 // Sources, all keyless: FRED's fredgraph.csv download, Yahoo Finance chart API.
 // Usage: node scripts/desk-drivers.mjs [--out path]
@@ -20,6 +21,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freshTail, hasFast, FAST_SRC } from './lib/fast-sources.mjs';
 import { alignMoves, reactionRow } from './lib/reaction-math.mjs';
+import { regimeStates, regimeSummary } from './lib/regime-math.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i === -1 ? d : process.argv[i + 1]; };
@@ -255,26 +257,41 @@ if (eq) {
   });
 }
 
-// ---------- pair regimes (00.9) ----------
-out.pairs = await safe('pairs', async () => {
+// ---------- market regimes (00.9) ----------
+// Each market as trend (close vs 21-day EMA) × volatility (20-day vs its 1-year median), with how long such
+// states have lasted over the last 1,600 sessions. Replaces the old 50-day pair regimes.
+out.regimes = await safe('regimes', async () => {
   const FEED = { EUR: ['EURUSD=X', false], GBP: ['GBPUSD=X', false], AUD: ['AUDUSD=X', false], NZD: ['NZDUSD=X', false], JPY: ['JPY=X', true], CHF: ['CHF=X', true], CAD: ['CAD=X', true] };
   const usd = {};
-  for (const [c, [sym, inv]] of Object.entries(FEED)) usd[c] = (await yahoo(sym)).map((x) => ({ d: x.d, v: inv ? 1 / x.v : x.v }));
-  const dates = usd.EUR.map((x) => x.d).filter((d) => Object.values(usd).every((rows) => rows.some((r) => r.d === d)));
-  const val = (c, d) => (c === 'USD' ? 1 : at(usd[c], d));
+  for (const [c, [sym, inv]] of Object.entries(FEED)) usd[c] = new Map((await yahoo(sym, '10y')).map((x) => [x.d, inv ? 1 / x.v : x.v]));
+  const dates = [...usd.EUR.keys()].filter((d) => Object.values(usd).every((m) => m.has(d)));
+  const val = (c, d) => (c === 'USD' ? 1 : usd[c].get(d));
   const ORDER = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
-  const res = {};
+  const series = [];
   for (let i = 0; i < ORDER.length; i++) for (let j = i + 1; j < ORDER.length; j++) {
-    const b = ORDER[i], q = ORDER[j], px = dates.map((d) => val(b, d) / val(q, d));
-    const k = 2 / 51; let ema = px[0]; const emas = px.map((p) => (ema = p * k + ema * (1 - k)));
-    const absMoves = px.map((p, t) => (t ? Math.abs(p / px[t - 1] - 1) : null)).slice(1);
-    const vol20 = (t) => absMoves.slice(t - 20, t).reduce((s, x) => s + x, 0) / 20;
-    const vols = []; for (let t = 20; t <= absMoves.length; t++) vols.push(vol20(t));
-    const volNow = vols[vols.length - 1], volMed = [...vols.slice(-252)].sort((a, b) => a - b)[Math.floor(Math.min(252, vols.length) / 2)];
-    const n = px.length, trend = px[n - 1] >= emas[n - 1] ? 'up' : 'down', vol = volNow >= volMed ? 'high' : 'low';
-    res[b + q] = { trend, vol, regime: `${trend === 'up' ? 'rising' : 'falling'}, ${vol} volatility`, vsEmaPct: r2((px[n - 1] / emas[n - 1] - 1) * 100), volRatio: r2(volNow / volMed) };
+    const b = ORDER[i], q = ORDER[j];
+    series.push([b + q, 'FX', dates.map((d) => ({ d, v: val(b, d) / val(q, d) }))]);
   }
-  return { asOf: dates[dates.length - 1], method: 'Trend: close vs 50-day EMA. Volatility: 20-day average absolute daily move vs its 1-year median.', pairs: res };
+  const OTHER = [['DXY', 'DX-Y.NYB', 'FX'], ['S&P 500', '^GSPC', 'Equity'], ['Nasdaq 100', '^NDX', 'Equity'], ['Russell 2000', '^RUT', 'Equity'], ['DAX', '^GDAXI', 'Equity'],
+    ['Gold', 'GC=F', 'Commodity'], ['WTI oil', 'CL=F', 'Commodity'], ['Bitcoin', 'BTC-USD', 'Crypto']];
+  for (const [name, sym, group] of OTHER) { const s = await safe(`regimes ${name}`, () => yahoo(sym, '10y')); if (s) series.push([name, group, s.filter((x) => x.v > 0)]); }
+  const LABEL = { 'up-calm': 'rising, calm', 'up-volatile': 'rising, volatile', 'down-calm': 'falling, calm', 'down-volatile': 'falling, volatile' };
+  const rows = [];
+  for (const [name, group, s] of series) {
+    const st = regimeStates(s), sum = regimeSummary(st);
+    if (!sum) { warns.push(`regimes ${name}: under ${252 + 20} sessions`); continue; }
+    const last = st[st.length - 1];
+    rows.push({
+      name, group, asOf: last.d, state: sum.state, trend: last.trend, vol: last.vol, regime: LABEL[sum.state], days: sum.days,
+      pStay: r2(sum.pStay, 3), p21: r2(sum.p21, 3), usualRun: r2(sum.usualRun, 1), distPct: r2(last.distPct), volRatio: r2(last.volRatio), sample: sum.sample,
+    });
+  }
+  if (rows.length < 30) throw new Error(`only ${rows.length} markets`);
+  return {
+    asOf: dates[dates.length - 1],
+    method: 'Trend: close vs its 21-day EMA. Volatility: 20-day stdev of daily moves vs its 1-year median. Odds: over the last 1,600 sessions, share of days in this state still in it the next day / 21 sessions later. Usual run: average length of a finished stretch in this state.',
+    rows,
+  };
 });
 
 // ---------- unusual moves (Alfie's vol-adjusted z ranking) ----------
@@ -385,6 +402,6 @@ out.warns = warns;
 writeFileSync(OUT, JSON.stringify(out) + '\n');
 console.log(`liquidity ${out.liquidity?.netBn}bn (4w ${out.liquidity?.chg4wBn}) · real 10y ${out.gold?.realYield10y?.value} · curve ${out.curve?.pairs?.map((p) => `${p.name} ${p.m1.tag}`).join(', ')}`);
 console.log(`growth breadth ${JSON.stringify(out.growth?.breadth)} · core CPI y/y ${out.inflation?.core?.yoy} 3m ann ${out.inflation?.core?.ann3m}`);
-console.log(`bounce durable ${out.bounce?.durable}/${out.bounce?.n} · stock-bond corr ${out.stockBond?.corr60d} · pairs ${Object.keys(out.pairs?.pairs || {}).length}`);
+console.log(`bounce durable ${out.bounce?.durable}/${out.bounce?.n} · stock-bond corr ${out.stockBond?.corr60d} · regimes ${out.regimes?.rows?.length}`);
 if (warns.length) console.log('Warnings:\n  ' + warns.join('\n  '));
 console.log(`Wrote ${OUT}`);

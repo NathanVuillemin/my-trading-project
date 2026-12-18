@@ -846,7 +846,7 @@ render.scorecard = async (main) => {
   const leanOf = (c) => ({ hawkish: 1, dovish: -1 }[card.currencies[c].lean] || 0);
   const pagesOf = (p) => {
     const b = p.pair.slice(0, 3), q = p.pair.slice(3), s = p.dir === 'LONG' ? 1 : -1;
-    const pr = prices?.pairs?.[p.pair], tr = drv?.pairs?.pairs?.[p.pair], ps = pos ? posPairState(PC, p.pair, p.dir) : null;
+    const pr = prices?.pairs?.[p.pair], tr = drv?.regimes?.rows?.find((r) => r.name === p.pair), ps = pos ? posPairState(PC, p.pair, p.dir) : null;
     const wkEnd = new Date(Date.parse(monday + 'T12:00:00Z') + 5 * 864e5).toISOString().slice(0, 10);
     const ev = card.events.filter((e) => (e.currency === b || e.currency === q) && e.date >= monday && e.date <= wkEnd);
     return [
@@ -2843,24 +2843,27 @@ render.drivers = async (main) => {
     <div>${lineSvg(sb.history, { h: 100, min: -1, max: 1, hlines: [{ v: 0 }], bands: [{ from: 0.2, to: 1, fill: 'var(--bear-bg)' }, { from: -1, to: -0.2, fill: 'var(--bull-bg)' }], label: 'Rolling stock-bond correlation' })}</div></div>
     <p class="small faint">Module 08: the mix of growth, inflation and liquidity sets the correlation. Positive (red zone) = bonds stop hedging stocks, as in 2022.</p>`, null, '', sd(sb.asOf, 'yahoo:SPY', 'yahoo:TLT'));
 
-  const pr = d.pairs;
-  const pairMap = () => {
-    const W = 520, H = 300, M = 34, ps = Object.entries(pr.pairs), xs = ps.map(([, p]) => p.vsEmaPct), ys = ps.map(([, p]) => p.volRatio);
-    const xMax = Math.max(1, ...xs.map(Math.abs)) * 1.1, yLo = Math.min(0.5, ...ys) * 0.95, yHi = Math.max(1.5, ...ys) * 1.05;
-    const X = (v) => W / 2 + (v / xMax) * (W / 2 - M), Y = (v) => H - M - ((v - yLo) / (yHi - yLo)) * (H - 2 * M);
-    return `<svg class="line-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="28 pairs by trend and volatility">
-      <line x1="${W / 2}" x2="${W / 2}" y1="${M / 2}" y2="${H - M}" stroke="var(--line)"/><line x1="${M}" x2="${W - M}" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--line)"/>
-      <text x="${M}" y="${M / 2 + 8}" class="rd-q">Falling, high volatility (real bear)</text><text x="${W - M}" y="${M / 2 + 8}" text-anchor="end" class="rd-q">Rising, high volatility (with whiplash)</text>
-      <text x="${M}" y="${H - M - 6}" class="rd-q">Falling, low volatility (quiet)</text><text x="${W - M}" y="${H - M - 6}" text-anchor="end" class="rd-q">Rising, low volatility (calm grind)</text>
-      ${ps.map(([k, p]) => `<g><circle cx="${X(p.vsEmaPct)}" cy="${Y(p.volRatio)}" r="3.5" fill="${p.trend === 'up' ? 'var(--bull)' : 'var(--bear)'}"/><text x="${X(p.vsEmaPct) + 5}" y="${Y(p.volRatio) + 3}" class="g-axis" fill="var(--muted)">${k}</text><title>${k}: ${p.vsEmaPct}% from 50-day EMA, volatility ${p.volRatio}x its 1-year median</title></g>`).join('')}
-      <text x="${W / 2}" y="${H - 8}" text-anchor="middle" class="g-axis">% from 50-day EMA →</text><text x="8" y="${H / 2}" class="g-axis" transform="rotate(-90 8 ${H / 2})" text-anchor="middle">volatility vs 1-year median →</text></svg>`;
+  const rg = d.regimes;
+  const RG_STATES = [['up-calm', 'Rising, calm', 'bull'], ['up-volatile', 'Rising, volatile', 'bull'], ['down-calm', 'Falling, calm', 'bear'], ['down-volatile', 'Falling, volatile', 'bear']];
+  const rgPct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%<div style="height:5px;background:var(--line);border-radius:3px;margin-top:3px;max-width:90px"><i style="display:block;height:5px;width:${Math.round(p * 100)}%;background:var(--muted);border-radius:3px"></i></div>`);
+  const rgRow = (r) => {
+    const st = RG_STATES.find(([k]) => k === r.state), old = r.usualRun != null && r.days > r.usualRun;
+    return `<tr><td><b>${esc(r.name)}</b> <span class="faint small">${esc(r.group)}</span></td>
+      <td><span class="pill ${st?.[2] || 'flat'}" style="white-space:nowrap">${esc(st?.[1] || r.regime)}</span></td>
+      <td class="num">${r.days}${old ? '<div class="small faint">past usual</div>' : ''}</td><td class="num">${rgPct(r.pStay)}</td><td class="num">${rgPct(r.p21)}</td>
+      <td class="num">${r.usualRun == null ? '—' : `${r.usualRun} days`}</td><td class="num ${r.distPct > 0 ? 'up' : r.distPct < 0 ? 'down' : 'muted'}">${sgn(r.distPct)}%</td></tr>`;
   };
-  const pairsPanel = !pr ? '' : panel('The 28 pairs: trend × volatility', `${pairMap()}<p class="small faint">Module 00.9: trend state × volatility state = four regimes with different behaviour. Continuation setups tend to suit calm trends; reversals suit high volatility. ${esc(pr.method)} As of ${esc(fmtDate(pr.asOf))}.</p>`, null, '', pr.asOf);
+  const rgOrder = (r) => (r.name === 'DXY' ? 0 : { FX: 1, Equity: 2, Commodity: 3, Crypto: 4 }[r.group] ?? 5);
+  const rgPanel = !rg?.rows?.length ? '' : panel('Market regimes: trend × volatility, and how long they last', `
+    <div class="kpis">${RG_STATES.map(([k, label, cls]) => `<div><label><span class="pill ${cls}">${label}</span></label><span class="num big">${rg.rows.filter((r) => r.state === k).length}</span><span class="small faint"> markets</span></div>`).join('')}</div>
+    <div class="table-wrap"><table class="bc-table"><thead><tr><th>Market</th><th>Regime now</th><th>Days in it</th><th title="share of days in this state still in it the next day">Holds tomorrow</th><th title="share of days in this state that were in the same state 21 sessions later">Same state in a month</th><th>Usual run</th><th>vs 21-day avg</th></tr></thead>
+      <tbody>${[...rg.rows].sort((a, b) => rgOrder(a) - rgOrder(b)).map(rgRow).join('')}</tbody></table></div>
+    <p class="small faint">Module 00.9: trend state × volatility state = four regimes with different behaviour. Continuation setups tend to suit calm trends; reversals suit volatile ones. "Holds tomorrow" near 85% is normal: states are sticky day to day. "Same state in a month" shows how often it was still there 21 sessions on. "Past usual": the current stretch is already longer than this state's average run. ${esc(rg.method)}</p>`, null, '', sd(rg.asOf, 'yahoo'));
 
   main.innerHTML = head('Drivers', 'What is driving each market, and when it stops: the market regime, each currency\'s real-world drivers and correlations against their normal, then the cross-asset readings Market Context does not carry (liquidity, gold\'s drivers, the US curve, growth breadth, the inflation pace, equity bounce quality, the stock-bond link, every pair\'s trend regime). Updated daily.') +
     ((d.warns || []).length ? `<div class="note small">Data warnings: ${d.warns.map(esc).join(' · ')}</div>` : '') +
     `<div class="note small">The market regime (risk-on or risk-off, the policy-regime map, duration × credit) is on <a href="regime.html">Regime →</a></div>` + whoIsDriving(corr, card) +
-    rxPanel + liqPanel + goldPanel + curvePanel + ccPanel + growthPanel + infPanel + bouncePanel + sbPanel + pairsPanel;
+    rxPanel + rgPanel + liqPanel + goldPanel + curvePanel + ccPanel + growthPanel + infPanel + bouncePanel + sbPanel;
 
   const toggle = (row) => {
     const id = row.dataset.link, box = main.querySelector(`[data-dive="${CSS.escape(id)}"]`);
