@@ -267,13 +267,25 @@ document.addEventListener('click', async (ev) => {
   try { await ghRead('killswitches'); location.reload(); }
   catch (e) { ghToken.set(''); const el = $('#gh-err'); if (el) el.textContent = `Token did not work: ${e.message}`; }
 });
-// TradingView's free embeddable mini chart: the one tick-live element on the desk.
+// Light or dark (2026-12-18): dark unless this device chose light with the top-bar button. The page head sets
+// data-theme from localStorage before paint; this reads it back.
+const deskTheme = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+function paintThemeBtn() {
+  const b = $('#theme-btn'); if (!b) return;
+  const light = deskTheme() === 'light';
+  b.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+  b.title = b.getAttribute('aria-label');
+  b.innerHTML = light
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+}
+// TradingView's free embeddable mini chart: the one tick-live element on the desk. Redrawn when the theme changes.
 function tvMini(el, symbol) {
-  el.classList.add('tradingview-widget-container');
+  el.classList.add('tradingview-widget-container'); el.dataset.tv = symbol;
   el.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
   const s = document.createElement('script');
   s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js'; s.async = true;
-  s.innerHTML = JSON.stringify({ symbol, width: '100%', height: 170, locale: 'en', dateRange: '5D', colorTheme: 'dark', isTransparent: true, autosize: false });
+  s.innerHTML = JSON.stringify({ symbol, width: '100%', height: 170, locale: 'en', dateRange: '5D', colorTheme: deskTheme(), isTransparent: true, autosize: false });
   el.appendChild(s);
 }
 
@@ -301,8 +313,19 @@ function shell(page) {
     <header class="topbar"><div class="topbar-inner">
       <a class="brand" href="index.html">Trading <span>Desk</span></a>
       <nav class="nav">${top}</nav>
+      <button type="button" class="theme-btn" id="theme-btn"></button>
     </div><div class="subnav-wrap">${rows}</div></header>
     ${mockBar}`);
+  paintThemeBtn();
+  $('#theme-btn').addEventListener('click', () => {
+    const next = deskTheme() === 'dark' ? 'light' : 'dark';
+    const root = document.documentElement;
+    root.classList.add('theme-anim'); setTimeout(() => root.classList.remove('theme-anim'), 600);
+    root.dataset.theme = next;
+    try { localStorage.setItem('desk.theme', next); } catch (e) { /* private mode: this visit only */ }
+    paintThemeBtn();
+    document.querySelectorAll('.tradingview-widget-container[data-tv]').forEach((el) => tvMini(el, el.dataset.tv));
+  });
   document.querySelector('.topbar .nav').addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-sec]'); if (!b) return;
     const open = b.getAttribute('aria-expanded') !== 'true';
@@ -3445,7 +3468,7 @@ render.countries = async (main) => {
 };
 
 // ---------- playbook (the course's framework, protocols and reference points) ----------
-const PB_FUNNEL_FILL = ['#1d2733', '#2a3a4c', 'var(--accent)', '#4f8fd8', 'var(--pos-fast)'];
+const PB_FUNNEL_FILL = ['var(--fn-1)', 'var(--fn-2)', 'var(--accent)', 'var(--fn-4)', 'var(--pos-fast)'];
 function pbFunnel(layers, { tones = null, compact = false, links = true } = {}) {
   const W = compact ? 200 : 520, bandH = compact ? 18 : 40, gap = compact ? 3 : 6, H = layers.length * (bandH + gap);
   const top = W * 0.96, bottom = W * 0.3;
@@ -3942,7 +3965,7 @@ function cbGauge(score, { w = 92, label = true } = {}) {
   const needle = score == null ? '' : (() => { const [x, y] = pt(Math.max(-1, Math.min(1, score))); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3" fill="var(--text)"/>`; })();
   const word = cbToneWord(score);
   return `<svg class="cb-gauge" viewBox="0 0 ${w} ${h + (label ? 12 : 0)}" width="${w}" role="img" aria-label="Net tone ${word}${score == null ? '' : ` (${score})`}">
-    ${arc(-1, -0.34, 'var(--bear)')}${arc(-0.34, 0.34, '#3a4656')}${arc(0.34, 1, 'var(--bull)')}${needle}
+    ${arc(-1, -0.34, 'var(--bear)')}${arc(-0.34, 0.34, 'var(--gauge-mid)')}${arc(0.34, 1, 'var(--bull)')}${needle}
     ${label ? `<text x="${cx}" y="${h + 10}" text-anchor="middle" class="cb-gauge-t ${CB_TONE_CLS[word] ? `${CB_TONE_CLS[word]}-t` : ''}">${word}</text>` : ''}</svg>`;
 }
 // Tone trail: every entry of the last 90 days as a dot, above the line hawkish, below dovish, on it neutral. Filled = sets
