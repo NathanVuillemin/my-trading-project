@@ -2761,6 +2761,24 @@ render.drivers = async (main) => {
       ${goldRow('', 'Gold futures', g.goldFutures, '', () => '')}
     </div><p class="small faint">Module 23: real rates anchor the trend, flows set the tempo, stress events bend the curve. Central-bank buying can override the real-yield link (2022-24).</p>`, null, '', [sd(g.realYield10y?.asOf, srcOf(d, 'DFII10')), sd(g.dollarBroad?.asOf, g.dollarBroad?.index === 'DXY' ? 'yahoo:DX-Y.NYB' : 'fred:DTWEXBGS'), sd(g.goldFutures?.asOf, 'yahoo:GC=F'), sd(g.vix?.asOf, 'yahoo:^VIX'), sd(g.hySpread?.asOf, srcOf(d, 'BAMLH0A0HYM2')), sd(liq?.asOf, 'fred:WALCL'), sd(mm?.date, 'cftc')]);
 
+  // Usual reaction (Alfie): each market's last move against what its recent sensitivity to the US 10y and oil
+  // predicted. Biggest gaps first. Spec: docs/superpowers/specs/2026-12-18-usual-reaction-design.md.
+  const rx = d.reaction;
+  const rxPill = { 'in line': 'flat', 'above expected': 'warn', 'below expected': 'warn', 'drivers not in charge': 'flat' };
+  const rxCorr = (c) => `<span class="num small" style="white-space:nowrap">${[c.d5, c.d20, c.d60].map((v) => (v == null ? '–' : v.toFixed(2))).join(' / ')}</span>${c.trend === 'strengthening' ? ' <span class="small" title="20-day link stronger than 60-day">↑</span>' : c.trend === 'weakening' ? ' <span class="small" title="20-day link weaker than 60-day">↓</span>' : ''}`;
+  const rxRow = (r) => `<tr><td><b>${esc(r.name)}</b> <span class="faint small">${esc(r.group)}</span></td>
+      <td>${chg(r.move, '%')}</td><td>${chg(r.expected, '%')}</td>
+      <td>${chg(r.gap, '%')}${r.gapPts != null ? `<div class="small faint">${sgn(r.gapPts, 1)} pts</div>` : ''}</td>
+      <td class="num">${r.gapZ == null ? '–' : `${Math.abs(r.gapZ).toFixed(1)}×`}</td><td>${chg(r.gap5d, '%')}</td>
+      <td class="num small" title="share of the last 20 days' moves the 10y and oil explain">${Math.round(r.r2 * 100)}%</td>
+      <td>${rxCorr(r.corr.rate)}</td><td>${rxCorr(r.corr.oil)}</td>
+      <td><span class="pill ${rxPill[r.read] || 'flat'}">${esc(r.read)}</span></td></tr>`;
+  const rxPanel = !rx?.rows?.length ? '' : panel('Usual reaction: how much of the last move rates and oil explain', `
+    <p class="small">Last session ${esc(fmtDate(rx.asOf))}${rx.drivers ? `: US 10y ${sgn(rx.drivers.rateBp, 1)}bp, WTI ${sgn(rx.drivers.oilPct, 2)}%` : ''}. <b>Expected</b> is the move each market's last-20-session sensitivity to those two would give; <b>gap</b> is what is left over.</p>
+    <div class="table-wrap"><table class="bc-table"><thead><tr><th>Market</th><th>Move</th><th>Expected</th><th>Gap</th><th title="gap divided by the fit's usual miss">Gap ×</th><th>5-day gap</th><th>Explained</th><th>Corr. to 10y<div class="small faint">5 / 20 / 60d</div></th><th>Corr. to oil<div class="small faint">5 / 20 / 60d</div></th><th>Read</th></tr></thead>
+      <tbody>${[...rx.rows].sort((a, b) => Math.abs(b.gapZ ?? 0) - Math.abs(a.gapZ ?? 0)).map(rxRow).join('')}</tbody></table></div>
+    <p class="small faint">Small gap: rates and oil explain the day. Big gap (1× or more): something else drove it, such as positioning, a sector story or a currency's own news. Worth a look before trusting the move. A gap that repeats over 5 days means the market is shrugging off (or overreacting to) its usual drivers. "Drivers not in charge": rates and oil explained under 10% of the last 20 days, so the gap means little. ↑/↓: the 20-day link is stronger/weaker than the 60-day one. Pick the market most tied to a driver when you hold a view on that driver. DAX closes before New York, so its day misses the US afternoon. ${esc(rx.method)}</p>`, null, '', sd(rx.asOf, 'yahoo:^TNX', 'yahoo:CL=F'));
+
   const cv = d.curve, mats = ['3M', '2Y', '5Y', '10Y', '30Y'];
   const curveShape = () => {
     const W = 300, H = 120, all = mats.flatMap((m) => [cv.yields[m].now, cv.yields[m].m3]), lo = Math.min(...all) - 0.15, hi = Math.max(...all) + 0.15;
@@ -2842,7 +2860,7 @@ render.drivers = async (main) => {
   main.innerHTML = head('Drivers', 'What is driving each market, and when it stops: the market regime, each currency\'s real-world drivers and correlations against their normal, then the cross-asset readings Market Context does not carry (liquidity, gold\'s drivers, the US curve, growth breadth, the inflation pace, equity bounce quality, the stock-bond link, every pair\'s trend regime). Updated daily.') +
     ((d.warns || []).length ? `<div class="note small">Data warnings: ${d.warns.map(esc).join(' · ')}</div>` : '') +
     `<div class="note small">The market regime (risk-on or risk-off, the policy-regime map, duration × credit) is on <a href="regime.html">Regime →</a></div>` + whoIsDriving(corr, card) +
-    liqPanel + goldPanel + curvePanel + ccPanel + growthPanel + infPanel + bouncePanel + sbPanel + pairsPanel;
+    rxPanel + liqPanel + goldPanel + curvePanel + ccPanel + growthPanel + infPanel + bouncePanel + sbPanel + pairsPanel;
 
   const toggle = (row) => {
     const id = row.dataset.link, box = main.querySelector(`[data-dive="${CSS.escape(id)}"]`);

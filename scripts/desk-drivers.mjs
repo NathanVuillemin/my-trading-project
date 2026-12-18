@@ -19,6 +19,7 @@ import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freshTail, hasFast, FAST_SRC } from './lib/fast-sources.mjs';
+import { alignMoves, reactionRow } from './lib/reaction-math.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i === -1 ? d : process.argv[i + 1]; };
@@ -302,6 +303,42 @@ out.moves = await safe('moves', async () => {
   // The date most markets share (Bitcoin trades at weekends and would otherwise date the whole list).
   const counts = rows.reduce((m, r) => ({ ...m, [r.asOf]: (m[r.asOf] || 0) + 1 }), {});
   return { asOf: Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0], method: 'Move divided by the standard deviation of daily moves over the 60 sessions before the last 5; the 5-day z uses that times √5.', rows };
+});
+
+// ---------- usual reaction (Alfie's "X better than rates and oil explain") ----------
+// Each market's last move against what its 20-session sensitivity to the US 10y and oil predicted.
+// Spec: docs/superpowers/specs/2026-12-18-usual-reaction-design.md.
+out.reaction = await safe('reaction', async () => {
+  const LIST = [
+    ['DXY', 'DX-Y.NYB', 'FX'], ['EURUSD', 'EURUSD=X', 'FX'], ['GBPUSD', 'GBPUSD=X', 'FX'], ['USDJPY', 'JPY=X', 'FX'], ['AUDUSD', 'AUDUSD=X', 'FX'],
+    ['NZDUSD', 'NZDUSD=X', 'FX'], ['USDCAD', 'CAD=X', 'FX'], ['USDCHF', 'CHF=X', 'FX'], ['AUDJPY', 'AUDJPY=X', 'FX'],
+    ['S&P 500', '^GSPC', 'Equity'], ['Nasdaq 100', '^NDX', 'Equity'], ['Russell 2000', '^RUT', 'Equity'], ['DAX', '^GDAXI', 'Equity'], ['Gold', 'GC=F', 'Commodity'],
+  ];
+  const [rate, oil] = await Promise.all([yahoo('^TNX', '6mo'), yahoo('CL=F', '6mo')]);
+  const rows = [];
+  for (const [name, sym, group] of LIST) {
+    const s = await safe(`reaction ${name}`, () => yahoo(sym, '6mo'));
+    if (!s) continue;
+    const r = reactionRow(alignMoves(s, rate, oil));
+    if (!r) { warns.push(`reaction ${name}: not enough shared days`); continue; }
+    const prev = at(s, r.asOf) / (1 + r.move / 100);   // prior close, to show index gaps in points
+    const c = (x) => ({ d5: r2(x.d5), d20: r2(x.d20), d60: r2(x.d60), trend: x.trend });
+    rows.push({
+      name, group, sym, asOf: r.asOf, move: r2(r.move), expected: r2(r.expected), gap: r2(r.gap), gapZ: r2(r.gapZ, 1), gap5d: r2(r.gap5d),
+      gapPts: group === 'FX' ? null : r2((r.gap / 100) * prev, 1), r2: r2(r.r2), bRate: r2(r.bRate, 4), bOil: r2(r.bOil, 3), read: r.read,
+      corr: { rate: c(r.corr.rate), oil: c(r.corr.oil) },
+    });
+  }
+  if (rows.length < 8) throw new Error(`only ${rows.length} markets`);
+  const counts = rows.reduce((m, x) => ({ ...m, [x.asOf]: (m[x.asOf] || 0) + 1 }), {});
+  const asOf = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+  const dr = alignMoves(rate, rate, oil);   // the drivers' own last moves, on the shared date
+  const i = dr.dates.lastIndexOf(asOf);
+  return {
+    asOf, drivers: i < 0 ? null : { rateBp: r2(dr.x1[i], 1), oilPct: r2(dr.x2[i]) },
+    method: 'Fit: market % move = a + b1 × US 10y bp move + b2 × WTI % move, over the 20 sessions before the last. Expected = b1 × 10y + b2 × oil on the last day (drift left out). Gap = actual − expected; gap × = gap ÷ the fit\'s usual miss. Correlations of daily moves over 5, 20 and 60 sessions.',
+    rows,
+  };
 });
 
 // ---------- commodity curve shape ----------
