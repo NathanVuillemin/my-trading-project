@@ -554,8 +554,6 @@ render.hub = async (main) => {
   const noData = '<span class="muted">No data yet</span>';
   const weekday = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
   const ov = overnight(reads, biases, since);
-  const overnightLine = () => `<button type="button" class="tdy-line" data-act="overnight" aria-expanded="false">${reads
-    ? `${ov.rows.length} ${ov.rows.length === 1 ? 'release' : 'releases'} since ${weekday(since)}, ${ov.touching} touch my biases` : 'No data yet on releases'}${reads?.updated ? ` · ${dateTag('reads', reads.updated)}` : ''} · News brief</button>`;
   const overnightDetail = () => {
     const releases = !reads ? noData : !ov.rows.length ? `<div class="muted">Nothing new since ${esc(weekday(since))}.</div>`
       : `<ul class="list">${ov.rows.map((r) => `<li><span class="ccy">${esc(r.ccy)}</span><span class="grow">${esc(r.print.series)} <span class="muted">${esc(r.print.period)}</span> <b class="num">${esc(r.print.actual)}</b>
@@ -620,15 +618,13 @@ render.hub = async (main) => {
       ${cell('Stress', st.word === 'no data yet' ? noData : `${esc(st.word)}${st.ratio ? ` · ratio <span class="num">${st.ratio.value.toFixed(2)}</span>` : ''}${st.hy ? ` · HY <span class="num">${st.hy.value.toFixed(2)}%</span> (${st.hy.chg4w > 0 ? '+' : st.hy.chg4w < 0 ? '−' : ''}${Math.abs(st.hy.chg4w).toFixed(2)}pp 4w)` : ''}`, stDates, 'regime.html')}</div>`;
   };
   const summaryHtml = () => `<div class="tdy">
-      <section class="panel tdy-overnight"><div id="tdy-line">${overnightLine()}</div><div class="tdy-detail" id="tdy-detail" hidden>${overnightDetail()}</div></section>
       <div class="grid sc-grid"><section class="panel"><div class="panel-head"><h2>My biases</h2><span class="small">${[dateTag('links', corr?.asOf), dateTag('prints', reads?.updated)].filter(Boolean).join(' · ')}</span></div>${biasRowsHtml()}</section>
         <section class="panel"><div class="panel-head"><h2>Pairs to look at</h2><span class="small">${pairsFrom()}</span><span id="tdy-age">${priceAge()}</span></div><div id="tdy-pairs">${lookPairsHtml()}</div></section></div>
       <section class="panel"><div class="panel-head"><h2>Daily numbers</h2></div>${dailyHtml()}</section></div>`;
 
   const statusHtml = () => {
     const next = events.filter((e) => e.date >= today).sort(byDate)[0];
-    return sessionState().map((s) => `<span class="pill ${s.open ? 'bull' : 'flat'}">${s.name} ${s.open ? 'open' : 'closed'}</span>`).join('') +
-      `<span class="grow"></span>` +
+    return `<span class="grow"></span>` +
       (next ? `<span class="small">Next of my events: <b>${esc(next.event)}</b> <span class="ccy">${esc(next.currency)}</span> · ${next.date === today ? 'today' : fmtDate(next.date)}</span>` : '') + priceAge();
   };
 
@@ -672,9 +668,47 @@ render.hub = async (main) => {
   };
 
   const hot = kills.filter((x) => x.status !== 'armed');
+  // ---------- hero (2026-12-18, liquid glass): the finding as the headline, one line, one button, strength bars ----------
+  // The headline follows the strength toggle (today / this week / 1 month); the bars slide to the new values.
+  let heroKey = 'wtdPct';
+  const HERO_KEYS = [['dayPct', 'Today'], ['wtdPct', 'This week'], ['m1Pct', '1 month']];
+  const heroDate = () => { const open = sessionState().filter((x) => x.open).map((x) => x.name);
+    const d = new Date(`${today}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    return `${esc(d)} · ${open.length ? `${open.join(open.length > 2 ? ', ' : ' and ')} open` : 'all sessions closed'}`; };
+  const heroTitle = () => todayHeadline(prices?.currencies, heroKey)?.text || `Today · ${fmtDate(today)}`;
+  const heroOrder = () => (prices ? [...CCYS].sort((a, b) => prices.currencies[a].rankWtd - prices.currencies[b].rankWtd) : CCYS);
+  const heroBar = (c) => { const v = prices?.currencies?.[c]?.[heroKey];
+    const scale = Math.max(0.5, ...CCYS.map((x) => Math.abs(prices?.currencies?.[x]?.[heroKey] ?? 0)));
+    const w = Number.isFinite(v) ? Math.abs(v) / scale * 50 : 0;
+    return { v, left: `${v >= 0 ? 50 : 50 - w}%`, width: `${w}%`, cls: v >= 0 ? 'up' : 'down', txt: Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '–' }; };
+  const heroBarsHtml = () => (!prices ? '<div class="empty small">Prices not reachable right now.</div>' : heroOrder().map((c) => { const b = heroBar(c);
+    return `<a class="hb-row" href="bias.html#${c}" data-ccy="${c}"><span class="ccy">${c}</span><span class="hb-track"><i class="hb-mid"></i><i class="hb-fill ${b.cls}" style="left:${b.left};width:${b.width}"></i></span><span class="num hb-v ${b.cls}">${b.txt}</span></a>`; }).join(''));
+  const setHero = () => {   // in place, so the bars glide instead of redrawing
+    if (!prices) return;
+    main.querySelectorAll('.hb-row').forEach((row) => { const b = heroBar(row.dataset.ccy), f = $('.hb-fill', row), t = $('.hb-v', row);
+      f.style.left = b.left; f.style.width = b.width; f.className = `hb-fill ${b.cls}`; t.textContent = b.txt; t.className = `num hb-v ${b.cls}`; });
+    $('#hero-h1').textContent = heroTitle();
+    const seg = $('#hero-seg'); seg.style.setProperty('--i', HERO_KEYS.findIndex(([k]) => k === heroKey));
+    seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.k === heroKey)));
+  };
+  const heroLine = () => todayLine({ pairs: pairs.length + plannedTrades.length, releases: reads ? ov.rows.length : null, since: weekday(since), hot: hot.length });
+  const heroHtml = () => `<section class="hero">
+      <div class="hero-text">
+        <p class="hero-date" id="hero-date">${heroDate()}</p>
+        <h1 id="hero-h1">${esc(heroTitle())}</h1>
+        <p class="hero-line">${esc(heroLine())}</p>
+        <div class="hero-btns"><a class="btn primary big" href="scorecard.html?week=${target}">Open weekly build</a><button type="button" class="btn big" data-act="overnight" aria-expanded="false" aria-controls="tdy-detail">News brief</button></div>
+      </div>
+      <section class="panel hero-card">
+        <div class="panel-head"><h2>Currency strength</h2>
+          <div class="seg" id="hero-seg" role="group" aria-label="Period" style="--i:${HERO_KEYS.findIndex(([k]) => k === heroKey)}"><i class="seg-thumb"></i>${HERO_KEYS.map(([k, l]) => `<button type="button" data-act="hero" data-k="${k}" aria-pressed="${k === heroKey}">${l}</button>`).join('')}</div></div>
+        <div class="hb" id="hero-bars">${heroBarsHtml()}</div>
+        <p class="small faint" style="margin:10px 0 0">Each currency against the other seven, averaged. Strongest this week at the top.</p>${asOfStamp(sd(priceDay(), 'coinbase'))}
+      </section>
+    </section>
+    <section class="panel tdy-overnight" id="tdy-detail" hidden>${overnightDetail()}${asOfStamp(sd(reads?.updated, 'mc'))}</section>`;
   const draw = () => {
-    main.innerHTML = head(`Today · ${fmtDate(today)}`, 'What changed overnight, my biases, the pairs to look at and the daily numbers; then my pairs and calls against live prices. What I am sent stays where I read it.',
-        `<a class="btn" href="scorecard.html?week=${target}">Weekly build →</a>`) +
+    main.innerHTML = heroHtml() +
       summaryHtml() +
       `<div class="statusbar" id="hub-status">${statusHtml()}</div>
       <div class="panel-head"><h2>My pairs${wk ? ` · week of ${fmtDate(wk.monday)}` : ''}</h2>${wk && wk.monday !== target ? `<a href="scorecard.html?week=${target}">No build yet for the week of ${fmtDate(target)} →</a>` : ''}</div>
@@ -694,6 +728,7 @@ render.hub = async (main) => {
   // Live parts only: the forms and the charts are left alone.
   const paint = () => {
     $('#hub-status').innerHTML = statusHtml();
+    $('#hero-date').innerHTML = heroDate(); setHero();
     $('#tdy-age').innerHTML = priceAge(); $('#tdy-pairs').innerHTML = lookPairsHtml();
     main.querySelectorAll('.pcard').forEach((el) => { const p = myPairs.find((x) => x.pair === el.dataset.pair); if (p) $('[data-live]', el).innerHTML = pairLive(p); });
     $('#hub-calls').innerHTML = callsHtml();
@@ -706,6 +741,9 @@ render.hub = async (main) => {
     if (b.dataset.act === 'overnight') {
       const open = $('#tdy-detail').hidden;
       $('#tdy-detail').hidden = !open; b.setAttribute('aria-expanded', String(open));
+      if (open) $('#tdy-detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+    } else if (b.dataset.act === 'hero') {
+      heroKey = b.dataset.k; setHero();
     } else if (b.dataset.act === 'attr') {
       attrKey = b.dataset.k;
       b.parentElement.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));

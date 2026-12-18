@@ -505,6 +505,28 @@
     return out;
   }
 
+  // Today hero (2026-12-18): the headline states the finding, the line under it counts what needs a look.
+  // key = dayPct | wtdPct | m1Pct on prices.currencies (each currency against the other seven, averaged).
+  const HERO_SPAN = { dayPct: 'today', wtdPct: 'the week', m1Pct: 'the month' };
+  function todayHeadline(currencies, key) {
+    const xs = Object.entries(currencies || {}).filter(([, v]) => Number.isFinite(v?.[key])).sort((a, b) => b[1][key] - a[1][key]);
+    if (xs.length < 2) return null;
+    const lead = xs[0], lag = xs.at(-1), span = HERO_SPAN[key] || 'the week';
+    if (Math.max(Math.abs(lead[1][key]), Math.abs(lag[1][key])) < 0.1) {
+      return { lead: null, lag: null, text: key === 'dayPct' ? 'A quiet day for currencies.' : `A quiet ${span.replace('the ', '')} for currencies.` };
+    }
+    return { lead: lead[0], lag: lag[0], text: `${lead[0]} leads ${span}. ${lag[0]} lags.` };
+  }
+  const NUM_WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const countOf = (n, one, many) => `${NUM_WORD[n] ?? n} ${n === 1 ? one : many}`;
+  function todayLine({ pairs, releases, since, hot }) {
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const a = pairs ? `${countOf(pairs, 'pair', 'pairs')} on watch` : 'no pair stands out';
+    const b = releases == null ? 'releases not loaded' : releases ? `${countOf(releases, 'release', 'releases')} since ${since}` : `nothing released since ${since}`;
+    const c = hot ? `${countOf(hot, 'kill switch', 'kill switches')} fired or near` : 'no kill switches near';
+    return `${cap(`${a}, ${b}, ${c}`)}.`;
+  }
+
   const DeskLogic = {
     CB_TONE_SIGN, CB_WEIGHT, cbTone, cbWindow, cbNetTone, cbShift, cbTrail, cbLatest, cbDecision, nextMeeting, printSurprise,
     CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_DIR, BIAS_GAP,
@@ -513,6 +535,7 @@
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
     addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, viewBeforeWeek, ksCurrency,
     businessDaysBetween, pricingStale, pricingRail, pricingPairDiff, pathAt, dotsGap,
+    todayHeadline, todayLine,
     actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = DeskLogic;

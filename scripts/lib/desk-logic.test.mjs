@@ -629,3 +629,41 @@ describe('scorecardWeek', () => {
     assert.equal(pick({ weeks: [] }), '2026-11-30');
   });
 });
+
+// Today hero (2026-12-18, liquid glass redesign): one headline that states the finding and one short line.
+describe('todayHeadline', () => {
+  const cur = { NZD: { wtdPct: 0.49 }, JPY: { wtdPct: 0.30 }, USD: { wtdPct: 0.27 }, CAD: { wtdPct: 0.08 },
+    CHF: { wtdPct: -0.09 }, AUD: { wtdPct: -0.11 }, EUR: { wtdPct: -0.28 }, GBP: { wtdPct: -0.65 } };
+  test('strongest leads, weakest lags, for the week', () => {
+    assert.deepEqual(L.todayHeadline(cur, 'wtdPct'), { lead: 'NZD', lag: 'GBP', text: 'NZD leads the week. GBP lags.' });
+  });
+  test('today and month wording', () => {
+    const day = { ...cur, AUD: { wtdPct: -0.11, dayPct: 0.83 }, USD: { wtdPct: 0.27, dayPct: -0.57 } };
+    assert.equal(L.todayHeadline(day, 'dayPct').text, 'AUD leads today. USD lags.');
+    const m = { USD: { m1Pct: 1.2 }, EUR: { m1Pct: -0.4 } };
+    assert.equal(L.todayHeadline(m, 'm1Pct').text, 'USD leads the month. EUR lags.');
+  });
+  test('quiet market: everything inside 0.10% says so', () => {
+    const flat = { USD: { wtdPct: 0.04 }, EUR: { wtdPct: -0.03 }, JPY: { wtdPct: 0.01 } };
+    assert.deepEqual(L.todayHeadline(flat, 'wtdPct'), { lead: null, lag: null, text: 'A quiet week for currencies.' });
+  });
+  test('no prices gives null', () => {
+    assert.equal(L.todayHeadline(null, 'wtdPct'), null);
+    assert.equal(L.todayHeadline({ USD: { wtdPct: null } }, 'wtdPct'), null);
+  });
+});
+
+describe('todayLine', () => {
+  test('counts pairs, releases and kill switches', () => {
+    assert.equal(L.todayLine({ pairs: 3, releases: 1, since: 'Thursday', hot: 0 }),
+      'Three pairs on watch, one release since Thursday, no kill switches near.');
+    assert.equal(L.todayLine({ pairs: 1, releases: 4, since: 'Friday', hot: 2 }),
+      'One pair on watch, four releases since Friday, two kill switches fired or near.');
+  });
+  test('nothing to watch and unknown releases', () => {
+    assert.equal(L.todayLine({ pairs: 0, releases: null, since: 'Monday', hot: 1 }),
+      'No pair stands out, releases not loaded, one kill switch fired or near.');
+    assert.equal(L.todayLine({ pairs: 12, releases: 0, since: 'Monday', hot: 0 }),
+      '12 pairs on watch, nothing released since Monday, no kill switches near.');
+  });
+});
