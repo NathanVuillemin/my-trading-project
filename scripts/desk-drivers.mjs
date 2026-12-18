@@ -11,17 +11,20 @@
 //   bounce      Alfie's test (00.4): was the equity bounce positioning or durable?
 //   stockBond   08 Correlations: rolling 60-day correlation of S&P and long Treasuries.
 //   regimes     00.9 Regimes: 28 pairs, DXY, indices, gold, oil, BTC as 21-day trend x volatility, with odds the state holds.
+//   realGap     Real 2y gap: each currency's 2y yield minus expected inflation, every pair's gap and whether price follows it.
 //   reaction    Usual reaction: last move vs what 20-session sensitivity to the US 10y and WTI explains.
 //
 // Sources, all keyless: FRED's fredgraph.csv download, Yahoo Finance chart API.
 // Usage: node scripts/desk-drivers.mjs [--out path]
 
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freshTail, hasFast, FAST_SRC } from './lib/fast-sources.mjs';
 import { alignMoves, reactionRow } from './lib/reaction-math.mjs';
 import { regimeStates, regimeSummary } from './lib/regime-math.mjs';
+import { parsePct, realGap } from './lib/real-gap-math.mjs';
+import { cb2y, fred as fredSeries } from './lib/corr-sources.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i === -1 ? d : process.argv[i + 1]; };
@@ -291,6 +294,45 @@ out.regimes = await safe('regimes', async () => {
     asOf: dates[dates.length - 1],
     method: 'Trend: close vs its 21-day EMA. Volatility: 20-day stdev of daily moves vs its 1-year median. Odds: over the last 1,600 sessions, share of days in this state still in it the next day / 21 sessions later. Usual run: average length of a finished stretch in this state.',
     rows,
+  };
+});
+
+// ---------- real 2y gap (Rates Pricing page) ----------
+// Each currency's 2y yield minus the inflation Market Context expects (the scorecard's auto-filled projection),
+// and every pair's real gap, with its 1-month change against the pair's 1-month move.
+out.realGap = await safe('realGap', async () => {
+  const CCYS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
+  const dataDir = dirname(OUT);
+  const card = readdirSync(dataDir).filter((f) => /^scorecard-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse()
+    .map((f) => JSON.parse(readFileSync(join(dataDir, f), 'utf8'))).find((c) => c?.currencies?.USD?.auto?.inflation);
+  if (!card) throw new Error('no scorecard with Market Context inflation');
+  const infl = {}, inflSrc = {};
+  for (const c of CCYS) {
+    const a = card.currencies[c]?.auto?.inflation || {}, p = parsePct(a.projection), v = parsePct(a.value);
+    infl[c] = p ?? v; inflSrc[c] = p != null ? 'forecast' : v != null ? 'latest' : null;
+  }
+  const y2 = {}, notes = {};
+  const series = async (c) => (c === 'USD' ? fredSeries('DGS2', 1) : cb2y(c));
+  for (const c of CCYS) {
+    try {
+      const m = [...(await series(c))].sort((a, b) => (a[0] < b[0] ? -1 : 1)), n = m.length;
+      y2[c] = n ? { now: m[n - 1][1], m1: n > 21 ? m[n - 22][1] : null, asOf: m[n - 1][0] } : null;
+    } catch (e) { y2[c] = null; notes[c] = /no free daily/.test(e.message) ? 'no free daily 2Y yield' : '2Y yield unavailable today'; }
+  }
+  const FEED = { EUR: ['EURUSD=X', false], GBP: ['GBPUSD=X', false], AUD: ['AUDUSD=X', false], NZD: ['NZDUSD=X', false], JPY: ['JPY=X', true], CHF: ['CHF=X', true], CAD: ['CAD=X', true] };
+  const usd = { USD: null };
+  for (const [c, [sym, inv]] of Object.entries(FEED)) usd[c] = new Map((await yahoo(sym, '3mo')).map((x) => [x.d, inv ? 1 / x.v : x.v]));
+  const dates = [...usd.EUR.keys()].filter((d) => Object.entries(usd).every(([c, m]) => c === 'USD' || m.has(d)));
+  const val = (c, d) => (c === 'USD' ? 1 : usd[c].get(d)), dNow = dates[dates.length - 1], dAgo = dates[dates.length - 22];
+  const pairs = {};
+  for (const b of CCYS) for (const q of CCYS) if (b !== q) pairs[b + q] = { m1Pct: ((val(b, dNow) / val(q, dNow)) / (val(b, dAgo) / val(q, dAgo)) - 1) * 100 };
+  const r = realGap({ y2, infl, pairs });
+  return {
+    asOf: dNow, scorecardWeek: card.monday || null,
+    currencies: r.currencies.map((c) => ({ ccy: c.ccy, y2: r2(c.y2), infl: r2(c.infl, 1), inflSrc: inflSrc[c.ccy], real: r2(c.real), chg1m: r2(c.chg1m), y2AsOf: y2[c.ccy]?.asOf })),
+    pairs: r.pairs.map((p) => ({ pair: p.pair, nominal: r2(p.nominal), real: r2(p.real), chg1m: r2(p.chg1m), pairM1: r2(p.pairM1), follows: p.follows })),
+    missing: r.missing.map((c) => ({ ccy: c, why: notes[c] || (infl[c] == null ? 'no inflation forecast' : '2Y yield unavailable today') })),
+    method: 'Real 2y = 2y government yield minus the inflation Market Context expects over the next year (its forecast; latest print if none). Pair gap = base minus quote, in percentage points. 1-month change holds today\'s inflation forecast fixed, so it is the change in the 2y yields. Following = the pair moved the same way as its real gap over the last 21 sessions (gaps that moved under 5bp are not called). 2Y yields: FRED (US), Bundesbank, Bank of England, Japan Ministry of Finance, Bank of Canada, RBA.',
   };
 });
 

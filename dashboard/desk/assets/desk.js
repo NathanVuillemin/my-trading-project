@@ -403,6 +403,78 @@ const render = {};
 // ---------- hub: today ----------
 // Nothing here repeats what Nathan is sent. The top is the summary (overnight releases, my biases, pairs to look
 // at, daily numbers); below it his pairs and calls against live prices and his kill switches.
+// Usual reaction (drivers.json reaction): each market's last move against what its 20-session sensitivity to the
+// US 10y and WTI explains. Shown inside the Hub's unusual-moves panel.
+const RX_PILL = { 'in line': 'flat', 'above expected': 'warn', 'below expected': 'warn', 'drivers not in charge': 'flat' };
+const rxChg = (v) => (v == null ? '–' : `<span class="num ${v > 0 ? 'up' : v < 0 ? 'down' : 'muted'}">${sgn(v)}%</span>`);
+const rxCorr = (c) => `<span class="num small" style="white-space:nowrap">${[c.d5, c.d20, c.d60].map((v) => (v == null ? '–' : v.toFixed(2))).join(' / ')}</span>${c.trend === 'strengthening' ? ' <span class="up" title="20-day link stronger than 60-day">↑</span>' : c.trend === 'weakening' ? ' <span class="down" title="20-day link weaker than 60-day">↓</span>' : ''}`;
+function rxTableHtml(rx) {
+  const row = (r) => `<tr><td><b>${esc(r.name)}</b> <span class="faint small">${esc(r.group)}</span></td><td>${rxChg(r.move)}</td><td>${rxChg(r.expected)}</td>
+    <td>${rxChg(r.gap)}${r.gapPts != null ? `<div class="small faint">${sgn(r.gapPts, 1)} pts</div>` : ''}</td><td class="num">${r.gapZ == null ? '–' : `${Math.abs(r.gapZ).toFixed(1)}×`}</td><td>${rxChg(r.gap5d)}</td>
+    <td class="num small" title="share of the last 20 days' moves the 10y and oil explain">${Math.round(r.r2 * 100)}%</td><td>${rxCorr(r.corr.rate)}</td><td>${rxCorr(r.corr.oil)}</td>
+    <td><span class="pill ${RX_PILL[r.read] || 'flat'}">${esc(r.read)}</span></td></tr>`;
+  return `<p class="small">Last session ${esc(fmtDate(rx.asOf))}${rx.drivers ? `: US 10y ${sgn(rx.drivers.rateBp, 1)}bp, WTI ${sgn(rx.drivers.oilPct, 2)}%` : ''}. <b>Expected</b> is the move each market's last-20-session sensitivity to those two would give; <b>gap</b> is what is left over.</p>
+    <div class="table-wrap"><table class="bc-table"><thead><tr><th>Market</th><th>Move</th><th>Expected</th><th>Gap</th><th title="gap divided by the fit's usual miss">Gap ×</th><th>5-day gap</th><th>Explained</th><th>Corr. to 10y<div class="small faint">5 / 20 / 60d</div></th><th>Corr. to oil<div class="small faint">5 / 20 / 60d</div></th><th>Read</th></tr></thead>
+    <tbody>${[...rx.rows].sort((a, b) => Math.abs(b.gapZ ?? 0) - Math.abs(a.gapZ ?? 0)).map(row).join('')}</tbody></table></div>
+    <p class="small faint">Small gap: rates and oil explain the day. Big gap (1× or more): something else drove it, such as positioning, a sector story or a currency's own news. A gap that repeats over 5 days means the market is shrugging off (or overreacting to) its usual drivers. "Drivers not in charge": rates and oil explained under 10% of the last 20 days, so the gap means little. ↑/↓: the 20-day link is stronger/weaker than the 60-day one. DAX closes before New York, so its day misses the US afternoon. ${esc(rx.method)}</p>`;
+}
+
+// Crowded markets (COT): one compact read of where positioning sits at an extreme. Used by Positioning and Scorecard;
+// the full gauges stay on the Positioning page. Crowded = a group's net in the top or bottom fifth of its 3-year range.
+function crowdedStrip(pos) {
+  if (!pos) return '<div class="empty small">No COT data yet.</div>';
+  const all = [...Object.entries(pos.currencies || {}).map(([k, v]) => ({ name: k, groups: v.groups || [] })), ...(pos.markets || []).map((m) => ({ name: m.label || m.key, groups: m.groups || [] }))];
+  const who = (g) => (g.role === 'slow' ? 'real money' : 'fast money');
+  const pick = (tag) => all.flatMap((m) => m.groups.filter((g) => g.tag === tag && g.role !== 'hedging').map((g) => ({ m: m.name, g })));
+  const chips = (xs) => xs.map(({ m, g }) => `<span class="crowd-chip"><b>${esc(m)}</b> <span class="faint">${who(g)} ${g.index}</span></span>`).join('') || '<span class="faint small">none</span>';
+  const busy = new Set([...pick('crowded-long'), ...pick('crowded-short')].map((x) => x.m));
+  const calm = all.map((m) => m.name).filter((n) => !busy.has(n));
+  return `<div class="crowd-line"><span class="pill warn">Crowded long</span>${chips(pick('crowded-long'))}</div>
+    <div class="crowd-line"><span class="pill warn">Crowded short</span>${chips(pick('crowded-short'))}</div>
+    <div class="small faint" style="margin-top:4px">Not at an extreme: ${calm.map(esc).join(', ') || 'none'}.</div>
+    <p class="small faint" style="margin:6px 0 0">Number = where that group's net sits in its 3-year range (80+ crowded long, 20 or less crowded short). Real money = asset managers; fast money = leveraged funds or managed money. Crowded is not a signal by itself: extremes can last months. CFTC, weekly: COT of ${esc(fmtDate(pos.cotDate))}.</p>`;
+}
+// Sections outside the routine (the routine note's skip list) sit at the bottom of a page, closed. Nothing is removed:
+// open it to read them, and say which to promote or drop.
+const foldExtra = (html, n) => (!html ? '' : `<details class="fold-extra"><summary>Outside the routine${n ? ` · ${n} section${n === 1 ? '' : 's'}` : ''} <span class="small faint">(open when a pair or a call sends you here)</span></summary>${html}</details>`);
+
+// Regime dial (MMH 04/05): each currency placed from its own scorecard fields. Shown on the Regime page.
+function regimeDialHtml(card0) {
+  const DIRV = { rising: 1, steady: 0, falling: -1 }, LEVV = { high: 1, normal: 0, low: -1 };
+  const card = { ...card0, active: CCYS.filter((c) => (card0.active || ['USD', 'EUR', 'JPY', 'GBP']).includes(c)) };
+  const rows = CCYS.map((c) => ({ c, r: card.currencies[c] })).filter(({ r }) => r.growth.dir || r.inflation.dir);
+  if (!rows.length) return '';
+  const momentum = regimeDialSvg(rows.filter(({ r }) => r.growth.dir && r.inflation.dir).map(({ c, r }) => ({ code: c, x: DIRV[r.growth.dir] ?? 0, y: DIRV[r.inflation.dir] ?? 0, dim: !card.active.includes(c) })),
+    { title: 'Growth momentum by inflation momentum', xLabels: ['growth slowing', 'growth rising'], yLabels: ['inflation falling', 'inflation rising'], quads: ['Stagflation', 'Reflation', 'Deflationary slowdown', 'Goldilocks'] });
+  const level = regimeDialSvg(rows.filter(({ r }) => r.inflation.level && r.inflation.dir).map(({ c, r }) => ({ code: c, x: DIRV[r.inflation.dir] ?? 0, y: LEVV[r.inflation.level] ?? 0, dim: !card.active.includes(c) })),
+    { title: 'Inflation level by direction', xLabels: ['falling', 'rising'], yLabels: ['level low', 'level high'], quads: ['Disinflation', 'Overheat', 'Deflation scare', 'Reflation'] });
+  return `<section class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Regime dial</h2><a href="playbook.html#pb-quadrant">Playbook →</a></div>
+    <div class="rd-grid"><div><div class="small muted">Growth momentum × inflation momentum</div>${momentum}
+      <ul class="small muted rd-keys"><li><b>Goldilocks</b>: equities and credit lead, duration fine, volatility sold</li><li><b>Reflation / overheat</b>: commodities and commodity FX lead, bonds suffer</li><li><b>Stagflation</b>: gold and energy hold, stocks and bonds both struggle</li><li><b>Deflationary slowdown</b>: long bonds and havens lead</li></ul></div>
+    <div><div class="small muted">Inflation level × direction</div>${level}
+      <ul class="small muted rd-keys"><li><b>Disinflation from a peak</b>: duration rallies, quality equities lead (2023)</li><li><b>Overheat</b>: commodities and cash lead, stock-bond hedge fails (2022)</li><li><b>Deflation scare</b>: long bonds and gold lead (2008, 2020)</li><li><b>Reflation</b>: cyclicals, value, commodity FX lead</li></ul></div></div>
+    <p class="small faint">Placed from this card's growth and inflation fields (steady sits on the middle line). Tendencies from the course, not laws. Dimmed currencies are not in this build.</p>${asOfStamp(sd(card.autoFill?.readAt, 'mc'))}</section>`;
+}
+
+// Market regimes (drivers.json regimes): trend × volatility per market and how long such states last. Regime page.
+function marketRegimesPanel(rg) {
+  const RG_STATES = [['up-calm', 'Rising, calm', 'bull'], ['up-volatile', 'Rising, volatile', 'bull'], ['down-calm', 'Falling, calm', 'bear'], ['down-volatile', 'Falling, volatile', 'bear']];
+  const rgPct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%<div style="height:5px;background:var(--line);border-radius:3px;margin-top:3px;max-width:90px"><i style="display:block;height:5px;width:${Math.round(p * 100)}%;background:var(--muted);border-radius:3px"></i></div>`);
+  const rgRow = (r) => {
+    const st = RG_STATES.find(([k]) => k === r.state), old = r.usualRun != null && r.days > r.usualRun;
+    return `<tr><td><b>${esc(r.name)}</b> <span class="faint small">${esc(r.group)}</span></td>
+      <td><span class="pill ${st?.[2] || 'flat'}" style="white-space:nowrap">${esc(st?.[1] || r.regime)}</span></td>
+      <td class="num">${r.days}${old ? '<div class="small faint">past usual</div>' : ''}</td><td class="num">${rgPct(r.pStay)}</td><td class="num">${rgPct(r.p21)}</td>
+      <td class="num">${r.usualRun == null ? '—' : `${r.usualRun} days`}</td><td class="num ${r.distPct > 0 ? 'up' : r.distPct < 0 ? 'down' : 'muted'}">${sgn(r.distPct)}%</td></tr>`;
+  };
+  const rgOrder = (r) => (r.name === 'DXY' ? 0 : { FX: 1, Equity: 2, Commodity: 3, Crypto: 4 }[r.group] ?? 5);
+  return !rg?.rows?.length ? '' : panel('Market regimes: trend × volatility, and how long they last', `
+    <div class="kpis">${RG_STATES.map(([k, label, cls]) => `<div><label><span class="pill ${cls}">${label}</span></label><span class="num big">${rg.rows.filter((r) => r.state === k).length}</span><span class="small faint"> markets</span></div>`).join('')}</div>
+    <div class="table-wrap"><table class="bc-table"><thead><tr><th>Market</th><th>Regime now</th><th>Days in it</th><th title="share of days in this state still in it the next day">Holds tomorrow</th><th title="share of days in this state that were in the same state 21 sessions later">Same state in a month</th><th>Usual run</th><th>vs 21-day avg</th></tr></thead>
+      <tbody>${[...rg.rows].sort((a, b) => rgOrder(a) - rgOrder(b)).map(rgRow).join('')}</tbody></table></div>
+    <p class="small faint">Module 00.9: trend state × volatility state = four regimes with different behaviour. Continuation setups tend to suit calm trends; reversals suit volatile ones. "Holds tomorrow" near 85% is normal: states are sticky day to day. "Same state in a month" shows how often it was still there 21 sessions on. "Past usual": the current stretch is already longer than this state's average run. ${esc(rg.method)}</p>`, null, '', sd(rg.asOf, 'yahoo'));
+}
+
 render.hub = async (main) => {
   const today = ymd(), target = scMonday();
   const since = lastSession(new Date());
@@ -414,12 +486,17 @@ render.hub = async (main) => {
     const mv = drv?.moves;
     if (!mv?.rows?.length) return '<div class="empty small">No move data yet.</div>';
     const rows = [...mv.rows].sort((a, b) => Math.abs(b[k]) - Math.abs(a[k])), cap = 4;
+    const rxOf = (name) => drv?.reaction?.rows?.find((x) => x.name === name);
+    const why = (r) => { const x = rxOf(r.name); if (!x) return '';
+      return k === 'z1d' ? `<span class="mv-why small">rates + oil explain ${rxChg(x.expected)} · gap ${rxChg(x.gap)} <span class="pill ${RX_PILL[x.read] || 'flat'}">${esc(x.read)}</span></span>`
+        : `<span class="mv-why small">5-day gap vs rates + oil ${rxChg(x.gap5d)}</span>`; };
     const row = (r) => { const z = r[k], m = k === 'z1d' ? r.move1d : r.move5d, w = Math.min(Math.abs(z), cap) / cap * 50;
       return `<div class="mv-row ${Math.abs(z) >= 2 ? 'hot' : ''}"><span class="mv-name">${esc(r.name)} <span class="faint small">${esc(r.group)}</span></span>
         <span class="mv-track"><span class="mv-fill ${z >= 0 ? 'up' : 'down'}" style="${z >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%"></span></span>
-        <span class="num small ${m > 0 ? 'up' : m < 0 ? 'down' : 'muted'}">${m > 0 ? '+' : ''}${m}${r.unit === 'bp' ? 'bp' : '%'}</span><span class="num small mv-z" title="times its normal move">${Math.abs(z).toFixed(1)}×</span></div>`; };
+        <span class="num small ${m > 0 ? 'up' : m < 0 ? 'down' : 'muted'}">${m > 0 ? '+' : ''}${m}${r.unit === 'bp' ? 'bp' : '%'}</span><span class="num small mv-z" title="times its normal move">${Math.abs(z).toFixed(1)}×</span>${why(r)}</div>`; };
     return `${rows.slice(0, 6).map(row).join('')}<details class="mv-all"><summary class="small">All ${rows.length} markets</summary>${rows.slice(6).map(row).join('')}</details>
-      <p class="small faint">Bar and × = the move divided by that market's typical ${k === 'z1d' ? 'day' : 'week'} over the last three months; 2× or more (amber edge) happens about one ${k === 'z1d' ? 'day' : 'week'} in twenty. Last close ${esc(fmtDate(mv.asOf))}.</p>`;
+      <p class="small faint">Bar and × = the move divided by that market's typical ${k === 'z1d' ? 'day' : 'week'} over the last three months; 2× or more (amber edge) happens about one ${k === 'z1d' ? 'day' : 'week'} in twenty. Under a market: how much of the move the US 10y and oil explain, from its last 20 sessions; a big gap means something else drove it. Last close ${esc(fmtDate(mv.asOf))}.</p>${drv?.reaction?.rows?.length ? `<details class="mv-all"><summary class="small">Usual reaction: full table (sensitivity and correlations)</summary>${rxTableHtml(drv.reaction)}</details>` : ''}
+      <p class="small"><a href="drivers.html">What is driving each currency →</a></p>`;
   };
   // News stays where it is published: links out, plus a short written brief (data/news.json) of what happened and
   // what to look for. No feed on the desk.
@@ -586,7 +663,7 @@ render.hub = async (main) => {
       <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Whose story is it? Each currency against each other</h2>
         <span>${[['dayPct', 'Today'], ['wtdPct', 'This week'], ['m1Pct', '1 month']].map(([k, l]) => `<button class="chip ${attrKey === k ? 'on' : ''}" data-act="attr" data-k="${k}">${l}</button>`).join('')}</span></div>
         <div id="hub-attr">${attributionHtml(attrKey)}</div>${asOfStamp(sd(priceDay(), 'coinbase'))}</section>
-      <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Unusual moves: what moved more than it normally does</h2>
+      <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Unusual moves, and how much rates and oil explain</h2>
         <span>${[['z1d', 'Last day'], ['z5d', '5 days']].map(([k, l]) => `<button class="chip ${moveKey === k ? 'on' : ''}" data-act="moves" data-k="${k}">${l}</button>`).join('')}</span></div>
         <div id="hub-moves">${movesHtml(moveKey)}</div>${asOfStamp(sd(drv?.moves?.asOf, 'yahoo:^GSPC', 'yahoo:GC=F', 'yahoo:CL=F'))}</section>`;
     main.querySelectorAll('.tv[data-symbol]').forEach((el) => tvMini(el, el.dataset.symbol));
@@ -755,9 +832,8 @@ render.scorecard = async (main) => {
     return `<span class="cot-hint ${v.yes ? 'warn-t' : 'muted'}">${r.crowdedBy === 'me' ? 'my choice' : 'from COT'}: ${said}</span>`;
   };
   const cotBlock = (code) => (PC[code] ? `<div class="sc-cot">${posGauge(PC[code], { compact: true })}<div class="pos-legend">${posLegend(PC[code])}</div>${posSqueeze(PC[code])}</div>` : '');
-  const posMap = () => (!pos ? '' : `<section class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Positioning · COT of ${fmtDate(pos.cotDate)}</h2><a href="positioning.html">Positioning →</a></div>
-    <div class="pos-map">${CCYS.filter((c) => PC[c]).sort((a, b) => (posGrp(PC[b], 'slow')?.index ?? 0) - (posGrp(PC[a], 'slow')?.index ?? 0)).map((c) => `<div class="pos-map-row ${card.active.includes(c) ? '' : 'dim'}"><span class="ccy">${c}</span>${posGauge(PC[c], { compact: true })}</div>`).join('')}</div>
-    <p class="small faint" style="margin:6px 0 0">● asset managers (slow) · ◆ leveraged funds (fast) · hollow = 4 weeks ago · shaded ends = crowded. "COT crowded my way" in each currency fills itself from this once I make a call; ticking it myself overrides.</p>${asOfStamp(sd(pos.cotDate, 'cftc'))}</section>`);
+  const posMap = () => (!pos ? '' : `<section class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Crowded markets</h2><a href="positioning.html">Positioning →</a></div>${crowdedStrip(pos)}
+    <p class="small faint" style="margin:6px 0 0">"COT crowded my way" in each currency fills itself from COT once I make a call; ticking it myself overrides.</p>${asOfStamp(sd(pos.cotDate, 'cftc'))}</section>`);
   // On load the COT value is applied to the card without marking it dirty (only typed edits count); the card in memory
   // carries it, so the next real save writes it.
   applyCot();
@@ -826,21 +902,7 @@ render.scorecard = async (main) => {
   };
 
   // Regime dial (MMH 04/05): every currency placed from its own fields on this card. Dimmed = not in this build.
-  const DIRV = { rising: 1, steady: 0, falling: -1 }, LEVV = { high: 1, normal: 0, low: -1 };
-  const regimePanel = () => {
-    const rows = CCYS.map((c) => ({ c, r: card.currencies[c] })).filter(({ r }) => r.growth.dir || r.inflation.dir);
-    if (!rows.length) return '';
-    const momentum = regimeDialSvg(rows.filter(({ r }) => r.growth.dir && r.inflation.dir).map(({ c, r }) => ({ code: c, x: DIRV[r.growth.dir] ?? 0, y: DIRV[r.inflation.dir] ?? 0, dim: !card.active.includes(c) })),
-      { title: 'Growth momentum by inflation momentum', xLabels: ['growth slowing', 'growth rising'], yLabels: ['inflation falling', 'inflation rising'], quads: ['Stagflation', 'Reflation', 'Deflationary slowdown', 'Goldilocks'] });
-    const level = regimeDialSvg(rows.filter(({ r }) => r.inflation.level && r.inflation.dir).map(({ c, r }) => ({ code: c, x: DIRV[r.inflation.dir] ?? 0, y: LEVV[r.inflation.level] ?? 0, dim: !card.active.includes(c) })),
-      { title: 'Inflation level by direction', xLabels: ['falling', 'rising'], yLabels: ['level low', 'level high'], quads: ['Disinflation', 'Overheat', 'Deflation scare', 'Reflation'] });
-    return `<section class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Regime dial</h2><a href="playbook.html#pb-quadrant">Playbook →</a></div>
-      <div class="rd-grid"><div><div class="small muted">Growth momentum × inflation momentum</div>${momentum}
-        <ul class="small muted rd-keys"><li><b>Goldilocks</b>: equities and credit lead, duration fine, volatility sold</li><li><b>Reflation / overheat</b>: commodities and commodity FX lead, bonds suffer</li><li><b>Stagflation</b>: gold and energy hold, stocks and bonds both struggle</li><li><b>Deflationary slowdown</b>: long bonds and havens lead</li></ul></div>
-      <div><div class="small muted">Inflation level × direction</div>${level}
-        <ul class="small muted rd-keys"><li><b>Disinflation from a peak</b>: duration rallies, quality equities lead (2023)</li><li><b>Overheat</b>: commodities and cash lead, stock-bond hedge fails (2022)</li><li><b>Deflation scare</b>: long bonds and gold lead (2008, 2020)</li><li><b>Reflation</b>: cyclicals, value, commodity FX lead</li></ul></div></div>
-      <p class="small faint">Placed from this card's growth and inflation fields (steady sits on the middle line). Tendencies from the course, not laws. Dimmed currencies are not in this build.</p>${asOfStamp(sd(card.autoFill?.readAt, 'mc'))}</section>`;
-  };
+  const DIRV = { rising: 1, steady: 0, falling: -1 };
   // Pages in the book (MMH 10): independent reasons for a pair. One page is a guess, five a book.
   const dataLean = (c) => { const r = card.currencies[c]; return (DIRV[r.growth.dir] || 0) + (DIRV[r.inflation.dir] || 0) - (DIRV[r.labour.dir] || 0); };
   const leanOf = (c) => ({ hawkish: 1, dovish: -1 }[card.currencies[c].lean] || 0);
@@ -932,7 +994,7 @@ render.scorecard = async (main) => {
       (card.autoFill ? `<div class="note"><b>Data fields filled from ${esc(card.autoFill.source)}</b>, read ${new Date(card.autoFill.readAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, for ${esc((card.autoFill.currencies || []).join(', '))}.
         Level and direction for inflation, growth and unemployment, and the bank's lean, are ${esc(card.autoFill.source)}'s own labels, copied as they stood. Check them, then make the call yourself. My bias for each economy is written on Bias.${(card.autoFill.missing || []).length ? ` <span class="warn-t">Not filled: ${esc(card.autoFill.missing.join('; '))}.</span>` : ''}</div>` : '') +
       `<div class="filters"><span class="small muted">Currencies in this build</span>${CCYS.map((c) => `<button class="chip ${card.active.includes(c) ? 'on' : ''}" data-act="toggle" data-ccy="${c}">${c}</button>`).join('')}</div>
-      ${posMap()}${regimePanel()}<div class="grid sc-grid">${card.active.map(rowPanel).join('')}</div>
+      <div class="grid sc-grid">${card.active.map(rowPanel).join('')}</div><div style="margin-top:14px">${posMap()}</div><p class="small" style="margin:0 0 14px">Each currency on the growth × inflation dial, with the market regime from other markets: <a href="regime.html">Regime →</a></p>
       <section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Rank and pairs</h2></div><div id="sc-rank">${rankBody()}</div></section>` +
       eventsPanel() + `<div id="sc-save">${saveBar()}</div>`;
   };
@@ -1463,8 +1525,7 @@ render.ideas = async (main) => {
   // "+ ..." links start a new linked item on the other pages (they read ?idea=<id>&new=1).
   const addLinks = (i) => `<p class="small">Add for this idea: ${[['kill-switches.html', 'kill switch'], ['levels.html', 'level'], ['trades.html', 'trade']].map(([p, w]) => `<a href="${p}?idea=${encodeURIComponent(i.id)}&new=1">+ ${w}</a>`).join(' · ')}</p>`;
   // Once an idea is researched, how capital is positioned in its markets shows beside it, as cards, with the COT date.
-  const positioning = (i) => (!i.research || !pos ? '' : panel(`Positioning · COT of ${fmtDate(pos.cotDate)}`, `${posIdeaCards(pos, i)}
-    <p class="small faint" style="margin:4px 0 0">● asset managers (slow) · ◆ leveraged funds / managed money (fast) · hollow = 4 weeks ago · shaded ends = crowded.</p>`, { href: 'positioning.html', label: 'all' }, '', pos.cotDate));
+  const positioning = (i) => (!i.research || !pos ? '' : `<p class="small">Positioning in this idea's markets: <a href="positioning.html">Positioning →</a> (crowded markets at the top; this idea's cards under Outside the routine → My ideas). COT of ${esc(fmtDate(pos.cotDate))}.</p>`);
 
   // Research written by the idea-researcher agent (scripts/idea-research.mjs). Evidence and a suggestion; the
   // decision stays Nathan's, so it is read-only here and survives his edits of the idea.
@@ -1791,7 +1852,7 @@ render.bias = async (main) => {
     if (!biasData || it.unknown || it.isNew) return '';
     const ccys = it.isPair ? [it.instrument.slice(0, 3), it.instrument.slice(3)] : it.isCcy ? [it.instrument] : [];
     const links = linkedMarketsHtml(ccys.length ? ccys : [it.instrument], ccys.flatMap((c) => checklist?.links?.[c] || []), corr);
-    return ccys.length ? links + biasPrintsHtml(ccys, reads) : links;
+    return ccys.length ? links + `<p class="small">Latest prints for each economy: <a href="scorecard.html">Scorecard →</a></p>` + foldExtra(biasPrintsHtml(ccys, reads), 1) : links;
   };
   const draw = () => {
     const it = biasItem(biases, item), mode = modeOf(it);
@@ -2522,7 +2583,8 @@ render.positioning = async (main) => {
   main.innerHTML = head('Positioning', `How capital is positioned in my currencies, my pairs and the markets my ideas touch. CFTC report of ${esc(fmtDate(pos.cotDate))} (Tuesday snapshot, released the Friday after). Each number is where that group's net position sits in its own ${pos.lookbackYears}-year range: 0 is the shortest it has been, 100 the longest.`,
       `<span class="pill ${ageDays > 11 ? 'warn' : 'flat'}">COT ${ageDays} days old</span>`) +
     ((pos.warns || []).length ? `<div class="note small">Data warnings: ${pos.warns.map(esc).join(' · ')}</div>` : '') +
-    pairsPanel + ccyPanel + ideasPanel + jpyPanel + allPanel + marketsPanel +
+    panel('Crowded markets', crowdedStrip(pos), null, '', sd(pos.cotDate, 'cftc')) +
+    foldExtra(pairsPanel + ccyPanel + ideasPanel + jpyPanel + allPanel + marketsPanel +
     `<section class="panel"><div class="panel-head"><h2>How to read it</h2></div><ul class="small muted">
       <li><b>Crowded</b>: index 80 or higher (long) or 20 or lower (short). Crowded is not a signal on its own: extremes can last months.</li>
       <li><b>Longs unwinding / shorts covering</b>: was at an extreme in the last 8 weeks and has come back 15+ points. This is when crowding starts to move price.</li>
@@ -2532,7 +2594,7 @@ render.positioning = async (main) => {
       <li>For commodities the disaggregated report is used; for currencies and financials the TFF report. Legacy "commercials" are never used for currencies: they mix dealer hedging with real money.</li>
       <li><b>Futures vs futures + options</b>: the CFTC combined report adds options, delta-adjusted, to the same groups. The gap is how much of a group's view sits in options. Indexes, tags and squeeze flags stay on futures only.</li>
       <li>Not here: CME daily open interest (CME blocks automated access) and retail sentiment (no open source found).</li>
-    </ul></section>`;
+    </ul></section>`, 7);
 };
 
 // ---------- shared charts ----------
@@ -2763,22 +2825,6 @@ render.drivers = async (main) => {
 
   // Usual reaction (Alfie): each market's last move against what its recent sensitivity to the US 10y and oil
   // predicted. Biggest gaps first. Spec: docs/superpowers/specs/2026-12-18-usual-reaction-design.md.
-  const rx = d.reaction;
-  const rxPill = { 'in line': 'flat', 'above expected': 'warn', 'below expected': 'warn', 'drivers not in charge': 'flat' };
-  const rxCorr = (c) => `<span class="num small" style="white-space:nowrap">${[c.d5, c.d20, c.d60].map((v) => (v == null ? '–' : v.toFixed(2))).join(' / ')}</span>${c.trend === 'strengthening' ? ' <span class="small" title="20-day link stronger than 60-day">↑</span>' : c.trend === 'weakening' ? ' <span class="small" title="20-day link weaker than 60-day">↓</span>' : ''}`;
-  const rxRow = (r) => `<tr><td><b>${esc(r.name)}</b> <span class="faint small">${esc(r.group)}</span></td>
-      <td>${chg(r.move, '%')}</td><td>${chg(r.expected, '%')}</td>
-      <td>${chg(r.gap, '%')}${r.gapPts != null ? `<div class="small faint">${sgn(r.gapPts, 1)} pts</div>` : ''}</td>
-      <td class="num">${r.gapZ == null ? '–' : `${Math.abs(r.gapZ).toFixed(1)}×`}</td><td>${chg(r.gap5d, '%')}</td>
-      <td class="num small" title="share of the last 20 days' moves the 10y and oil explain">${Math.round(r.r2 * 100)}%</td>
-      <td>${rxCorr(r.corr.rate)}</td><td>${rxCorr(r.corr.oil)}</td>
-      <td><span class="pill ${rxPill[r.read] || 'flat'}">${esc(r.read)}</span></td></tr>`;
-  const rxPanel = !rx?.rows?.length ? '' : panel('Usual reaction: how much of the last move rates and oil explain', `
-    <p class="small">Last session ${esc(fmtDate(rx.asOf))}${rx.drivers ? `: US 10y ${sgn(rx.drivers.rateBp, 1)}bp, WTI ${sgn(rx.drivers.oilPct, 2)}%` : ''}. <b>Expected</b> is the move each market's last-20-session sensitivity to those two would give; <b>gap</b> is what is left over.</p>
-    <div class="table-wrap"><table class="bc-table"><thead><tr><th>Market</th><th>Move</th><th>Expected</th><th>Gap</th><th title="gap divided by the fit's usual miss">Gap ×</th><th>5-day gap</th><th>Explained</th><th>Corr. to 10y<div class="small faint">5 / 20 / 60d</div></th><th>Corr. to oil<div class="small faint">5 / 20 / 60d</div></th><th>Read</th></tr></thead>
-      <tbody>${[...rx.rows].sort((a, b) => Math.abs(b.gapZ ?? 0) - Math.abs(a.gapZ ?? 0)).map(rxRow).join('')}</tbody></table></div>
-    <p class="small faint">Small gap: rates and oil explain the day. Big gap (1× or more): something else drove it, such as positioning, a sector story or a currency's own news. Worth a look before trusting the move. A gap that repeats over 5 days means the market is shrugging off (or overreacting to) its usual drivers. "Drivers not in charge": rates and oil explained under 10% of the last 20 days, so the gap means little. ↑/↓: the 20-day link is stronger/weaker than the 60-day one. Pick the market most tied to a driver when you hold a view on that driver. DAX closes before New York, so its day misses the US afternoon. ${esc(rx.method)}</p>`, null, '', sd(rx.asOf, 'yahoo:^TNX', 'yahoo:CL=F'));
-
   const cv = d.curve, mats = ['3M', '2Y', '5Y', '10Y', '30Y'];
   const curveShape = () => {
     const W = 300, H = 120, all = mats.flatMap((m) => [cv.yields[m].now, cv.yields[m].m3]), lo = Math.min(...all) - 0.15, hi = Math.max(...all) + 0.15;
@@ -2843,27 +2889,10 @@ render.drivers = async (main) => {
     <div>${lineSvg(sb.history, { h: 100, min: -1, max: 1, hlines: [{ v: 0 }], bands: [{ from: 0.2, to: 1, fill: 'var(--bear-bg)' }, { from: -1, to: -0.2, fill: 'var(--bull-bg)' }], label: 'Rolling stock-bond correlation' })}</div></div>
     <p class="small faint">Module 08: the mix of growth, inflation and liquidity sets the correlation. Positive (red zone) = bonds stop hedging stocks, as in 2022.</p>`, null, '', sd(sb.asOf, 'yahoo:SPY', 'yahoo:TLT'));
 
-  const rg = d.regimes;
-  const RG_STATES = [['up-calm', 'Rising, calm', 'bull'], ['up-volatile', 'Rising, volatile', 'bull'], ['down-calm', 'Falling, calm', 'bear'], ['down-volatile', 'Falling, volatile', 'bear']];
-  const rgPct = (p) => (p == null ? '—' : `${Math.round(p * 100)}%<div style="height:5px;background:var(--line);border-radius:3px;margin-top:3px;max-width:90px"><i style="display:block;height:5px;width:${Math.round(p * 100)}%;background:var(--muted);border-radius:3px"></i></div>`);
-  const rgRow = (r) => {
-    const st = RG_STATES.find(([k]) => k === r.state), old = r.usualRun != null && r.days > r.usualRun;
-    return `<tr><td><b>${esc(r.name)}</b> <span class="faint small">${esc(r.group)}</span></td>
-      <td><span class="pill ${st?.[2] || 'flat'}" style="white-space:nowrap">${esc(st?.[1] || r.regime)}</span></td>
-      <td class="num">${r.days}${old ? '<div class="small faint">past usual</div>' : ''}</td><td class="num">${rgPct(r.pStay)}</td><td class="num">${rgPct(r.p21)}</td>
-      <td class="num">${r.usualRun == null ? '—' : `${r.usualRun} days`}</td><td class="num ${r.distPct > 0 ? 'up' : r.distPct < 0 ? 'down' : 'muted'}">${sgn(r.distPct)}%</td></tr>`;
-  };
-  const rgOrder = (r) => (r.name === 'DXY' ? 0 : { FX: 1, Equity: 2, Commodity: 3, Crypto: 4 }[r.group] ?? 5);
-  const rgPanel = !rg?.rows?.length ? '' : panel('Market regimes: trend × volatility, and how long they last', `
-    <div class="kpis">${RG_STATES.map(([k, label, cls]) => `<div><label><span class="pill ${cls}">${label}</span></label><span class="num big">${rg.rows.filter((r) => r.state === k).length}</span><span class="small faint"> markets</span></div>`).join('')}</div>
-    <div class="table-wrap"><table class="bc-table"><thead><tr><th>Market</th><th>Regime now</th><th>Days in it</th><th title="share of days in this state still in it the next day">Holds tomorrow</th><th title="share of days in this state that were in the same state 21 sessions later">Same state in a month</th><th>Usual run</th><th>vs 21-day avg</th></tr></thead>
-      <tbody>${[...rg.rows].sort((a, b) => rgOrder(a) - rgOrder(b)).map(rgRow).join('')}</tbody></table></div>
-    <p class="small faint">Module 00.9: trend state × volatility state = four regimes with different behaviour. Continuation setups tend to suit calm trends; reversals suit volatile ones. "Holds tomorrow" near 85% is normal: states are sticky day to day. "Same state in a month" shows how often it was still there 21 sessions on. "Past usual": the current stretch is already longer than this state's average run. ${esc(rg.method)}</p>`, null, '', sd(rg.asOf, 'yahoo'));
-
-  main.innerHTML = head('Drivers', 'What is driving each market, and when it stops: the market regime, each currency\'s real-world drivers and correlations against their normal, then the cross-asset readings Market Context does not carry (liquidity, gold\'s drivers, the US curve, growth breadth, the inflation pace, equity bounce quality, the stock-bond link, every pair\'s trend regime). Updated daily.') +
+  main.innerHTML = head('Drivers', 'What is driving each currency, and when it stops: each currency\'s real-world drivers and correlations against their normal. Under Outside the routine: the cross-asset readings Market Context does not carry (liquidity, gold\'s drivers, the US curve, commodity curves, growth breadth, the inflation pace, equity bounce quality, the stock-bond link). Updated daily.') +
     ((d.warns || []).length ? `<div class="note small">Data warnings: ${d.warns.map(esc).join(' · ')}</div>` : '') +
     `<div class="note small">The market regime (risk-on or risk-off, the policy-regime map, duration × credit) is on <a href="regime.html">Regime →</a></div>` + whoIsDriving(corr, card) +
-    rxPanel + rgPanel + liqPanel + goldPanel + curvePanel + ccPanel + growthPanel + infPanel + bouncePanel + sbPanel;
+    foldExtra(liqPanel + goldPanel + curvePanel + ccPanel + growthPanel + infPanel + bouncePanel + sbPanel, 8);
 
   const toggle = (row) => {
     const id = row.dataset.link, box = main.querySelector(`[data-dive="${CSS.escape(id)}"]`);
@@ -3059,8 +3088,41 @@ function volPanel(v) {
     <p class="small faint">MMH 09: no dollars, no signal: options premiums show real supply and demand for exposure, which is why the course reads positioning here rather than in surveys or COT. MMH 20: read VIX (stocks), MOVE (bonds) and FX vol together; divergence locates the stress. Realised = 20-day, annualised. Not here: FX implied vol and risk reversals, skew and open interest by strike (no free feed); CME CVOL and broker platforms carry them. Yahoo: ^VIX, ^VIX3M, ^VIX9D, ^MOVE, ^OVX, ^GVZ, ^VVIX, ^SKEW.</p>`, null, '', v.gauges.map((x) => sd(x.asOf, `yahoo:^${String(x.key).toUpperCase()}`)));
 }
 
+// Regime at a glance: one line per view, so the views can confirm (or contradict) each other before reading on.
+function regimeGlance(c, drv, card, polName, creName) {
+  const lines = [];
+  const gs = c?.regime?.gauges || [], on = gs.filter((g) => g.read === 'on').length, off = gs.filter((g) => g.read === 'off').length;
+  if (gs.length) lines.push(['Risk appetite', off > on ? 'risk-off' : on > off ? 'risk-on' : 'mixed', `${off} of ${gs.length} gauges risk-off, ${on} risk-on`, off > on ? 'bear' : on > off ? 'bull' : 'flat']);
+  if (card?.currencies) {
+    const DIRV = { rising: 1, steady: 0, falling: -1 }, Q = { '-1,1': 'stagflation', '1,1': 'reflation', '-1,-1': 'deflationary slowdown', '1,-1': 'goldilocks' };
+    const act = CCYS.filter((x) => (card.active || ['USD', 'EUR', 'JPY', 'GBP']).includes(x));
+    const where = act.map((x) => { const r = card.currencies[x]; const k = `${DIRV[r?.growth?.dir] ?? 0},${DIRV[r?.inflation?.dir] ?? 0}`; return `${x} ${Q[k] || 'on the line'}`; });
+    lines.push(['My currencies (scorecard)', '', where.join(' · '), 'flat']);
+  }
+  const gr = drv?.growth, inf = drv?.inflation?.core, liq = drv?.liquidity;
+  if (gr && inf && liq) {
+    const st = (gr.breadth.leading?.stronger || 0) + (gr.breadth.coincident?.stronger || 0), wk = (gr.breadth.leading?.weaker || 0) + (gr.breadth.coincident?.weaker || 0);
+    lines.push(['US growth, inflation, liquidity', '', `growth ${st >= wk ? 'rising' : 'slowing'} · inflation ${inf.ann3m > inf.yoy ? 'rising' : 'falling'} · liquidity ${liq.chg13wBn > 0 ? 'expanding' : 'contracting'}`, 'flat']);
+  }
+  if (polName) lines.push(['Policy map (real yield × inflation expectations)', '', polName, 'flat']);
+  const rows = drv?.regimes?.rows || [];
+  if (rows.length) {
+    const n = (k) => rows.filter((r) => r.state === k).length, top = ['down-volatile', 'down-calm', 'up-volatile', 'up-calm'].sort((a, b) => n(b) - n(a))[0];
+    const L = { 'up-calm': 'rising, calm', 'up-volatile': 'rising, volatile', 'down-calm': 'falling, calm', 'down-volatile': 'falling, volatile' };
+    const dxy = rows.find((r) => r.name === 'DXY');
+    lines.push(['Markets: trend × volatility', '', `most common: ${L[top]} (${n(top)} of ${rows.length})${dxy ? ` · DXY ${L[dxy.state]}` : ''}`, 'flat']);
+  }
+  if (creName) lines.push(['Bonds (duration × credit)', '', creName, 'flat']);
+  if (!lines.length) return '';
+  return panel('Regime at a glance', `<div class="rg-glance">${lines.map(([k, v, t, cls]) => `<div class="rg-gl-row"><span class="small muted">${esc(k)}</span><span>${v ? `<span class="pill ${cls}">${esc(v)}</span> ` : ''}<span class="small">${esc(t)}</span></span></div>`).join('')}</div>
+    <p class="small faint">One line per view; each has its own section below. When most point the same way, the regime is confirmed; when they split, it is in transition.</p>`);
+}
+
 render.regime = async (main) => {
-  const [c, pb, drv] = await Promise.all([loadLive('correlations', true).catch(() => null), load('playbook', true).catch(() => null), loadLive('drivers', true).catch(() => null)]);
+  const [c, pb, drv, idx] = await Promise.all([loadLive('correlations', true).catch(() => null), load('playbook', true).catch(() => null), loadLive('drivers', true).catch(() => null), loadLive('scorecard-index', true).catch(() => null)]);
+  const wk = (idx?.weeks || []).filter((w) => w.monday <= scMonday()).sort((a, b) => (a.monday < b.monday ? 1 : -1))[0];
+  const card = wk ? await loadLive(`scorecard-${wk.monday}`, true).catch(() => null) : null;
+  let polName = null, creName = null;
   const sec = (id) => pb?.sections?.find((s) => s.id === id);
   const pol = c?.maps?.policy, cre = c?.maps?.credit, ig = c?.maps?.ig;
 
@@ -3070,6 +3132,7 @@ render.regime = async (main) => {
     const boxes = Object.fromEntries(qd.boxes.map((b) => [b.pos, b])), here = quadOf(pol.xSide, pol.ySide), b = boxes[here];
     const nearest = boxes[`${pol.y >= 0 ? 't' : 'b'}${pol.x >= 0 ? 'r' : 'l'}`];
     const near = here ? '' : `<div class="note small">On the line: ${pol.xSide === 'line' ? 'real yields' : 'inflation expectations'} moved less than ${pol.band}bp in 3 months, so no box is clear yet. Nearest: ${esc(nearest.name)}.</div>`;
+    polName = b?.name || (nearest ? `on the line, nearest ${nearest.name}` : null);
     policyPanel = panel('Policy-regime map: where we are', `<div class="rq-wrap"><div>${quadrantMap({ xLabels: qd.xAxis, yLabels: qd.yAxis, boxes, here, x: pol.x, y: pol.y, band: pol.band, trail: pol.trail.map((t) => ({ ...t, label: LAG_LABEL[t.lag] })), aria: 'Policy-regime map with today placed' })}</div>
       <div>${near}${b ? `<div class="rq-here"><span class="pill ${toneCls(b.tone)}">${esc(b.name)}</span> <span class="small muted">${esc(b.why)}</span></div><ul class="list small">${b.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
         <div class="kpis rq-k"><div><label>US 10Y real yield</label><span class="num big">${pol.xNow.toFixed(2)}%</span><div class="small">${bpTxt(pol.x)} in 3 months</div></div>
@@ -3085,6 +3148,7 @@ render.regime = async (main) => {
     const here = quadOf(cre.ySide, cre.xSide), b = boxes[here];
     const nearest = boxes[`${cre.x >= 0 ? 't' : 'b'}${cre.y >= 0 ? 'r' : 'l'}`];
     const near = here ? '' : `<div class="note small">On the line: ${cre.xSide === 'line' ? 'the 10Y yield' : 'credit spreads'} moved less than ${cre.band}bp in a month. Nearest: ${esc(nearest.name)}.</div>`;
+    creName = b?.name || (nearest ? `on the line, nearest ${nearest.name}` : null);
     creditPanel = panel('Bonds: duration × credit, where we are', `<div class="rq-wrap"><div>${quadrantMap({ xLabels: cg.cols, yLabels: [cg.rows[1], cg.rows[0]], boxes, here, x: cre.y, y: cre.x, band: cre.band, trail: cre.trail.map((t) => ({ lag: t.lag, x: t.y, y: t.x, label: LAG_LABEL[t.lag] })), aria: 'Duration by credit with today placed' })}</div>
       <div>${near}${b ? `<div class="rq-here"><span class="pill ${toneCls(b.tone)}">${esc(b.name)}</span></div>` : ''}
         <div class="kpis rq-k"><div><label>US 10Y yield</label><span class="num big">${cre.xNow.toFixed(2)}%</span><div class="small">${bpTxt(cre.x)} in 1 month</div></div>
@@ -3094,7 +3158,8 @@ render.regime = async (main) => {
   }
 
   main.innerHTML = head('Regime', 'Which regime are we in? In the course\'s order: risk appetite, then growth, inflation and liquidity, then where policy and bonds place us, and options as the timing layer on top. Each box names what the tide tends to favour: a default, not a law.', '<a class="btn" href="drivers.html">Drivers →</a>') +
-    (c ? regimeBanner(c.regime) + gilPanel(drv) + policyPanel + ratesPanel(c.rates, drv, c) + creditPanel + banksPanel(c.banks, c) + volPanel(c.vol) : '<section class="panel"><div class="empty">No regime data yet: it is written nightly by scripts/correlations.mjs.</div></section>');
+    (c ? regimeGlance(c, drv, card, polName, creName) + regimeBanner(c.regime) + (card ? regimeDialHtml(card) : '') + gilPanel(drv) + policyPanel + marketRegimesPanel(drv?.regimes)
+      + foldExtra(creditPanel + ratesPanel(c.rates, drv, c) + banksPanel(c.banks, c) + volPanel(c.vol), 4) : '<section class="panel"><div class="empty">No regime data yet: it is written nightly by scripts/correlations.mjs.</div></section>');
 };
 
 // ---------- bonds & credit (Tier 1: Alfie Kerswell's credit and rates reads) ----------
@@ -3346,10 +3411,11 @@ render.countries = async (main) => {
   };
 
   const draw = () => {
-    main.innerHTML = head('Countries', 'Layer 1: who each economy is. The slow structure behind the currency: the seven-part country profile from the course, quantified. It changes over years, so read it to understand the character. My read, at the top of each country, is my current view of the economy; it shows on the Scorecard.') +
+    main.innerHTML = head('Countries', 'Layer 1: who each economy is. The slow structure behind the currency: the seven-part country profile from the course, quantified. It changes over years, so read it to understand the character. My read (under Outside the routine) is my current view of the economy; it shows on the Scorecard.') +
       `<div class="filters"><span class="small muted">Country</span>${list.map((c) => `<button class="chip ${c.code === sel ? 'on' : ''}" data-ccy="${c.code}">${c.code} · ${esc(c.name)}</button>`).join('')}</div>` +
-      autoReadHtml(sel, reads, card, list.find((c) => c.code === sel)) + myRead(sel) + panel('Side by side', compare, null, '', data.updated) + panel('Long or short each commodity', heat, null, '', data.updated) +
-      detail(list.find((c) => c.code === sel)) +
+      `<p class="small" style="margin:0 0 14px">The economy now (growth, inflation, labour, the bank's lean) is on the <a href="scorecard.html">Scorecard →</a>. This page is the slow profile.</p>` +
+      detail(list.find((c) => c.code === sel)) + panel('Long or short each commodity', heat, null, '', data.updated) +
+      foldExtra(autoReadHtml(sel, reads, card, list.find((c) => c.code === sel)) + myRead(sel) + panel('Side by side', compare, null, '', data.updated), 3) +
       `<p class="small faint">${esc(data.note)} Updated ${esc(fmtDate(data.updated))}. Sources: ${(data.sources || []).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(" · ")}</p>`;
   };
   const unsaved = () => draft != null && draft !== (views.views[sel]?.[0]?.text ?? '');
@@ -3759,7 +3825,7 @@ function dotsChart(sep, usd, today) {
 
 render.pricing = async (main) => {
   const opt = (n) => loadLive(n, true).catch(() => null);
-  const [pricing, hist, dots] = await Promise.all([opt('pricing'), opt('pricing-history'), opt('fed-dots')]);
+  const [pricing, hist, dots, drv] = await Promise.all([opt('pricing'), opt('pricing-history'), opt('fed-dots'), opt('drivers')]);
   const today = ymd(), P = pricing?.currencies || {}, sep = dots?.seps?.[0] || null, rows = hist?.rows || [];
   const newest = Object.values(P).map((c) => c.asOf).filter(Boolean).sort().at(-1);
   const bp = (n) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n}bp`);
@@ -3809,8 +3875,35 @@ render.pricing = async (main) => {
   const pairPanel = panel('One bank against another', `<div class="px-pair-pick"><select data-px="a">${CCYS.map((c) => `<option ${c === 'GBP' ? 'selected' : ''}>${c}</option>`).join('')}</select> minus <select data-px="b">${CCYS.map((c) => `<option ${c === 'USD' ? 'selected' : ''}>${c}</option>`).join('')}</select></div><div data-px-out></div>
     <p class="small faint">A pair moves when what is priced for one bank changes against the other. Lines: each bank's priced move from today's rate, in bp.</p>`, null);
 
+  // Real 2y gap: each currency's 2y yield minus expected inflation, and every pair's gap (drivers.json realGap).
+  const RG = drv?.realGap;
+  const rgapPanel = (() => {
+    if (!RG?.currencies?.length) return '';
+    const max = Math.max(0.5, ...RG.currencies.map((c) => Math.abs(c.real)));
+    const bar = (c) => {
+      const w = Math.round((Math.abs(c.real) / max) * 50), side = c.real >= 0 ? `left:50%;background:var(--bull)` : `right:50%;background:var(--bear)`;
+      const mv = c.chg1m == null ? '' : `<span class="${c.chg1m > 0 ? 'up' : c.chg1m < 0 ? 'down' : 'muted'}" title="1-month change">${c.chg1m > 0 ? '▲' : c.chg1m < 0 ? '▼' : '•'} ${sgn(c.chg1m)}</span>`;
+      return `<div class="rgap-row"><b>${esc(c.ccy)}</b><div class="rgap-trk"><div class="rgap-mid"></div><i style="position:absolute;${side};width:${w}%;top:3px;height:10px;border-radius:2px"></i></div>
+        <span class="small num">${c.y2} − ${c.infl}${c.inflSrc === 'latest' ? '*' : ''} = <b>${sgn(c.real)}</b></span><span class="small num">${mv}</span></div>`;
+    };
+    const MAIN = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'AUDJPY'];
+    const cls = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'muted');
+    const row = (p) => `<tr><td><b>${esc(p.pair)}</b></td><td class="num ${cls(p.nominal)}">${sgn(p.nominal)}</td><td class="num ${cls(p.real)}">${sgn(p.real)}</td>
+      <td class="num ${cls(p.chg1m)}">${p.chg1m == null ? '—' : sgn(p.chg1m)}</td><td class="num ${cls(p.pairM1)}">${p.pairM1 == null ? '—' : `${sgn(p.pairM1)}%`}</td>
+      <td>${p.follows == null ? '<span class="pill flat">gap flat</span>' : p.follows ? '<span class="pill bull">yes</span>' : '<span class="pill warn">no</span>'}</td></tr>`;
+    const thead = '<thead><tr><th>Pair</th><th>Nominal gap</th><th>Real gap</th><th>Real gap, 1 month</th><th>Pair, 1 month</th><th>Pair following it?</th></tr></thead>';
+    const mine = RG.pairs.filter((p) => MAIN.includes(p.pair)), rest = RG.pairs.filter((p) => !MAIN.includes(p.pair));
+    return panel('Real 2y gap: yields after expected inflation', `
+      <div class="small faint" style="margin-bottom:6px">Real 2y = 2y yield − inflation expected over the next year. Arrow: 1-month change.</div>
+      ${RG.currencies.map(bar).join('')}
+      ${RG.missing?.length ? `<div class="small faint" style="margin-top:4px">Not shown: ${RG.missing.map((m) => `${esc(m.ccy)} (${esc(m.why)})`).join(' · ')}</div>` : ''}
+      <div class="table-wrap" style="margin-top:12px"><table class="bc-table">${thead}<tbody>${mine.map(row).join('')}</tbody></table></div>
+      <details style="margin-top:8px"><summary class="small">All other pairs (${rest.length})</summary><div class="table-wrap"><table class="bc-table">${thead}<tbody>${rest.map(row).join('')}</tbody></table></div></details>
+      <p class="small faint">Gap in percentage points, base minus quote. The real gap can differ from the nominal one in size or sign: higher expected inflation eats more of a country's yield. "No" = the pair moved against its real gap over the month, so something else is driving it. * = latest print, no forecast. ${esc(RG.method)}</p>`, null, '', sd(RG.asOf, 'yahoo', 'fred:DGS2'));
+  })();
+
   main.innerHTML = head('Rates pricing', 'What the market has priced for each central bank, from rate futures, and the Fed\'s own projections (dot plot) against it. Context for my read, not a signal.', '<a class="small" href="https://rateprobability.com" target="_blank" rel="noopener">RateProbability ↗</a>')
-    + dateStrip + fedPanel + oddsPanel + pathsPanel + pairPanel;
+    + dateStrip + oddsPanel + pathsPanel + rgapPanel + pairPanel + fedPanel;
 
   const drawPair = () => {
     const a = $('[data-px="a"]', main).value, b = $('[data-px="b"]', main).value, d = pricingPairDiff(P[a], P[b]);

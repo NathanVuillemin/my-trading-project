@@ -847,3 +847,23 @@ table.bc-table td { padding: 5px 6px; border-bottom: 1px solid var(--line); vert
 .bc-split span { display: flex; align-items: center; justify-content: center; color: var(--bg); min-width: 2px; overflow: hidden; }
 .bc-split .r { background: var(--accent); }
 .bc-split .b { background: var(--warn); }
+
+/* Real 2y gap bars (Rates Pricing) */
+.rgap-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 150px 70px; align-items: center; gap: 8px; margin: 3px 0; }
+.rgap-trk { position: relative; height: 16px; background: var(--line); border-radius: 3px; opacity: 0.9; }
+.rgap-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+
+/* Unusual moves: the usual-reaction line under a market (full row width) */
+.mv-row .mv-why { grid-column: 1 / -1; color: var(--muted); margin-top: -2px; }
+.mv-row .mv-why .pill { font-size: 10px; padding: 1px 6px; }
+
+/* Crowded markets strip (COT) and the "Outside the routine" fold */
+.crowd-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.crowd-line > .pill { min-width: 7.5em; text-align: center; }
+.crowd-chip { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; }
+.fold-extra { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.fold-extra > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+.fold-extra[open] > summary { margin-bottom: 14px; }
+
+/* Regime at a glance */
+.rg-gl-row { display: grid; grid-template-columns: minmax(10em, 17em) minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
