@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-18T13:58:25.493Z",
+ "generatedAt": "2026-12-18T17:46:39.645Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -24,7 +24,7 @@
    "url": "https://www.ecb.europa.eu/rss/press.html",
    "ok": true,
    "items": 15,
-   "kept": 11
+   "kept": 10
   },
   "boe_speech": {
    "url": "https://www.bankofengland.co.uk/rss/speeches",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 22
+   "kept": 23
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -147,6 +147,26 @@
    "read": "page"
   },
   {
+   "id": "b1qitd",
+   "ccy": "EUR",
+   "date": "2026-12-18",
+   "kind": "speech",
+   "title": "The trading room at the Bank of France is 100 years old – “100 years at the heart of the markets, building trust”",
+   "speaker": "Emmanuel Moulin",
+   "role": "Banque de France",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261218-trading-room-bank-france-100-years-old-100-years-heart-markets-building-trust",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "This is where monetary policy decisions are translated into concrete operations, at the interface between central banks and market players.",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
    "id": "1fz06lj",
    "ccy": "GBP",
    "date": "2026-12-18",
@@ -164,6 +184,26 @@
    "hawk": 9,
    "dove": 3,
    "quote": "Catherine L. Mann explains why she voted to raise Bank Rate by 50 basis points in November.",
+   "read": "page"
+  },
+  {
+   "id": "lszl19",
+   "ccy": "USD",
+   "date": "2026-12-18",
+   "kind": "speech",
+   "title": "Opening Remarks",
+   "speaker": "Michelle W. Bowman",
+   "role": "Vice Chair for Supervision",
+   "voter": true,
+   "url": "https://www.federalreserve.gov/newsevents/speech/bowman20261218a.htm",
+   "src": "fed_speech",
+   "summary": "Speech At the Policy Roundtable: A Discussion with Federal and State Financial Regulators and Industry Leaders, Little Rock, Arkansas",
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Good fall weather and higher row crop prices helped strengthen producers.",
+   "toneBy": "words",
    "read": "page"
   },
   {
@@ -541,6 +581,26 @@
    "toneBy": "words",
    "hawk": 0,
    "dove": 0,
+   "read": "page"
+  },
+  {
+   "id": "1v4q40f",
+   "ccy": "EUR",
+   "date": "2026-12-10",
+   "kind": "speech",
+   "title": "Why financial literacy matters for Europe’s future",
+   "speaker": "Christine Lagarde",
+   "role": "President",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261210-why-financial-literacy-matters-europes-future",
+   "src": "bis",
+   "summary": null,
+   "mp": false,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": null,
+   "toneBy": "words",
    "read": "page"
   },
   {
@@ -1845,26 +1905,6 @@
    "read": "page"
   },
   {
-   "id": "jp5i7j",
-   "ccy": "USD",
-   "date": "2026-11-10",
-   "kind": "speech",
-   "title": "The Economic Outlook and Some Thoughts on Labor Market Dynamism",
-   "speaker": "Christopher J. Waller",
-   "role": "Governor",
-   "voter": true,
-   "url": "https://www.federalreserve.gov/newsevents/speech/waller20261110a.htm",
-   "src": "fed_speech",
-   "summary": "Speech At the Bank of England Watchers Conference King’s Business School and Money, Macro and Finance Society, London, United Kingdom",
-   "mp": true,
-   "tone": "hawkish",
-   "toneBy": "words",
-   "hawk": 5,
-   "dove": 2,
-   "quote": "But inflation remains too high, so I will explain why I believe further tightening of monetary policy will be needed, sooner rather than later, to return inflation to a path that will reach 2 percent in the medium term.",
-   "read": "page"
-  },
-  {
    "id": "1nb1i50",
    "ccy": "USD",
    "date": "2026-11-10",
@@ -1882,6 +1922,26 @@
    "hawk": 3,
    "dove": 3,
    "quote": "In my view, accommodative monetary policy is adding to inflationary pressures.",
+   "read": "page"
+  },
+  {
+   "id": "jp5i7j",
+   "ccy": "USD",
+   "date": "2026-11-10",
+   "kind": "speech",
+   "title": "The Economic Outlook and Some Thoughts on Labor Market Dynamism",
+   "speaker": "Christopher J. Waller",
+   "role": "Governor",
+   "voter": true,
+   "url": "https://www.federalreserve.gov/newsevents/speech/waller20261110a.htm",
+   "src": "fed_speech",
+   "summary": "Speech At the Bank of England Watchers Conference King’s Business School and Money, Macro and Finance Society, London, United Kingdom",
+   "mp": true,
+   "tone": "hawkish",
+   "toneBy": "words",
+   "hawk": 5,
+   "dove": 2,
+   "quote": "But inflation remains too high, so I will explain why I believe further tightening of monetary policy will be needed, sooner rather than later, to return inflation to a path that will reach 2 percent in the medium term.",
    "read": "page"
   },
   {
