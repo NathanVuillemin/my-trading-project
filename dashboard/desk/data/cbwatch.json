@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-18T21:46:43.852Z",
+ "generatedAt": "2026-12-19T00:54:20.580Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 45,
+   "items": 44,
    "kept": 0
   },
   "boj_speech": {
@@ -771,10 +771,10 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 1,
    "dove": 1,
    "quote": "Overall, the outlook continues to be surrounded by uncertainty, with upside risks to inflation and downside risks to economic growth.",
-   "toneBy": "words",
    "read": "page"
   },
   {
