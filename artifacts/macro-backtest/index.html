@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macro Backtest Lab</title>
+<meta name="claude:search" content="A backtesting lab for top-down macro currency strategies. Pick rate, inflation, jobs and growth indicators, filters and a holding period, then see how a ranking of eight currencies would have done since 2007, or ask Claude by voice or text to set up and explain a test. Shows an equity curve, holding-period comparison, signal decay and pair contributions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mut:light-dark(#5a5a57,#a3a3a0);--plane:light-dark(#d8d8d4,#2c2c2a);--line:light-dark(#c4c4bf,#3d3d3a);--acc:#ffe600;--up:light-dark(#11703a,#5fd08a);--down:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:500;margin:0}
+h2{font-size:22px;line-height:1.2;font-weight:500;margin:0 0 4px}
+h3{font-size:16px;margin:16px 0 6px;font-weight:700}
+p{margin:0 0 8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:28px 0 12px}
+.lede{color:var(--mut);max-width:70ch}
+.finding{font-size:clamp(20px,2.6vw,28px);line-height:1.2;margin:14px 0 0;max-width:46ch}
+.band{background:var(--plane)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+#eq{width:100%;height:min(48vh,420px);display:block}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.fig{background:var(--bg);padding:12px 14px}
+.fig b{display:block;font-size:28px;font-weight:500;line-height:1.1}
+.fig span{color:var(--mut);font-size:13px}
+.ask{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
+.ask input{flex:1 1 280px}
+#answer{white-space:pre-wrap;margin:0 0 14px;max-width:80ch}
+#answer:empty{display:none}
+.main{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;padding:20px 0 40px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+aside{border-right:1px solid var(--line);padding-right:20px}
+@media(max-width:860px){aside{border:0;padding:0}}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:transparent;cursor:pointer}
+button.go{background:var(--acc);color:#111;border-color:#111;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg)}
+input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:#111}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ind{display:grid;grid-template-columns:24px minmax(0,1fr) 64px 64px;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.ind label{font-size:15px;line-height:1.25}
+.ind input[type=number]{width:100%;min-height:36px;padding:0 6px}
+.ind.off label{color:var(--mut)}
+.hdr{display:grid;grid-template-columns:24px minmax(0,1fr) 64px 64px;gap:6px;font-size:13px;color:var(--mut)}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px);gap:8px;align-items:center;margin:6px 0}
+.field label{font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+section{padding:18px 0;border-top:1px solid var(--line)}
+section:first-child{border-top:0;padding-top:0}
+.note{font-size:13px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mut);font-size:13px}
+tr.sel td{background:var(--plane)}
+.bars .row{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.bars .trk{position:relative;height:16px}
+.bars .trk i{position:absolute;top:0;bottom:0;background:var(--ink)}
+.bars .trk i.neg{background:var(--down)}
+.bars .trk::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--line)}
+.bars.pos .trk::before{left:0}
+.rank{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rank span{padding:4px 10px;border:1px solid var(--line);font-size:15px}
+.rank span:first-child{background:var(--acc);color:#111;border-color:#111}
+.up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--mut)}
+.status{font-size:14px;color:var(--mut);padding:6px 0}
+#hc{width:100%;height:300px;display:block}
+svg text{fill:var(--mut);font:12px "Hanken Grotesk",system-ui,sans-serif}
+details summary{cursor:pointer;min-height:32px}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Macro Backtest Lab</h1>
+  <p class="lede">Rank the eight major currencies by the macro indicators you pick, hold the strongest against the weakest, and see how it would have done since 2007. Results describe the past, not what to trade.</p>
+  <p class="finding" id="finding">Load the data to run your first test.</p>
+</header>
+
+<div class="band">
+  <div class="wrap hero">
+    <svg id="eq" role="img" aria-label="Equity curve"></svg>
+  </div>
+</div>
+<div class="wrap">
+  <div class="figs" id="figs"></div>
+  <div class="ask">
+    <input id="q" placeholder="Ask or say a test, e.g. real gap only, 8-week holds, crowding filter on" aria-label="Ask Claude">
+    <button id="mic" hidden>Mic</button>
+    <button id="askBtn">Ask Claude</button>
+  </div>
+  <p id="answer" aria-live="polite"></p>
+  <p class="status" id="status"></p>
+</div>
+
+<div class="wrap main">
+  <aside>
+    <section>
+      <h2>Indicators</h2>
+      <div class="hdr"><span></span><span>Indicator</span><span>Weight</span><span>Weeks</span></div>
+      <div id="inds"></div>
+    </section>
+    <section>
+      <h2>Filters</h2>
+      <div class="field"><label><input type="checkbox" id="f_crowded"> Crowded (COT) cut, index ≥</label><input type="number" id="f_crowded_thr" value="90" min="50" max="100"></div>
+      <div class="field"><label><input type="checkbox" id="f_gone"> Already gone: skip if 4-week run &gt; K × vol, K =</label><input type="number" id="f_gone_k" value="2" step="0.5" min="0.5"></div>
+      <div class="field"><label><input type="checkbox" id="f_regime"> Risk-off (VIX high)</label><select id="f_regime_mode"><option value="half">halve exposure</option><option value="flat">go flat</option></select></div>
+    </section>
+    <section>
+      <h2>Portfolio</h2>
+      <div class="field"><label for="pairs">Pairs held</label><select id="pairs"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></div>
+      <div class="field"><label for="hold">Holding period</label><select id="hold"><option value="1">1 week</option><option value="2">2 weeks</option><option value="4" selected>4 weeks</option><option value="8">8 weeks</option><option value="13">13 weeks</option><option value="26">26 weeks</option><option value="flip">until signal flips</option></select></div>
+      <div class="field"><label for="minw">Minimum hold (flip mode)</label><input type="number" id="minw" value="4" min="1" max="26"></div>
+      <div class="field"><label for="sizing">Sizing</label><select id="sizing"><option value="vol">equal risk, 10% a year</option><option value="equal">equal size</option></select></div>
+      <div class="field"><label><input type="checkbox" id="costs" checked> Costs, multiplier</label><input type="number" id="cmult" value="1" step="0.5" min="0"></div>
+      <div class="field"><label for="start">Start</label><input type="date" id="start" value="2007-01-01"></div>
+      <div class="field"><label for="end">End (blank = today)</label><input type="date" id="end"></div>
+    </section>
+    <div class="btns">
+      <button class="go" id="run" disabled>Run test</button>
+      <button id="cmp" disabled>Compare holds</button>
+    </div>
+    <section>
+      <h2>Saved setups</h2>
+      <div class="ask" style="padding:6px 0"><input id="setupName" placeholder="Name this setup" aria-label="Setup name"><button id="save">Save</button></div>
+      <div id="setups" class="note">None yet.</div>
+    </section>
+    <section>
+      <h2>Data</h2>
+      <p class="note" id="dataNote">Weekly history from your TradingView connector, kept in this page.</p>
+      <div class="btns"><button id="load">Load data</button></div>
+      <details><summary class="note">Coverage and missing series</summary><div id="coverage" class="note"></div></details>
+    </section>
+  </aside>
+
+  <div>
+    <section>
+      <h2>How long to hold</h2>
+      <p class="note">Same rules at every holding period. Run "Compare holds" to fill this.</p>
+      <svg id="hc" role="img" aria-label="Equity by holding period"></svg>
+      <div class="scroll"><table id="hcTable"></table></div>
+    </section>
+    <section>
+      <h2>How long the signal keeps working</h2>
+      <p class="note">Average move of the ranked pairs after each weekly signal, before costs and swap.</p>
+      <div class="bars" id="decay"></div>
+    </section>
+    <section>
+      <h2>Build period and check period</h2>
+      <div class="scroll"><table id="periodTable"></table></div>
+      <p class="note" id="runsNote"></p>
+    </section>
+    <section>
+      <h2>Return by year</h2>
+      <div class="bars" id="years"></div>
+    </section>
+    <section>
+      <h2>Which pairs made or lost it</h2>
+      <div class="bars" id="pairsBars"></div>
+    </section>
+    <section>
+      <h2>What each indicator adds</h2>
+      <p class="note">Change in return per unit of risk when one indicator is switched off. Negative means the indicator helped.</p>
+      <div class="scroll"><table id="dropTable"></table></div>
+    </section>
+    <section>
+      <h2>What the rules show this week</h2>
+      <div id="today"></div>
+    </section>
+    <section>
+      <p class="note">Economic series are today's revised values, not what was known at the time; spreads are today's IC Markets levels for every year, which understates 2008-era costs (raise the multiplier to test). Swap is estimated from the 1y yield difference. Inflation, jobs and growth are used only after their usual release delay. COT data: CFTC, public domain.</p>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+// Macro Backtest Lab engine. Pure functions: no DOM, no fetch.
+// Runs in Node (tests) and is inlined into artifacts/macro-backtest/index.html.
+// Spec: docs/superpowers/specs/2026-12-21-macro-backtest-design.md
+
+const CCYS = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
+const DAY = 86400, WEEK = 7 * DAY;
+
+// Weekly bar open times, without a last bar whose week has not closed yet.
+function weekGrid(t, nowSec) {
+  return t.length && t.at(-1) + WEEK > nowSec ? t.slice(0, -1) : t.slice();
+}
+
+// Value per grid week: last observation usable by that week's close, forward-filled.
+function alignWeekly(series, grid, lagDays = 0) {
+  const out = new Array(grid.length).fill(NaN);
+  if (!series || !series.t?.length) return out;
+  const lag = lagDays * DAY;
+  let j = -1;
+  for (let i = 0; i < grid.length; i++) {
+    const close = grid[i] + WEEK - 1;
+    while (j + 1 < series.t.length && series.t[j + 1] + lag <= close) j++;
+    if (j >= 0 && Number.isFinite(series.c[j])) out[i] = series.c[j];
+    else if (j >= 0) out[i] = i ? out[i - 1] : NaN;
+  }
+  return out;
+}
+
+// USD value of one unit of each currency, from the seven USD legs.
+function usdValue(legs) {
+  const n = legs.EURUSD.length;
+  const inv = (a) => a.map((x) => 1 / x);
+  return {
+    EUR: legs.EURUSD.slice(), GBP: legs.GBPUSD.slice(), AUD: legs.AUDUSD.slice(), NZD: legs.NZDUSD.slice(),
+    USD: new Array(n).fill(1), CAD: inv(legs.USDCAD), CHF: inv(legs.USDCHF), JPY: inv(legs.USDJPY),
+  };
+}
+
+// IC Markets cross for long `long` / short `short`: base is the higher-priority currency.
+function pairSymbol(long, short) {
+  const base = CCYS.indexOf(long) < CCYS.indexOf(short) ? long : short;
+  return base === long ? { symbol: long + short, side: 1 } : { symbol: short + long, side: -1 };
+}
+
+const QUARTERLY = { cpi: ['AUD', 'NZD'], unemp: ['NZD'], gdp: CCYS };
+const LAG = { y2: 0, y1: 0, policy: 0, cpi: 45, unemp: 45, gdp: 75 };
+
+// Align every raw series on the FX grid with its publication lag.
+function prepareData(raw, cot, nowSec) {
+  const grid = weekGrid(raw.fx.EURUSD.t, nowSec);
+  const legs = Object.fromEntries(Object.entries(raw.fx).map(([k, s]) => [k, alignWeekly(s, grid)]));
+  const d = { grid, fx: usdValue(legs), vix: alignWeekly(raw.vix, grid), cot: {} };
+  if (cot?.ccy) for (const c of CCYS) d.cot[c] = cotIndex(cot.ccy[c], grid);
+  for (const k of Object.keys(LAG)) {
+    d[k] = {};
+    for (const c of CCYS) d[k][c] = alignWeekly(raw[k]?.[c], grid, QUARTERLY[k]?.includes(c) ? 75 : LAG[k]);
+  }
+  return d;
+}
+
+// ---------- indicators (lookbacks in weeks)
+const INDICATORS = {
+  nom2y: { label: 'Nominal 2y yield', needs: ['y2'], lookback: null },
+  real2y: { label: 'Real 2y yield (2y − CPI)', needs: ['y2', 'cpi'], lookback: null },
+  chg2y: { label: 'Change in 2y yield', needs: ['y2'], lookback: 4 },
+  reprice: { label: 'Repricing (1y − policy, change)', needs: ['y1', 'policy'], lookback: 4 },
+  infl: { label: 'Inflation trend and level', needs: ['cpi'], lookback: 13 },
+  jobs: { label: 'Jobs (falling unemployment)', needs: ['unemp'], lookback: 13 },
+  growth: { label: 'Growth (GDP YoY change)', needs: ['gdp'], lookback: 13 },
+  policy: { label: 'Policy rate trend', needs: ['policy'], lookback: 26 },
+  econVsPriced: { label: 'Economy vs priced', needs: ['cpi', 'unemp', 'gdp', 'y1', 'policy'], lookback: null },
+};
+
+const perC = (f) => Object.fromEntries(CCYS.map((c) => [c, f(c)]));
+const map2 = (a, b, f) => a.map((x, i) => f(x, b[i]));
+const change = (a, L) => a.map((x, i) => (i >= L ? x - a[i - L] : NaN));
+
+function indicatorRaw(id, d, lookback = INDICATORS[id]?.lookback) {
+  const L = lookback ?? INDICATORS[id]?.lookback;
+  switch (id) {
+    case 'nom2y': return perC((c) => d.y2[c].slice());
+    case 'real2y': return perC((c) => map2(d.y2[c], d.cpi[c], (y, p) => y - p));
+    case 'chg2y': return perC((c) => change(d.y2[c], L));
+    case 'reprice': return perC((c) => change(map2(d.y1[c], d.policy[c], (y, p) => y - p), L));
+    case 'infl': return perC((c) => d.cpi[c].map((x, i) => (i >= L ? x - d.cpi[c][i - L] + 0.5 * (x - 2) : NaN)));
+    case 'jobs': return perC((c) => change(d.unemp[c], L).map((x) => -x));
+    case 'growth': return perC((c) => change(d.gdp[c], L));
+    case 'policy': return perC((c) => change(d.policy[c], L));
+    case 'econVsPriced': {
+      const parts = ['infl', 'jobs', 'growth'].map((k) => indicatorRaw(k, d));
+      const econ = zCross(perC((c) => parts[0][c].map((x, i) => x + parts[1][c][i] + parts[2][c][i])));
+      const priced = zCross(perC((c) => map2(d.y1[c], d.policy[c], (y, p) => y - p)));
+      return perC((c) => map2(econ[c], priced[c], (e, p) => e - p));
+    }
+    default: throw new Error('unknown indicator ' + id);
+  }
+}
+
+// Cross-sectional z-score per week; needs at least 4 finite currencies.
+function zCross(raw) {
+  const keys = Object.keys(raw), n = raw[keys[0]].length;
+  const out = Object.fromEntries(keys.map((k) => [k, new Array(n).fill(NaN)]));
+  for (let w = 0; w < n; w++) {
+    const xs = keys.filter((k) => Number.isFinite(raw[k][w]));
+    if (xs.length < 4) continue;
+    const m = xs.reduce((a, k) => a + raw[k][w], 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce((a, k) => a + (raw[k][w] - m) ** 2, 0) / xs.length);
+    for (const k of xs) out[k][w] = sd > 0 ? (raw[k][w] - m) / sd : 0;
+  }
+  return out;
+}
+
+// Weighted sum of enabled indicators' z-scores; NaN where any enabled one is missing.
+function combine(params, d) {
+  const on = Object.entries(params.indicators || {}).filter(([, v]) => v.on);
+  const n = d.grid.length;
+  const out = perC(() => new Array(n).fill(on.length ? 0 : NaN));
+  for (const [id, v] of on) {
+    const z = zCross(indicatorRaw(id, d, v.lookback ?? INDICATORS[id].lookback));
+    for (const c of CCYS) for (let w = 0; w < n; w++) out[c][w] += (v.weight ?? 1) * z[c][w];
+  }
+  return out;
+}
+
+// Currencies with a finite score, strongest first; ties keep CCYS order.
+function rankRow(row) {
+  return CCYS.filter((c) => Number.isFinite(row[c])).sort((a, b) => row[b] - row[a] || CCYS.indexOf(a) - CCYS.indexOf(b));
+}
+
+// ---------- COT and filters
+// 0-100 position of leveraged-funds net within its trailing window, usable 3 days after the report date.
+function cotIndex(rows, grid, lookbackWeeks = 156) {
+  if (!rows?.length) return new Array(grid.length).fill(NaN);
+  const t = [], c = [];
+  rows.forEach((r, i) => {
+    t.push(Date.parse(r[0] + 'T00:00:00Z') / 1000);
+    if (i < 25) return c.push(NaN);
+    const win = rows.slice(Math.max(0, i - lookbackWeeks + 1), i + 1).map((x) => x[1]);
+    const lo = Math.min(...win), hi = Math.max(...win);
+    c.push(hi > lo ? ((r[1] - lo) / (hi - lo)) * 100 : 50);
+  });
+  return alignWeekly({ t, c }, grid, 3);
+}
+
+// Crowded long side (top half, index >= thr) loses 0.5; crowded short side (bottom half, index <= 100-thr) gains 0.5.
+function applyCrowding(score, cot, thr = 90) {
+  const out = Object.fromEntries(Object.entries(score).map(([k, a]) => [k, a.slice()]));
+  const n = score[CCYS[0]]?.length ?? 0;
+  for (let w = 0; w < n; w++) {
+    const rk = rankRow(Object.fromEntries(CCYS.map((c) => [c, score[c]?.[w]])));
+    const half = rk.length / 2;
+    rk.forEach((c, i) => {
+      const x = cot[c]?.[w];
+      if (!Number.isFinite(x)) return;
+      if (i < half && x >= thr) out[c][w] -= 0.5;
+      else if (i >= half && x <= 100 - thr) out[c][w] += 0.5;
+    });
+  }
+  return out;
+}
+
+const alreadyGone = (ret4w, volW, k = 2) => ret4w > k * volW * 2;
+
+function riskOff(vix, w) {
+  if (w < 52 || !Number.isFinite(vix[w])) return false;
+  const past = vix.slice(w - 52, w).filter(Number.isFinite).sort((a, b) => a - b);
+  if (past.length < 26) return false;
+  return vix[w] > past[Math.floor(0.8 * (past.length - 1))];
+}
+
+// ---------- portfolio
+const DEFAULT_PARAMS = {
+  start: '2007-01-01', end: null,
+  indicators: Object.fromEntries(Object.keys(INDICATORS).map((id) => [id, { on: id === 'real2y' || id === 'reprice', weight: 1, lookback: INDICATORS[id].lookback }])),
+  filters: { crowded: { on: false, thr: 90 }, alreadyGone: { on: false, k: 2 }, regime: { on: false, mode: 'half' } },
+  pairs: 3, hold: { mode: 'fixed', weeks: 4, minWeeks: 4 },
+  sizing: 'vol', targetVol: 0.10, levCap: 3, costs: { on: true, mult: 1 },
+};
+
+// One-way cost in basis points of price (typical IC Markets Raw spread + commission).
+const COST_BP = { EURUSD: 0.8, USDJPY: 0.9, GBPUSD: 1.0, AUDUSD: 1.0, USDCAD: 1.2, USDCHF: 1.2, NZDUSD: 1.5, EURGBP: 1.5, EURJPY: 1.5, GBPJPY: 2.0, AUDJPY: 1.8 };
+const costBp = (sym) => COST_BP[sym] ?? 2.5;
+
+const isoToSec = (s) => Date.parse(s + 'T00:00:00Z') / 1000;
+const ratio = (d, L, S, w) => d.fx[L][w] / d.fx[S][w];
+const pairRet = (d, L, S, w) => ratio(d, L, S, w + 1) / ratio(d, L, S, w) - 1;
+const rate = (d, c, w) => (Number.isFinite(d.y1[c][w]) ? d.y1[c][w] : d.policy[c][w]);
+const carry = (d, L, S, w) => { const x = (rate(d, L, w) - rate(d, S, w)) / 100 / 52; return Number.isFinite(x) ? x : 0; };
+
+function pairVol(d, L, S, w, win = 26) {
+  const rs = [];
+  for (let k = Math.max(0, w - win); k < w; k++) { const r = pairRet(d, L, S, k); if (Number.isFinite(r)) rs.push(r); }
+  if (rs.length < 10) return 0.015;
+  const m = rs.reduce((a, b) => a + b, 0) / rs.length;
+  return Math.max(Math.sqrt(rs.reduce((a, b) => a + (b - m) ** 2, 0) / (rs.length - 1)), 1e-6);
+}
+
+function scores(d, params) {
+  let s = combine(params, d);
+  if (params.filters?.crowded?.on) s = applyCrowding(s, d.cot, params.filters.crowded.thr ?? 90);
+  return s;
+}
+
+// Wanted pairs at week w: best vs worst, 2nd vs 2nd-worst, ...; null when fewer than 4 ranked.
+function wanted(s, w, n) {
+  const rk = rankRow(Object.fromEntries(CCYS.map((c) => [c, s[c][w]])));
+  if (rk.length < 4) return null;
+  const out = [];
+  for (let i = 0; i < Math.min(n, Math.floor(rk.length / 2)); i++) out.push([rk[i], rk[rk.length - 1 - i]]);
+  return { rk, pairs: out };
+}
+
+function runBacktest(d, params, sc = scores(d, params)) {
+  const p = { ...DEFAULT_PARAMS, ...params };
+  const n = d.grid.length, f = p.filters || {};
+  let w0 = d.grid.findIndex((g) => g + 7 * 86400 > isoToSec(p.start));
+  if (w0 < 0) w0 = n;
+  let w1 = n - 1;
+  if (p.end) while (w1 > w0 && d.grid[w1] > isoToSec(p.end)) w1--;
+  const flip = p.hold?.mode === 'flip';
+  const H = flip ? 1 : Math.max(1, p.hold?.weeks ?? 1);
+  const N = p.pairs ?? 3, tw = (p.targetVol ?? 0.1) / Math.sqrt(52);
+  const cmult = p.costs?.on ? (p.costs.mult ?? 1) : 0;
+  const books = Array.from({ length: H }, () => []); // positions: {L,S,sym,side,wt,open,acc}
+  const res = { weeks: [], ret: [], equity: [], lev: [], cost: [], trades: [], perPair: {}, flatWeeks: 0, costs: 0 };
+  let eq = 1;
+  const size = (L, S, w) => (p.sizing === 'vol' ? (1 / H) * tw / (pairVol(d, L, S, w) * Math.sqrt(N)) : 1 / (H * N));
+  const close = (pos, w) => res.trades.push({ symbol: pos.sym, side: pos.side, long: pos.L, short: pos.S, open: d.grid[pos.open], close: d.grid[w], ret: pos.acc - 1 });
+
+  for (let w = w0; w < w1; w++) {
+    let cost = 0;
+    const want = wanted(sc, w, N);
+    if (!want) res.flatWeeks++;
+    const tryOpen = (book, L, S) => {
+      if (f.alreadyGone?.on && w >= 4) {
+        const r4 = ratio(d, L, S, w) / ratio(d, L, S, w - 4) - 1;
+        if (alreadyGone(r4, pairVol(d, L, S, w), f.alreadyGone.k ?? 2)) return;
+      }
+      const { symbol, side } = pairSymbol(L, S);
+      const wt = size(L, S, w);
+      book.push({ L, S, sym: symbol, side, wt, open: w, acc: 1 });
+      cost += wt * costBp(symbol) / 1e4 * cmult;
+    };
+    if (flip) {
+      const book = books[0];
+      for (let i = book.length - 1; i >= 0; i--) {
+        const pos = book[i];
+        if (!want || w - pos.open < (p.hold.minWeeks ?? 4)) continue;
+        const half = want.rk.length / 2, li = want.rk.indexOf(pos.L), si = want.rk.indexOf(pos.S);
+        if (li < 0 || si < 0 || li >= half || si < half) { cost += pos.wt * costBp(pos.sym) / 1e4 * cmult; close(pos, w); book.splice(i, 1); }
+      }
+      if (want) for (const [L, S] of want.pairs) {
+        if (book.length >= N) break;
+        if (!book.some((q) => q.L === L && q.S === S)) tryOpen(book, L, S);
+      }
+    } else {
+      const k = (w - w0) % H, book = books[k];
+      const keep = want ? want.pairs.map(([L, S]) => `${L}${S}`) : [];
+      for (let i = book.length - 1; i >= 0; i--) {
+        const pos = book[i];
+        if (!keep.includes(pos.L + pos.S)) { cost += pos.wt * costBp(pos.sym) / 1e4 * cmult; close(pos, w); book.splice(i, 1); }
+        else pos.wt = size(pos.L, pos.S, w);
+      }
+      if (want) for (const [L, S] of want.pairs) if (!book.some((q) => q.L === L && q.S === S)) tryOpen(book, L, S);
+    }
+    const all = books.flat();
+    let gross = all.reduce((a, q) => a + q.wt, 0), scale = 1;
+    if (gross > (p.levCap ?? 3)) scale = (p.levCap ?? 3) / gross;
+    if (f.regime?.on && riskOff(d.vix, w)) scale *= f.regime.mode === 'flat' ? 0 : 0.5;
+    let r = 0;
+    for (const q of all) {
+      const pr = pairRet(d, q.L, q.S, w), cr = carry(d, q.L, q.S, w);
+      const x = Number.isFinite(pr) ? pr + cr : 0;
+      q.acc *= 1 + x;
+      const contrib = q.wt * scale * x;
+      r += contrib;
+      res.perPair[q.sym] = (res.perPair[q.sym] ?? 0) + contrib;
+    }
+    r -= cost;
+    res.costs += cost; res.cost.push(cost);
+    eq *= 1 + r;
+    res.weeks.push(d.grid[w + 1]); res.ret.push(r); res.equity.push(eq); res.lev.push(gross * scale);
+  }
+  for (const q of books.flat()) close(q, w1);
+  return res;
+}
+
+// ---------- results
+const BUILD = ['2007-01-01', '2018-12-31'], CHECK = ['2019-01-01', '2100-01-01'];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+
+function stats(r, fromIso, toIso) {
+  const a = isoToSec(fromIso), b = isoToSec(toIso);
+  const idx = r.weeks.map((t, i) => (t >= a && t <= b ? i : -1)).filter((i) => i >= 0);
+  const rets = idx.map((i) => r.ret[i]);
+  const n = rets.length;
+  if (!n) return { weeks: 0, cagr: NaN, vol: NaN, sharpe: NaN, maxDD: NaN, winWeeks: NaN, winTrades: NaN, avgHoldWeeks: NaN, turnover: NaN, costDrag: NaN, trades: 0 };
+  const m = sum(rets) / n, sd = n > 1 ? Math.sqrt(sum(rets.map((x) => (x - m) ** 2)) / (n - 1)) : 0;
+  let e = 1, peak = 1, dd = 0;
+  for (const x of rets) { e *= 1 + x; peak = Math.max(peak, e); dd = Math.max(dd, 1 - e / peak); }
+  const active = rets.filter((x) => x !== 0);
+  const tr = (r.trades || []).filter((t) => t.close >= a && t.close <= b);
+  const years = n / 52;
+  return {
+    weeks: n, cagr: e ** (52 / n) - 1, vol: sd * Math.sqrt(52), sharpe: sd > 0 ? (m / sd) * Math.sqrt(52) : NaN, maxDD: dd,
+    winWeeks: active.length ? active.filter((x) => x > 0).length / active.length : NaN,
+    winTrades: tr.length ? tr.filter((t) => t.ret > 0).length / tr.length : NaN,
+    avgHoldWeeks: tr.length ? sum(tr.map((t) => (t.close - t.open) / (7 * 86400))) / tr.length : NaN,
+    turnover: tr.length / years, trades: tr.length,
+    costDrag: r.cost ? sum(idx.map((i) => r.cost[i])) / years : NaN,
+  };
+}
+
+function periods(r) {
+  const first = r.weeks[0] ? new Date(r.weeks[0] * 1000).toISOString().slice(0, 10) : '2007-01-01';
+  return { full: stats(r, first, '2100-01-01'), build: stats(r, ...BUILD), check: stats(r, ...CHECK) };
+}
+
+const HOLDS = [1, 2, 4, 8, 13, 26];
+
+function compareHolds(d, params) {
+  const sc = scores(d, params), first = params.start || DEFAULT_PARAMS.start;
+  const row = (label, hold) => { const result = runBacktest(d, { ...params, hold }, sc); return { label, result, stats: stats(result, first, '2100-01-01') }; };
+  return [...HOLDS.map((h) => row(String(h), { ...params.hold, mode: 'fixed', weeks: h })), row('flip', { ...params.hold, mode: 'flip' })];
+}
+
+// Average forward return of the ranked pairs h weeks after each signal week (no costs, no carry).
+function signalDecay(d, params, horizons = HOLDS) {
+  const sc = scores(d, params), n = d.grid.length;
+  const w0 = Math.max(0, d.grid.findIndex((g) => g + 7 * 86400 > isoToSec(params.start || DEFAULT_PARAMS.start)));
+  return horizons.map((h) => {
+    const xs = [];
+    for (let w = w0; w + h < n; w++) {
+      const want = wanted(sc, w, params.pairs ?? 3);
+      if (!want) continue;
+      for (const [L, S] of want.pairs) { const x = ratio(d, L, S, w + h) / ratio(d, L, S, w) - 1; if (Number.isFinite(x)) xs.push(x); }
+    }
+    return { h, avgRet: xs.length ? sum(xs) / xs.length : NaN, hitRate: xs.length ? xs.filter((x) => x > 0).length / xs.length : NaN, n: xs.length };
+  });
+}
+
+function dropOne(d, params) {
+  const first = params.start || DEFAULT_PARAMS.start;
+  const base = stats(runBacktest(d, params), first, '2100-01-01');
+  return Object.entries(params.indicators).filter(([, v]) => v.on).map(([id]) => {
+    const p2 = { ...params, indicators: { ...params.indicators, [id]: { ...params.indicators[id], on: false } } };
+    const s = stats(runBacktest(d, p2), first, '2100-01-01');
+    return { id, sharpe: s.sharpe, cagr: s.cagr, deltaSharpe: s.sharpe - base.sharpe };
+  });
+}
+
+// Same holding and sizing, ranked by 1y yield only (policy rate where 1y is missing).
+function carryBenchmark(d, params) {
+  const sc = zCross(perC((c) => d.y1[c].map((x, w) => (Number.isFinite(x) ? x : d.policy[c][w]))));
+  return runBacktest(d, { ...params, pairs: 3, filters: {} }, sc);
+}
+
+function todayRanking(d, params) {
+  const sc = scores(d, params), w = d.grid.length - 1;
+  const want = wanted(sc, w, params.pairs ?? 3);
+  return { asOf: d.grid[w], ranking: want ? want.rk : [], pairs: want ? want.pairs.map(([L, S]) => ({ long: L, short: S, ...pairSymbol(L, S) })) : [] };
+}
+
+
+// ---------- page
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (x, d = 1) => (Number.isFinite(x) ? (x * 100).toFixed(d) + '%' : '–');
+const num = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '–');
+const dstr = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+const SERVER = 'TradingView MCP', TOOL = 'mcp-tv-get-ohlcv';
+const MOCK = /[?&]mock/.test(location.search);
+const use = (n) => (window.claude?.use ? window.claude.use(n) : Promise.resolve(null));
+
+// symbol table: [group, key, symbol, interval]
+const YC = { USD: 'US', EUR: 'DE', GBP: 'GB', JPY: 'JP', AUD: 'AU', NZD: 'NZ', CAD: 'CA', CHF: 'CH' };
+const EC = { USD: 'US', EUR: 'EU', GBP: 'GB', JPY: 'JP', AUD: 'AU', NZD: 'NZ', CAD: 'CA', CHF: 'CH' };
+const SYMS = [
+  ...['EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'USDJPY'].map((p) => ['fx', p, 'ICMARKETS:' + p, '1W']),
+  ...CCYS.map((c) => ['y2', c, `TVC:${YC[c]}02Y`, '1W']),
+  ...CCYS.map((c) => ['y1', c, `TVC:${YC[c]}01Y`, '1W']),
+  ...CCYS.map((c) => ['policy', c, `ECONOMICS:${EC[c]}INTR`, '1M']),
+  ...CCYS.map((c) => ['cpi', c, `ECONOMICS:${EC[c]}IRYY`, '1M']),
+  ...CCYS.map((c) => ['unemp', c, `ECONOMICS:${EC[c]}UR`, '1M']),
+  ...CCYS.map((c) => ['gdp', c, `ECONOMICS:${EC[c]}GDPYY`, '1M']),
+  ['vix', null, 'TVC:VIX', '1W'],
+];
+const docId = (sym) => 'series/' + sym.replace(/[^A-Za-z0-9]/g, '_');
+
+const state = { cache: {}, missing: [], data: null, cot: null, last: null, holds: null, runs: 0, chat: [] };
+let db = null;
+
+// ---------- data
+function mockSeries(group, key, interval) {
+  const n = interval === '1W' ? 1100 : 260, step = interval === '1W' ? 7 * 86400 : 30.4 * 86400;
+  const t0 = Date.parse('2005-01-03T00:00:00Z') / 1000;
+  let seed = [...(group + key)].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 9973;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+  const base = { fx: key?.startsWith('USD') ? (key === 'USDJPY' ? 110 : 1.2) : 1.1, y2: 2, y1: 1.8, policy: 1.5, cpi: 2.5, unemp: 5, gdp: 2, vix: 18 }[group];
+  const t = [], c = [];
+  let x = base;
+  for (let i = 0; i < n; i++) {
+    x = group === 'fx' ? x * (1 + rnd() * 0.02) : Math.max(group === 'vix' ? 9 : -1, x + rnd() * (group === 'vix' ? 3 : 0.15));
+    t.push(t0 + i * step); c.push(+x.toFixed(4));
+  }
+  return { t, c };
+}
+
+async function fetchSeries(sym, interval) {
+  const mcp = await use('mcp');
+  if (!mcp) throw Object.assign(new Error('connector not available in this view'), { code: 'not_granted' });
+  const r = await mcp.callTool(SERVER, TOOL, { symbol: sym, interval, count: interval === '1W' ? 1300 : 420, format: 'columns' });
+  const b = r.payload?.bars;
+  if (!b || !Array.isArray(b.t) || !b.t.length) throw new Error('no bars');
+  return { t: b.t, c: b.c };
+}
+
+async function readCache() {
+  if (MOCK) return;
+  db = db || (await use('db'));
+  if (!db) return;
+  try {
+    const snap = await db.collection('series').get();
+    for (const doc of snap.docs) { const d = doc.data(); if (d?.symbol) state.cache[d.symbol] = d; }
+  } catch (e) { setStatus('Could not read saved data: ' + (e.message || e.code)); }
+  try { const m = await db.doc('meta/runs').get(); state.runs = m.exists ? m.data().n || 0 : 0; } catch {}
+  await listSetups();
+}
+
+const errText = (e) => ({
+  needs_reauth: 'TradingView connector needs reconnecting in claude.ai Settings → Connectors',
+  server_not_connected: "TradingView connector isn't connected; check claude.ai Settings → Connectors",
+  not_in_manifest: 'connector not allowed for this page',
+  blocked_by_policy: 'tool unavailable',
+  approval_required: 'needs your approval; press Load data again',
+  not_granted: 'connector not available in this view',
+}[e.code] || e.message || e.code || 'failed');
+
+async function loadAll(force) {
+  $('load').disabled = true;
+  const week = 7 * 86400 * 1000;
+  const todo = SYMS.filter(([, , s]) => force || MOCK || !state.cache[s] || Date.now() - state.cache[s].fetchedAt > week);
+  let i = 0;
+  state.missing = [];
+  for (const [g, k, sym, iv] of todo) {
+    i++;
+    setStatus(`Loading ${i} of ${todo.length}: ${sym}`);
+    try {
+      const s = MOCK ? mockSeries(g, k, iv) : await fetchSeries(sym, iv);
+      state.cache[sym] = { symbol: sym, fetchedAt: Date.now(), t: s.t, c: s.c };
+      if (db && !MOCK) await db.doc(docId(sym)).set(state.cache[sym]).catch(() => {});
+    } catch (e) {
+      if (['needs_reauth', 'server_not_connected', 'not_granted', 'not_in_manifest'].includes(e.code)) {
+        setStatus(errText(e) + '. Running on saved data where available.');
+        break;
+      }
+      state.missing.push(`${sym}: ${errText(e)}`);
+    }
+  }
+  $('load').disabled = false;
+  $('load').textContent = 'Refresh data';
+  build();
+}
+
+async function loadCot() {
+  try { state.cot = await (await fetch('cot-history.json')).json(); } catch { state.cot = null; }
+}
+
+function build() {
+  const raw = { fx: {}, y2: {}, y1: {}, policy: {}, cpi: {}, unemp: {}, gdp: {}, vix: null };
+  for (const [g, k, sym] of SYMS) {
+    const s = state.cache[sym];
+    if (!s) { if (!state.missing.some((m) => m.startsWith(sym))) state.missing.push(sym + ': not loaded'); continue; }
+    if (g === 'vix') raw.vix = s; else raw[g][k] = s;
+  }
+  const legs = ['EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'USDJPY'];
+  if (!legs.every((p) => raw.fx[p])) {
+    setStatus('FX prices missing; press Load data.');
+    $('finding').textContent = 'Load the data to run your first test.';
+    renderCoverage();
+    return;
+  }
+  state.data = prepareData(raw, state.cot, Date.now() / 1000);
+  const fresh = Math.min(...Object.values(state.cache).map((s) => s.fetchedAt));
+  $('dataNote').textContent = `Weekly history from your TradingView connector, saved in this page. Oldest copy fetched ${new Date(fresh).toLocaleDateString()}. Last complete week ${dstr(state.data.grid.at(-1))}.`;
+  $('run').disabled = $('cmp').disabled = false;
+  $('load').textContent = 'Refresh data';
+  renderCoverage();
+  markUnavailable();
+  run();
+}
+
+function firstDate(arr) { const i = arr.findIndex(Number.isFinite); return i < 0 ? 'none' : dstr(state.data.grid[i]).slice(0, 7); }
+
+function renderCoverage() {
+  const d = state.data;
+  let h = '';
+  if (d) {
+    const groups = ['y2', 'y1', 'policy', 'cpi', 'unemp', 'gdp'];
+    h += '<div class="scroll"><table><tr><th>Currency</th>' + groups.map((g) => `<th>${g}</th>`).join('') + '<th>COT</th></tr>';
+    for (const c of CCYS) h += `<tr><td>${c}</td>` + groups.map((g) => `<td>${firstDate(d[g][c])}</td>`).join('') + `<td>${d.cot[c] ? firstDate(d.cot[c]) : 'none'}</td></tr>`;
+    h += '</table></div><p>First month each series is usable (after release delays).</p>';
+  }
+  if (state.missing.length) h += '<p>Missing: ' + state.missing.map(esc).join('; ') + '</p>';
+  $('coverage').innerHTML = h;
+}
+
+// An indicator whose series are entirely missing for 4+ currencies cannot rank; disable it with the reason.
+function markUnavailable() {
+  for (const [id, meta] of Object.entries(INDICATORS)) {
+    const row = $('ind_' + id).closest('.ind');
+    const bad = meta.needs.filter((g) => CCYS.filter((c) => state.data[g][c].some(Number.isFinite)).length < 4);
+    $('ind_' + id).disabled = bad.length > 0;
+    row.title = bad.length ? 'Not enough data: ' + bad.join(', ') : '';
+    if (bad.length) { $('ind_' + id).checked = false; row.classList.add('off'); }
+  }
+}
+
+// ---------- controls <-> params
+function renderInds() {
+  $('inds').innerHTML = Object.entries(INDICATORS).map(([id, m]) => `
+    <div class="ind${DEFAULT_PARAMS.indicators[id].on ? '' : ' off'}">
+      <input type="checkbox" id="ind_${id}" ${DEFAULT_PARAMS.indicators[id].on ? 'checked' : ''}>
+      <label for="ind_${id}">${esc(m.label)}</label>
+      <input type="number" id="w_${id}" value="1" step="0.5" min="0" aria-label="${esc(m.label)} weight">
+      <input type="number" id="l_${id}" value="${m.lookback ?? ''}" ${m.lookback == null ? 'disabled placeholder="–"' : ''} min="1" max="104" aria-label="${esc(m.label)} lookback weeks">
+    </div>`).join('');
+  $('inds').addEventListener('change', (e) => { const r = e.target.closest('.ind'); if (r) r.classList.toggle('off', !r.querySelector('input[type=checkbox]').checked); });
+}
+
+function getParams() {
+  const indicators = {};
+  for (const id of Object.keys(INDICATORS)) indicators[id] = { on: $('ind_' + id).checked, weight: +$('w_' + id).value || 0, lookback: INDICATORS[id].lookback == null ? null : +$('l_' + id).value || INDICATORS[id].lookback };
+  const h = $('hold').value;
+  return {
+    start: $('start').value || '2007-01-01', end: $('end').value || null, indicators,
+    filters: { crowded: { on: $('f_crowded').checked, thr: +$('f_crowded_thr').value || 90 }, alreadyGone: { on: $('f_gone').checked, k: +$('f_gone_k').value || 2 }, regime: { on: $('f_regime').checked, mode: $('f_regime_mode').value } },
+    pairs: +$('pairs').value, hold: h === 'flip' ? { mode: 'flip', weeks: 1, minWeeks: +$('minw').value || 4 } : { mode: 'fixed', weeks: +h, minWeeks: +$('minw').value || 4 },
+    sizing: $('sizing').value, targetVol: 0.1, levCap: 3, costs: { on: $('costs').checked, mult: +$('cmult').value || 0 },
+  };
+}
+
+function setParams(p) {
+  if (p.indicators) for (const [id, v] of Object.entries(p.indicators)) {
+    if (!INDICATORS[id]) continue;
+    if (v.on != null && !$('ind_' + id).disabled) $('ind_' + id).checked = !!v.on;
+    if (v.weight != null) $('w_' + id).value = v.weight;
+    if (v.lookback != null && INDICATORS[id].lookback != null) $('l_' + id).value = v.lookback;
+    $('ind_' + id).closest('.ind').classList.toggle('off', !$('ind_' + id).checked);
+  }
+  const f = p.filters || {};
+  if (f.crowded) { if (f.crowded.on != null) $('f_crowded').checked = !!f.crowded.on; if (f.crowded.thr) $('f_crowded_thr').value = f.crowded.thr; }
+  if (f.alreadyGone) { if (f.alreadyGone.on != null) $('f_gone').checked = !!f.alreadyGone.on; if (f.alreadyGone.k) $('f_gone_k').value = f.alreadyGone.k; }
+  if (f.regime) { if (f.regime.on != null) $('f_regime').checked = !!f.regime.on; if (f.regime.mode) $('f_regime_mode').value = f.regime.mode; }
+  if (p.pairs) $('pairs').value = String(Math.min(4, Math.max(1, p.pairs)));
+  if (p.hold) {
+    if (p.hold.mode === 'flip') $('hold').value = 'flip';
+    else if (p.hold.weeks && HOLDS.includes(+p.hold.weeks)) $('hold').value = String(p.hold.weeks);
+    if (p.hold.minWeeks) $('minw').value = p.hold.minWeeks;
+  }
+  if (p.sizing) $('sizing').value = p.sizing;
+  if (p.costs) { if (p.costs.on != null) $('costs').checked = !!p.costs.on; if (p.costs.mult != null) $('cmult').value = p.costs.mult; }
+  if (p.start) $('start').value = p.start;
+  if ('end' in p) $('end').value = p.end || '';
+  return getParams();
+}
+
+// ---------- running
+function setStatus(s) { $('status').textContent = s; }
+const holdLabel = (p) => (p.hold.mode === 'flip' ? `held until the signal flips (min ${p.hold.minWeeks} weeks)` : `${p.hold.weeks}-week holds`);
+const onNames = (p) => Object.entries(p.indicators).filter(([, v]) => v.on).map(([id]) => INDICATORS[id].label);
+
+async function bumpRuns() {
+  state.runs++;
+  if (db && !MOCK) db.doc('meta/runs').set({ n: state.runs }).catch(() => {});
+}
+
+function run() {
+  if (!state.data) return null;
+  const p = getParams();
+  if (!onNames(p).length) { setStatus('Switch on at least one indicator.'); return null; }
+  const t0 = performance.now();
+  const r = runBacktest(state.data, p);
+  const bench = carryBenchmark(state.data, p);
+  const per = periods(r);
+  const decay = signalDecay(state.data, p);
+  const drop = dropOne(state.data, p);
+  const today = todayRanking(state.data, p);
+  state.last = { params: p, result: r, bench, per, decay, drop, today };
+  bumpRuns();
+  render();
+  setStatus(`Ran in ${Math.round(performance.now() - t0)} ms. Setups run so far: ${state.runs}.`);
+  return summary();
+}
+
+function compare() {
+  if (!state.data) return null;
+  const p = getParams();
+  state.holds = compareHolds(state.data, p);
+  bumpRuns();
+  renderHolds();
+  return state.holds.map((x) => ({ hold: x.label, cagr: x.stats.cagr, sharpe: x.stats.sharpe, maxDD: x.stats.maxDD, winTrades: x.stats.winTrades, avgHoldWeeks: x.stats.avgHoldWeeks, costDragPerYear: x.stats.costDrag }));
+}
+
+function summary() {
+  const L = state.last;
+  if (!L) return { error: 'no test run yet' };
+  const pick = (s) => ({ cagr: s.cagr, vol: s.vol, sharpe: s.sharpe, maxDD: s.maxDD, winWeeks: s.winWeeks, winTrades: s.winTrades, trades: s.trades, avgHoldWeeks: s.avgHoldWeeks, costDragPerYear: s.costDrag });
+  const pairs = Object.entries(L.result.perPair).sort((a, b) => b[1] - a[1]);
+  return {
+    params: L.params, indicatorsOn: onNames(L.params), full: pick(L.per.full), build: pick(L.per.build), check: pick(L.per.check),
+    carryBenchmarkFull: pick(stats(L.bench, L.params.start, '2100-01-01')), setupsRun: state.runs, flatWeeks: L.result.flatWeeks,
+    bestPairs: pairs.slice(0, 3), worstPairs: pairs.slice(-3), signalDecay: L.decay, dropOne: L.drop,
+    rulesShowThisWeek: { asOf: dstr(L.today.asOf), ranking: L.today.ranking, pairs: L.today.pairs.map((x) => `${x.side > 0 ? 'long' : 'short'} ${x.symbol}`) },
+    holdComparison: state.holds ? state.holds.map((x) => ({ hold: x.label, cagr: x.stats.cagr, sharpe: x.stats.sharpe, maxDD: x.stats.maxDD })) : null,
+  };
+}
+
+// ---------- charts
+function lineChart(svg, series, { log = true, shade = null } = {}) {
+  const W = svg.clientWidth || 600, Hh = svg.clientHeight || 300, m = { l: 48, r: 84, t: 14, b: 24 };
+  const all = series.flatMap((s) => s.pts);
+  if (!all.length) { svg.innerHTML = ''; return; }
+  const xs = all.map((p) => p[0]), ys = all.map((p) => (log ? Math.log(p[1]) : p[1]));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys) || y0 + 1;
+  const X = (x) => m.l + ((x - x0) / (x1 - x0 || 1)) * (W - m.l - m.r);
+  const Y = (y) => m.t + (1 - ((log ? Math.log(y) : y) - y0) / (y1 - y0 || 1)) * (Hh - m.t - m.b);
+  let h = '';
+  if (shade) { const a = Math.max(x0, shade[0]); if (a < x1) h += `<rect x="${X(a)}" y="${m.t}" width="${X(x1) - X(a)}" height="${Hh - m.t - m.b}" fill="var(--bg)" opacity=".55"/><text x="${X(a) + 6}" y="${m.t + 12}">check period</text>`; h += `<text x="${m.l + 6}" y="${m.t + 12}">build period</text>`; }
+  const ticks = log ? [0.5, 0.75, 1, 1.5, 2, 3, 4].filter((v) => Math.log(v) >= y0 - 0.05 && Math.log(v) <= y1 + 0.05) : [];
+  for (const v of ticks) h += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="4" y="${Y(v) + 4}">${v}×</text>`;
+  for (let yr = new Date(x0 * 1000).getUTCFullYear() + 1; yr <= new Date(x1 * 1000).getUTCFullYear(); yr += W < 500 ? 4 : 2) { const t = Date.UTC(yr, 0, 1) / 1000; h += `<text x="${X(t) - 14}" y="${Hh - 6}">${yr}</text>`; }
+  for (const s of series) {
+    if (!s.pts.length) continue;
+    h += `<path d="${s.pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.5}" ${s.dash ? 'stroke-dasharray="4 4"' : ''}/>`;
+    const lp = s.pts.at(-1);
+    h += `<text x="${X(lp[0]) + 4}" y="${Y(lp[1]) + 4}" style="fill:${s.color}">${esc(s.name)}</text>`;
+  }
+  svg.innerHTML = h;
+}
+
+const curve = (r) => r.weeks.map((t, i) => [t, r.equity[i]]);
+function drawEq() {
+  const L = state.last;
+  if (!L) return;
+  lineChart($('eq'), [
+    { name: 'carry only', pts: curve(L.bench), color: 'var(--mut)', dash: true },
+    { name: 'your rules', pts: curve(L.result), color: 'var(--ink)', width: 2.5 },
+  ], { shade: [Date.parse(CHECK[0]) / 1000] });
+}
+
+function bars(el, rows, fmt = pct, onlyPos = false) {
+  const mx = Math.max(...rows.map((r) => Math.abs(r.v)).filter(Number.isFinite), 1e-9);
+  el.classList.toggle('pos', onlyPos);
+  el.innerHTML = rows.map((r) => {
+    const w = (Math.abs(r.v) / mx) * (onlyPos ? 100 : 50);
+    const left = onlyPos ? 0 : r.v >= 0 ? 50 : 50 - w;
+    return `<div class="row"><span>${esc(r.k)}</span><div class="trk"><i class="${r.v < 0 ? 'neg' : ''}" style="left:${left}%;width:${w}%"></i></div><span class="${r.v < 0 ? 'down' : 'up'}">${fmt(r.v)}</span></div>`;
+  }).join('');
+}
+
+// ---------- render
+function render() {
+  const L = state.last, f = L.per.full, c = L.per.check;
+  $('finding').textContent = `${onNames(L.params).join(' + ')}, ${holdLabel(L.params)}: ${pct(f.cagr)} a year, return per unit of risk ${num(f.sharpe)} (check period since 2019: ${pct(c.cagr)}, ${num(c.sharpe)}).`;
+  const bs = stats(L.bench, L.params.start, '2100-01-01');
+  $('figs').innerHTML = [
+    [pct(f.cagr), 'Return a year'], [num(f.sharpe), 'Return per unit of risk'], [pct(f.maxDD), 'Worst drop'],
+    [pct(f.winTrades, 0), 'Winning trades'], [num(f.avgHoldWeeks, 1) + ' wk', 'Average trade'], [pct(bs.cagr), 'Carry only, a year'],
+  ].map(([b, s]) => `<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
+  drawEq();
+  const row = (name, s) => `<tr><td>${name}</td><td>${pct(s.cagr)}</td><td>${pct(s.vol)}</td><td>${num(s.sharpe)}</td><td>${pct(s.maxDD)}</td><td>${pct(s.winWeeks, 0)}</td><td>${s.trades ?? 0}</td><td>${pct(s.costDrag, 2)}</td></tr>`;
+  $('periodTable').innerHTML = '<tr><th>Period</th><th>Year</th><th>Volatility</th><th>Return / risk</th><th>Worst drop</th><th>Winning weeks</th><th>Trades</th><th>Costs a year</th></tr>'
+    + row('All', L.per.full) + row('Build 2007–2018', L.per.build) + row('Check 2019–today', L.per.check);
+  $('runsNote').textContent = `Setups run so far: ${state.runs}. A check-period result found after many tries is weaker evidence than one found on the first.`;
+  const yrs = {};
+  L.result.weeks.forEach((t, i) => { const y = new Date(t * 1000).getUTCFullYear(); yrs[y] = (yrs[y] ?? 1) * (1 + L.result.ret[i]); });
+  bars($('years'), Object.entries(yrs).map(([k, v]) => ({ k, v: v - 1 })));
+  bars($('pairsBars'), Object.entries(L.result.perPair).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ k, v })));
+  bars($('decay'), L.decay.map((x) => ({ k: x.h + (x.h === 1 ? ' week' : ' weeks'), v: x.avgRet })), (v) => pct(v, 2));
+  $('dropTable').innerHTML = '<tr><th>Switched off</th><th>Year</th><th>Return / risk</th><th>Change</th></tr>' + L.drop.map((x) => `<tr><td>${esc(INDICATORS[x.id].label)}</td><td>${pct(x.cagr)}</td><td>${num(x.sharpe)}</td><td class="${x.deltaSharpe < 0 ? 'up' : 'down'}">${num(x.deltaSharpe)}</td></tr>`).join('');
+  const t = L.today;
+  $('today').innerHTML = t.ranking.length
+    ? `<p class="note">Ranking at the close of the week of ${dstr(t.asOf)}, strongest first. This is what the rules produce, not a recommendation.</p><div class="rank">${t.ranking.map((c) => `<span>${c}</span>`).join('')}</div><p>${t.pairs.map((x) => `${x.side > 0 ? 'Long' : 'Short'} ${x.symbol}`).join(' · ')}</p>`
+    : '<p class="note">Not enough data this week to rank.</p>';
+  if (state.holds) renderHolds();
+}
+
+function renderHolds() {
+  const sel = state.last?.params.hold.mode === 'flip' ? 'flip' : String(state.last?.params.hold.weeks);
+  const shades = ['#9a9a96', '#85857f', '#707069', '#5b5b55', '#46463f', '#31312b', '#d4a017'];
+  lineChart($('hc'), state.holds.map((x, i) => ({ name: x.label === 'flip' ? 'flip' : x.label + 'w', pts: curve(x.result), color: x.label === sel ? 'var(--ink)' : shades[i], width: x.label === sel ? 2.5 : 1.2 })));
+  $('hcTable').innerHTML = '<tr><th>Hold</th><th>Year</th><th>Return / risk</th><th>Worst drop</th><th>Winning trades</th><th>Average trade</th><th>Costs a year</th></tr>'
+    + state.holds.map((x) => `<tr class="${x.label === sel ? 'sel' : ''}"><td>${x.label === 'flip' ? 'Until flip' : x.label + ' weeks'}</td><td>${pct(x.stats.cagr)}</td><td>${num(x.stats.sharpe)}</td><td>${pct(x.stats.maxDD)}</td><td>${pct(x.stats.winTrades, 0)}</td><td>${num(x.stats.avgHoldWeeks, 1)} wk</td><td>${pct(x.stats.costDrag, 2)}</td></tr>`).join('');
+}
+
+// ---------- saved setups
+async function listSetups() {
+  if (!db || MOCK) return;
+  try {
+    const snap = await db.collection('setups').get();
+    const rows = snap.docs.map((d) => d.data()).filter((x) => x?.name);
+    $('setups').innerHTML = rows.length ? rows.map((x, i) => `<div class="btns" style="margin:4px 0"><button data-setup="${i}">${esc(x.name)}</button></div>`).join('') : 'None yet.';
+    $('setups').querySelectorAll('button').forEach((b) => (b.onclick = () => { setParams(rows[+b.dataset.setup].params); run(); }));
+  } catch {}
+}
+$('save').onclick = async () => {
+  const name = $('setupName').value.trim();
+  if (!name) return setStatus('Give the setup a name first.');
+  if (!db) return setStatus('Saving needs the page database (signed in).');
+  await db.doc('setups/' + name.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60)).set({ name, params: getParams(), savedAt: Date.now() });
+  $('setupName').value = '';
+  listSetups();
+};
+
+// ---------- Claude
+const SYSTEM = `You are inside Nathan's Macro Backtest Lab, a page that backtests a weekly ranking of the eight major currencies (EUR GBP AUD NZD USD CAD CHF JPY) by macro indicators, holding the strongest against the weakest.
+Use the tools: getParams to see the setup and indicator ids, setParams to change controls (partial object; indicators keyed by id: ${Object.keys(INDICATORS).join(', ')}; hold {mode:'fixed',weeks:1|2|4|8|13|26} or {mode:'flip',minWeeks}), runBacktest to run, compareHolds to test every holding period, getResults for the latest numbers.
+When he asks for a test, set the controls, run it, then explain in plain words what happened and what drove it. Rates and returns are fractions (0.05 = 5%). Sharpe here is called "return per unit of risk".
+Rules: describe results only. Never recommend trades, pairs to take, or position sizes, and never say a strategy will work. Say when a result rests on few trades, differs a lot between the build period (2007-2018) and the check period (2019-today), or was found after many setups (setupsRun). Keep answers short: a headline sentence, then 2-4 short lines.`;
+
+const TOOLS = [
+  { name: 'getParams', description: 'Current controls, indicator ids with labels, and data coverage.', inputSchema: { type: 'object', properties: {} },
+    execute: () => ({ params: getParams(), indicators: Object.fromEntries(Object.entries(INDICATORS).map(([id, m]) => [id, { label: m.label, available: !$('ind_' + id).disabled }])), missing: state.missing.slice(0, 20) }) },
+  { name: 'setParams', description: 'Change controls. Partial params object; returns the full params after the change.', inputSchema: { type: 'object', properties: { params: { type: 'object' } }, required: ['params'] },
+    execute: ({ params }) => setParams(params || {}) },
+  { name: 'runBacktest', description: 'Run the backtest with the current controls; returns the summary.', inputSchema: { type: 'object', properties: {} },
+    execute: () => run() || { error: 'data not loaded' } },
+  { name: 'compareHolds', description: 'Run the current setup at holds of 1, 2, 4, 8, 13, 26 weeks and until-flip; returns one row each.', inputSchema: { type: 'object', properties: {} },
+    execute: () => compare() || { error: 'data not loaded' } },
+  { name: 'getResults', description: 'Latest results summary, including signal decay, drop-one and hold comparison.', inputSchema: { type: 'object', properties: {} },
+    execute: () => summary() },
+];
+
+async function ask() {
+  const q = $('q').value.trim();
+  if (!q) return;
+  const sample = await use('sample');
+  if (!sample) { $('answer').textContent = 'Asking Claude is not available in this view.'; return; }
+  $('askBtn').disabled = true;
+  $('answer').textContent = 'Thinking…';
+  state.chat.push({ role: 'user', content: q });
+  const msgs = [{ role: 'user', content: SYSTEM + '\n\nHis first message follows.' }, { role: 'assistant', content: 'Understood.' }, ...state.chat.slice(-8)];
+  try {
+    const r = await sample(msgs, { tools: TOOLS, cache: false, onText: ({ text }) => { $('answer').textContent = text; } });
+    $('answer').textContent = r.text;
+    state.chat.push({ role: 'assistant', content: r.text });
+    $('q').value = '';
+  } catch (e) {
+    $('answer').textContent = e.code === 'rate_limited' ? 'Claude is busy; try again in a minute.' : e.code === 'not_granted' ? 'Asking Claude was not allowed for this page.' : 'Claude could not answer: ' + (e.message || e.code);
+    state.chat.pop();
+  }
+  $('askBtn').disabled = false;
+}
+$('askBtn').onclick = ask;
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+
+(async () => {
+  const sample = await use('sample');
+  if (!sample) $('askBtn').title = 'Not available in this view';
+  const d = await use('dictation');
+  if (!d) return;
+  $('mic').hidden = false;
+  d.onPartial(({ text }) => { $('q').value = text; });
+  d.onFinal(({ text }) => { $('q').value = text; });
+  d.onState(({ state: s }) => { $('mic').textContent = s === 'listening' ? 'Stop' : 'Mic'; });
+  $('mic').onclick = () => {
+    if ($('mic').textContent === 'Stop') { d.stop().then(() => { if ($('q').value.trim()) ask(); }); return; }
+    d.start().catch((e) => setStatus(e.code === 'not_granted' ? 'Microphone not allowed; type instead.' : 'Mic: ' + (e.message || e.code)));
+  };
+})();
+
+// ---------- boot
+renderInds();
+$('run').onclick = run;
+$('cmp').onclick = compare;
+$('load').onclick = () => loadAll(state.data != null);
+new ResizeObserver(() => { drawEq(); if (state.holds) renderHolds(); }).observe($('eq'));
+setStatus(MOCK ? 'Mock data (local check).' : 'Looking for saved data…');
+await loadCot();
+if (MOCK) await loadAll(true);
+else {
+  await readCache();
+  if (Object.keys(state.cache).length) build();
+  else setStatus('No saved data yet. Press Load data: about 57 calls to your TradingView connector, once a week at most.');
+}
+</script>
+</body>
+</html>
