@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macro Backtest Lab</title>
+<meta name="claude:search" content="Connection test for a macro backtesting page. It loads one currency series through the TradingView connector, saves it, and asks Claude a question about it. Plain test screen with three buttons and a log.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#eee);--mut:light-dark(#555,#aaa);--line:light-dark(#d8d8d4,#3a3a38);--acc:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 16px}
+h1{font-size:34px;line-height:1.05;margin:0 0 8px}
+p{color:var(--mut);margin:0 0 24px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+button{font:inherit;min-height:44px;padding:0 18px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);color:#111;border-color:#111}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--ink);flex:1}
+pre{border-top:1px solid var(--line);padding-top:12px;white-space:pre-wrap;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Macro Backtest Lab: connection test</h1>
+<p>Checks the three things the full page needs: loading history through your TradingView connector, saving it in the page, and asking Claude.</p>
+<div class="row"><button class="main" id="load">1. Load EURUSD weekly</button><button id="saved">2. Read saved copy</button></div>
+<div class="row"><input id="q" value="How many weekly bars are loaded, and what are the first and last dates?" aria-label="Question"><button id="mic" hidden>Mic</button><button id="ask">3. Ask Claude</button></div>
+<pre id="log">Ready.</pre>
+</main>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const log = (s) => { $('log').textContent += '\n' + s; };
+const SERVER = 'TradingView MCP', TOOL = 'mcp-tv-get-ohlcv', SYM = 'ICMARKETS:EURUSD';
+let bars = null;
+const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+
+function parseBars(p) {
+  // learn the shape: columns may sit at top level or under a key
+  const c = p?.bars || p?.columns || p?.data || p;
+  if (c && Array.isArray(c.t) && Array.isArray(c.c)) return { t: c.t, c: c.c };
+  if (Array.isArray(c)) return { t: c.map((b) => b.t), c: c.map((b) => b.c) };
+  return null;
+}
+
+$('load').onclick = async () => {
+  const mcp = await claude.use('mcp');
+  if (!mcp) return log('Connector capability not available in this view.');
+  log('Calling ' + TOOL + ' ...');
+  try {
+    const r = await mcp.callTool(SERVER, TOOL, { symbol: SYM, interval: '1W', count: 1200, format: 'columns' });
+    const p = r.payload;
+    log('Payload keys: ' + (p && typeof p === 'object' ? Object.keys(p).join(', ') : typeof p));
+    bars = parseBars(p);
+    if (!bars) return log('Could not find bars in payload.');
+    log(`Bars: ${bars.t.length}, first ${day(bars.t[0])}, last ${day(bars.t.at(-1))}, last close ${bars.c.at(-1)}`);
+    const db = await claude.use('db');
+    if (!db) return log('Database not available (signed out?).');
+    await db.doc('series/' + SYM.replace(':', '_')).set({ symbol: SYM, fetchedAt: Date.now(), t: bars.t, c: bars.c });
+    log('Saved to page database.');
+  } catch (e) { log('Error ' + (e.code || '') + ': ' + (e.message || e)); }
+};
+
+$('saved').onclick = async () => {
+  const db = await claude.use('db');
+  if (!db) return log('Database not available.');
+  try {
+    const s = await db.doc('series/' + SYM.replace(':', '_')).get();
+    if (!s.exists) return log('Nothing saved yet.');
+    const d = s.data();
+    log(`Saved copy: ${d.t.length} bars, fetched ${new Date(d.fetchedAt).toLocaleString()}`);
+    bars = bars || { t: d.t, c: d.c };
+  } catch (e) { log('Error ' + (e.code || '') + ': ' + (e.message || e)); }
+};
+
+$('ask').onclick = async () => {
+  const sample = await claude.use('sample');
+  if (!sample) return log('Ask Claude not available in this view.');
+  log('Asking Claude ...');
+  try {
+    const r = await sample('Answer briefly using the tool. Question: ' + $('q').value, {
+      tools: [{ name: 'getBarCount', description: 'Number of loaded weekly bars with first and last dates', inputSchema: { type: 'object', properties: {} },
+        execute: () => bars ? { count: bars.t.length, first: day(bars.t[0]), last: day(bars.t.at(-1)) } : { count: 0 } }],
+      cache: false,
+    });
+    log('Claude: ' + r.text);
+  } catch (e) { log('Error ' + (e.code || '') + ': ' + (e.message || e)); }
+};
+
+(async () => {
+  const d = await claude.use('dictation');
+  if (!d) return;
+  $('mic').hidden = false;
+  d.onFinal(({ text }) => { $('q').value = text; });
+  d.onState(({ state }) => { $('mic').textContent = state === 'listening' ? 'Stop' : 'Mic'; });
+  $('mic').onclick = () => {
+    if ($('mic').textContent === 'Stop') { d.stop(); return; }
+    d.start().catch((e) => log('Mic: ' + (e.code || e.message)));
+  };
+})();
+}
+</script>
+</body>
+</html>
