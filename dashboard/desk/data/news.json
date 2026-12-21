@@ -1,35 +1,29 @@
 {
  "note": "No news feed on the desk. Links out to where news is published, plus two short briefs written by Claude from checked sources: brief = the last session(s) and what to look for today and tomorrow; week = what has happened this week (on a weekend: the week just gone) and what is ahead. Refreshed daily by the \"desk-news-brief\" scheduled task (scripts/news-brief.md); facts only, never a call.",
  "brief": {
-  "date": "2026-12-19",
+  "date": "2026-12-21",
   "summary": [
-   "S&P 500 closed 7301.33 +1.46% session +3.33% week; Nasdaq 24888.18 +1.92% session +5.51% week",
-   "US 10-year yield 4.98% +1bp session +10bp week; Dollar index 106.29 +0.23% session +0.74% week; Gold 3677.90 -1.52% session; WTI crude 81.25 -0.32% session",
-   "Fri 18 Dec 02:30 UK: BOJ rate 1.5% from 1.25%, forecast 1.5%",
-   "Fri 18 Dec 13:30 UK: CAD Retail Sales MoM Oct -1% vs -1.5% forecast; USD Current Account Q3 -361.4 vs -320 forecast",
-   "Fri 18 Dec 15:00 UK: USD Michigan Consumer Sentiment Final Dec 56.4 vs 55.7 forecast"
+   "S&P 500 close 7301.33, session +1.46%, week +3.33%; Nasdaq close 24888.18, session +1.92%, week +5.51%.",
+   "Dollar index close 106.29, session +0.23%, week +0.74%; FX vs other majors: AUD +0.52%, EUR -0.50%, GBP -0.16%, JPY -0.22%.",
+   "Gold close 3677.90, session -1.52%, week -1.76%; WTI crude close 81.25, session -0.32%, week +5.25%; Reuters: Gold rises on softer dollar ahead of key US inflation data.",
+   "Bitcoin close 45581.39, session -3.11%, week -3.11%.",
+   "Reuters: Dollar retreats from highs as traders prepare to stand down for holidays."
   ],
   "watch": [
-   "Mon 21 Dec 11:00 UK GBP CBI Distributive Trades Dec previous 9",
-   "Mon 21 Dec 13:30 UK USD Chicago Fed National Activity Index Nov previous -0.06",
-   "Mon 21 Dec 15:00 UK EUR Consumer Confidence Flash Dec forecast -16.6 previous -16.9"
+   "Mon 00:30 UK: AUD Money Supply M3 actual 3525, previous 3512.",
+   "Mon 15:00 UK: EUR Consumer Confidence Flash forecast -16.6, previous -16.9.",
+   "Tue 13:15 UK: USD ADP Employment Change weekly, previous 1250.",
+   "Tue 15:00 UK: USD CB Consumer Confidence forecast 101.9, previous 103.3.",
+   "Tue 21:30 UK: USD API Crude Oil Stock Change, previous -1.432."
   ],
   "sources": [
    {
-    "title": "Stocks jump more than 1%; yen briefly strengthens after BOJ hike",
-    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L6N47T14P:0-stocks-jump-more-than-1-yen-briefly-strengthens-after-boj-hike/"
+    "title": "Gold rises on softer dollar ahead of key US inflation data",
+    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L1N47W00K:0-gold-rises-on-softer-dollar-ahead-of-key-us-inflation-data/"
    },
    {
-    "title": "Gold resumes sharp slide on Fed rate-hike outlook",
-    "url": "https://www.tradingview.com/news/seekingalpha:b28a8bce9094b:0-gold-resumes-sharp-slide-on-fed-rate-hike-outlook/"
-   },
-   {
-    "title": "U.S. Dollar Advances As Expectations Of Fed Rate Hike Continue To Increase",
-    "url": "https://www.tradingview.com/news/dpa_afx:108b481c0aa04:0-u-s-dollar-advances-as-expectations-of-fed-rate-hike-continue-to-increase/"
-   },
-   {
-    "title": "S&P 500 logs strong weekly advance as AI stocks fuel rally",
-    "url": "https://www.tradingview.com/news/seekingalpha:3f55f7bb8094b:0-s-p-500-logs-strong-weekly-advance-as-ai-stocks-fuel-rally/"
+    "title": "Dollar retreats from highs as traders prepare to stand down for holidays",
+    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L6N47W04K:0-dollar-retreats-from-highs-as-traders-prepare-to-stand-down-for-holidays/"
    }
   ]
  },
@@ -113,35 +107,16 @@
  "week": {
   "weekOf": "2026-12-21",
   "happened": [
-   "Fri 18 Dec 02:30 UK: BOJ rate 1.5% from 1.25%, forecast 1.5%",
-   "Fri 18 Dec 07:00 UK: GBP Retail Sales MoM Nov 0.3% vs -0.2% forecast",
-   "Week to Fri 18 Dec: S&P 500 +3.33%, Nasdaq +5.51%, Dollar index +0.74%, Gold -1.76%; JPY +0.38%, GBP -0.69% against the other seven",
-   "Reuters headline: stocks close higher for third day but Micron weighs on chip rally"
+   "Last week: S&P 500 week +3.33% to 7301.33; Nasdaq week +5.51% to 24888.18; VIX week -5.86pt to 17.39.",
+   "Last week FX: dollar index week +0.74% to 106.29; AUD +0.52%, EUR -0.50%, GBP -0.16% vs other majors."
   ],
   "ahead": [
-   "Mon 21 Dec 15:00 UK EUR Consumer Confidence Flash Dec forecast -16.6 previous -16.9",
-   "Tue 22 Dec 15:00 UK USD CB Consumer Confidence Dec forecast 101.9 previous 103.3",
-   "Wed 23 Dec 13:30 UK USD Core PCE MoM Nov forecast 0.2 previous 0.3; USD PCE Price Index YoY Nov forecast 3.7 previous 3.8; USD GDP Growth QoQ Final Q3 forecast 4.3 previous 2.2; USD Personal Income MoM Nov forecast 0.3 previous 0.7; USD Durable Goods Orders MoM Nov forecast -0.5 previous 0.2",
-   "Wed 23 Dec 13:30 UK CAD Monthly GDP MoM Oct forecast 0.2 previous -0.3; USD Initial Jobless Claims forecast 190 previous 181",
-   "Thu 24 Dec 23:30 UK JPY Tokyo CPI ex All Food and Energy YoY Dec previous 2.3; JPY Unemployment Rate Nov forecast 2.4 previous 2.4"
+   "Tue 13:15 UK: USD ADP Employment Change weekly, previous 1250.",
+   "Tue 15:00 UK: USD CB Consumer Confidence forecast 101.9, previous 103.3.",
+   "Wed 13:30 UK: USD PCE Price Index MoM forecast 0.1, Core PCE MoM forecast 0.2, PCE Price Index YoY forecast 3.7; USD GDP QoQ Final forecast 4.3; USD Jobless Claims forecast 190; CAD Monthly GDP MoM forecast 0.2.",
+   "Thu 23:30 UK: JPY Unemployment Rate forecast 2.4, previous 2.4.",
+   "Fri 05:00 UK: JPY Housing Starts YoY forecast 0.4, previous -10."
   ],
-  "sources": [
-   {
-    "title": "Stocks jump more than 1%; yen briefly strengthens after BOJ hike",
-    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L6N47T14P:0-stocks-jump-more-than-1-yen-briefly-strengthens-after-boj-hike/"
-   },
-   {
-    "title": "Gold resumes sharp slide on Fed rate-hike outlook",
-    "url": "https://www.tradingview.com/news/seekingalpha:b28a8bce9094b:0-gold-resumes-sharp-slide-on-fed-rate-hike-outlook/"
-   },
-   {
-    "title": "U.S. Dollar Advances As Expectations Of Fed Rate Hike Continue To Increase",
-    "url": "https://www.tradingview.com/news/dpa_afx:108b481c0aa04:0-u-s-dollar-advances-as-expectations-of-fed-rate-hike-continue-to-increase/"
-   },
-   {
-    "title": "S&P 500 logs strong weekly advance as AI stocks fuel rally",
-    "url": "https://www.tradingview.com/news/seekingalpha:3f55f7bb8094b:0-s-p-500-logs-strong-weekly-advance-as-ai-stocks-fuel-rally/"
-   }
-  ]
+  "sources": []
  }
 }
