@@ -1,5 +1,9 @@
 # Desk pricing pull (daily scheduled task "Desk pricing pull", weekdays 18:15 Berlin)
 
+> Since 2026-12-21 this runs as code with no model: `node scripts/pricing-scan.mjs --publish` (keyless TradingView
+> scanner + public quote websocket), Windows task "Omni\Desk pricing scan", weekdays 08:30, 18:05 and 22:30. The steps
+> below are the manual fallback when that script fails (log: %USERPROFILE%\.omniroute\logs\pricing-scan.log).
+
 Pulls rate-futures prices from the TradingView MCP (at 18:15 Berlin CME and ICE are still trading: these are
 latest prices, not settlements) and publishes what they imply to the desk
 (`dashboard/desk/data/pricing.json`, `pricing-history.json`). The TradingView MCP is only reachable from a Claude

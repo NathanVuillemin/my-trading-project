@@ -35,7 +35,7 @@
     "test:substack": "node --test scripts/substack-pull.test.mjs",
     "dots": "node scripts/desk-dots.mjs",
     "pricing": "node scripts/desk-pricing.mjs",
-    "test:pricing": "node --test scripts/lib/pricing-math.test.mjs scripts/lib/pricing-build.test.mjs scripts/lib/fed-dots.test.mjs scripts/lib/pricing-desk.test.mjs"
+    "test:pricing": "node --test scripts/lib/pricing-math.test.mjs scripts/lib/pricing-build.test.mjs scripts/lib/fed-dots.test.mjs scripts/lib/pricing-desk.test.mjs scripts/lib/pricing-scan.test.mjs"
   },
   "devDependencies": {
     "pinets": "^0.9.29"
