@@ -117,3 +117,38 @@ test('every indicator produces a value per currency', () => {
     assert.ok(Number.isFinite(r.EUR[39]), id);
   }
 });
+
+// ---------- Task 4: COT index and filters
+import { cotIndex, applyCrowding, alreadyGone, riskOff } from './macro-bt.mjs';
+
+const isoDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+
+test('cotIndex of a steadily rising net position ends at 100', () => {
+  const grid = mondays(60);
+  const rows = grid.map((g, i) => [isoDay(g - 6 * D), i * 10, 0, 1000]); // Tuesday before
+  const idx = cotIndex(rows, grid, 52);
+  assert.equal(idx.at(-1), 100);
+});
+
+test('crowding cuts conviction on both sides, leaves others alone', () => {
+  const score = { EUR: [2], GBP: [1], AUD: [0.5], NZD: [0], USD: [-0.5], CAD: [-1], CHF: [-1.5], JPY: [-2] };
+  const cot = { EUR: [95], GBP: [80], JPY: [5], CHF: [50] };
+  const s = applyCrowding(score, cot, 90);
+  assert.equal(s.EUR[0], 1.5);
+  assert.equal(s.GBP[0], 1);
+  assert.equal(s.JPY[0], -1.5);
+  assert.equal(s.CHF[0], -1.5);
+  assert.equal(score.EUR[0], 2, 'input not mutated');
+});
+
+test('alreadyGone flags a pair that ran more than K times its 4-week volatility', () => {
+  assert.equal(alreadyGone(0.05, 0.01), true);
+  assert.equal(alreadyGone(0.03, 0.01), false);
+});
+
+test('riskOff flags a VIX spike above 52 weeks of calm', () => {
+  const vix = [...fill(60, 15), 40];
+  assert.equal(riskOff(vix, 60), true);
+  assert.equal(riskOff(vix, 59), false);
+  assert.equal(riskOff(vix, 10), false, 'not enough history');
+});

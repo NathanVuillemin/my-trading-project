@@ -49,6 +49,7 @@ export function prepareData(raw, cot, nowSec) {
   const grid = weekGrid(raw.fx.EURUSD.t, nowSec);
   const legs = Object.fromEntries(Object.entries(raw.fx).map(([k, s]) => [k, alignWeekly(s, grid)]));
   const d = { grid, fx: usdValue(legs), vix: alignWeekly(raw.vix, grid), cot: {} };
+  if (cot?.ccy) for (const c of CCYS) d.cot[c] = cotIndex(cot.ccy[c], grid);
   for (const k of Object.keys(LAG)) {
     d[k] = {};
     for (const c of CCYS) d[k][c] = alignWeekly(raw[k]?.[c], grid, QUARTERLY[k]?.includes(c) ? 75 : LAG[k]);
@@ -123,4 +124,45 @@ export function combine(params, d) {
 // Currencies with a finite score, strongest first; ties keep CCYS order.
 export function rankRow(row) {
   return CCYS.filter((c) => Number.isFinite(row[c])).sort((a, b) => row[b] - row[a] || CCYS.indexOf(a) - CCYS.indexOf(b));
+}
+
+// ---------- COT and filters
+// 0-100 position of leveraged-funds net within its trailing window, usable 3 days after the report date.
+export function cotIndex(rows, grid, lookbackWeeks = 156) {
+  if (!rows?.length) return new Array(grid.length).fill(NaN);
+  const t = [], c = [];
+  rows.forEach((r, i) => {
+    t.push(Date.parse(r[0] + 'T00:00:00Z') / 1000);
+    if (i < 25) return c.push(NaN);
+    const win = rows.slice(Math.max(0, i - lookbackWeeks + 1), i + 1).map((x) => x[1]);
+    const lo = Math.min(...win), hi = Math.max(...win);
+    c.push(hi > lo ? ((r[1] - lo) / (hi - lo)) * 100 : 50);
+  });
+  return alignWeekly({ t, c }, grid, 3);
+}
+
+// Crowded long side (top half, index >= thr) loses 0.5; crowded short side (bottom half, index <= 100-thr) gains 0.5.
+export function applyCrowding(score, cot, thr = 90) {
+  const out = Object.fromEntries(Object.entries(score).map(([k, a]) => [k, a.slice()]));
+  const n = score[CCYS[0]]?.length ?? 0;
+  for (let w = 0; w < n; w++) {
+    const rk = rankRow(Object.fromEntries(CCYS.map((c) => [c, score[c]?.[w]])));
+    const half = rk.length / 2;
+    rk.forEach((c, i) => {
+      const x = cot[c]?.[w];
+      if (!Number.isFinite(x)) return;
+      if (i < half && x >= thr) out[c][w] -= 0.5;
+      else if (i >= half && x <= 100 - thr) out[c][w] += 0.5;
+    });
+  }
+  return out;
+}
+
+export const alreadyGone = (ret4w, volW, k = 2) => ret4w > k * volW * 2;
+
+export function riskOff(vix, w) {
+  if (w < 52 || !Number.isFinite(vix[w])) return false;
+  const past = vix.slice(w - 52, w).filter(Number.isFinite).sort((a, b) => a - b);
+  if (past.length < 26) return false;
+  return vix[w] > past[Math.floor(0.8 * (past.length - 1))];
 }
