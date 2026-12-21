@@ -21,9 +21,9 @@ describe('btStats', () => {
     assert.equal(s.n, 5);
     assert.equal(s.unchecked, 1);
     const [r1, r2, r3] = s.targets;
-    assert.deepEqual(r1, { k: 1, resolved: 4, wins: 3, open: 0, unclear: 0, winRate: 75, totalR: 2, avgR: 0.5 });
-    assert.deepEqual(r2, { k: 2, resolved: 2, wins: 1, open: 1, unclear: 1, winRate: 50, totalR: 1, avgR: 0.5 });
-    assert.deepEqual(r3, { k: 3, resolved: 2, wins: 0, open: 1, unclear: 1, winRate: 0, totalR: -2, avgR: -1 });
+    assert.deepEqual(r1, { k: 1, resolved: 4, wins: 3, open: 0, unclear: 0, timeout: 0, winRate: 75, totalR: 2, avgR: 0.5 });
+    assert.deepEqual(r2, { k: 2, resolved: 2, wins: 1, open: 1, unclear: 1, timeout: 0, winRate: 50, totalR: 1, avgR: 0.5 });
+    assert.deepEqual(r3, { k: 3, resolved: 2, wins: 0, open: 1, unclear: 1, timeout: 0, winRate: 0, totalR: -2, avgR: -1 });
   });
 
   test('reached1R keeps only trades that hit 1R (the filtered-winners sample)', () => {
@@ -38,6 +38,17 @@ describe('btStats', () => {
     assert.deepEqual(s.byInstrument.map((g) => [g.key, g.n]), [['EURUSD', 3], ['USDJPY', 2]]);
     assert.deepEqual(s.byDirection.map((g) => [g.key, g.n]), [['long', 3], ['short', 2]]);
     assert.equal(s.byInstrument[1].targets[0].totalR, 0);
+  });
+
+  test('limit reads the check for that window; a timeout counts as resolved at its market R', () => {
+    const lim = (targets) => ({ instrument: 'EURUSD', direction: 'long', check: { targets: { 1: { result: 'hit' }, 2: { result: 'hit' }, 3: { result: 'hit' } }, limits: { 6: { targets } } } });
+    const s = btStats([
+      lim({ 1: { result: 'hit' }, 2: { result: 'timeout', r: 1.5 }, 3: { result: 'timeout', r: 1.5 } }),
+      lim({ 1: { result: 'hit' }, 2: { result: 'hit' }, 3: { result: 'stop' } }),
+    ], { limit: 6 });
+    assert.deepEqual(s.targets[1], { k: 2, resolved: 2, wins: 1, open: 0, unclear: 0, timeout: 1, winRate: 50, totalR: 3.5, avgR: 1.75 });
+    assert.equal(s.targets[2].totalR, 0.5);
+    assert.equal(btStats([lim({})], { limit: null }).targets[2].totalR, 3);   // no limit: the plain check
   });
 
   test('nothing resolved gives null rates', () => {

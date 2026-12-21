@@ -1,7 +1,7 @@
 // Checks the desk's backtest trades against price: for each trade in dashboard/desk/data/backtests.json, did price
 // reach 1R / 2R / 3R before the original stop? Daily bars from TradingView's public chart websocket (no login,
 // the same keyless source as scripts/pricing-scan.mjs), OANDA feed unless a trade names its own `symbol`.
-// Writes each trade's `check` (scoring rules in scripts/lib/backtest-math.mjs). Does not commit.
+// Writes each trade's `check`, with no time limit and with each limit in LIMITS (months) (scoring rules in scripts/lib/backtest-math.mjs). Does not commit.
 //
 //   node scripts/backtest-check.mjs          # check new trades and those with a target still open
 //   node scripts/backtest-check.mjs --all    # re-check every trade
@@ -9,10 +9,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scoreBacktest } from './lib/backtest-math.mjs';
+import { scoreBacktest, monthsLater } from './lib/backtest-math.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FILE = join(ROOT, 'dashboard', 'desk', 'data', 'backtests.json');
+const LIMITS = [1, 3, 6];   // months: the Backtest page's time-limit picker (6 is its default)
 const WS_URL = 'wss://data.tradingview.com/socket.io/websocket?from=chart';
 
 // A daily FX session opens the evening before (17:00 New York); a bar opening at 12:00 UTC or later is the next day.
@@ -49,7 +50,7 @@ export function fetchDailyBars(symbol, count = 5000, ms = 30000) {
   });
 }
 
-const needsCheck = (t) => !t.check || Object.values(t.check.targets || {}).some((x) => x.result === 'open');
+const needsCheck = (t) => !t.check || !t.check.limits || Object.values(t.check.targets || {}).some((x) => x.result === 'open');
 
 async function main() {
   const all = process.argv.includes('--all');
@@ -63,8 +64,10 @@ async function main() {
       if (bars[0] && t.date < bars[0].t) { console.log(`  ${t.id} ${t.date}: before the first bar, not checked`); continue; }
       const s = scoreBacktest(t, bars);
       if (!s) { console.log(`  ${t.id} ${t.date}: no bars from that date or no R, not checked`); continue; }
-      t.check = { ...s, asOf: today, source: `${symbol} 1D` };
-      const r = [1, 2, 3].map((k) => `${k}R ${s.targets[k].result}`).join(', ');
+      const limits = Object.fromEntries(LIMITS.map((n) => { const until = monthsLater(t.date, n), x = scoreBacktest(t, bars, undefined, { until });
+        return [n, { until, targets: x.targets, mfeR: x.mfeR }]; }));
+      t.check = { ...s, limits, asOf: today, source: `${symbol} 1D` };
+      const six = limits[6].targets, r = [1, 2, 3].map((k) => `${k}R ${s.targets[k].result}${six[k].result !== s.targets[k].result ? ` (6m: ${six[k].result}${six[k].r != null ? ` ${six[k].r}R` : ''})` : ''}`).join(', ');
       console.log(`  ${t.id} ${t.date} ${t.direction} ${t.entry}/${t.stop}: ${r}; best ${s.mfeR}R${s.entryTouched === false ? '; ENTRY NOT IN THAT DAY\'S RANGE' : ''}`);
     }
   }

@@ -66,6 +66,33 @@ describe('scoreBacktest', () => {
     assert.equal(scoreBacktest(long, [bar('2026-01-02', 1, 1, 1, 1)]), null);
   });
 
+  test('time limit: targets not reached by the until date close at market (timeout)', () => {
+    const bars = [
+      bar('2026-01-05', 1.0990, 1.1050, 1.0980, 1.1040),
+      bar('2026-01-06', 1.1040, 1.1110, 1.1020, 1.1100),   // 1R
+      bar('2026-01-07', 1.1100, 1.1150, 1.1090, 1.1130),   // limit ends here
+      bar('2026-01-08', 1.1130, 1.1400, 1.1120, 1.1350),   // 2R and 3R, too late
+    ];
+    const s = scoreBacktest(long, bars, [1, 2, 3], { until: '2026-01-07' });
+    assert.deepEqual(s.targets[1], { result: 'hit', date: '2026-01-06' });
+    assert.deepEqual(s.targets[2], { result: 'timeout', date: '2026-01-07', r: 1.3 });
+    assert.deepEqual(s.targets[3], { result: 'timeout', date: '2026-01-07', r: 1.3 });
+    assert.equal(s.mfeR, 1.5);
+  });
+
+  test('time limit: a short closes at market the right way round', () => {
+    const s = scoreBacktest(short, [
+      bar('2026-01-05', 1.1000, 1.1020, 1.0990, 1.1010),
+      bar('2026-01-06', 1.1010, 1.1050, 1.1000, 1.1040),
+    ], [1], { until: '2026-01-06' });
+    assert.deepEqual(s.targets[1], { result: 'timeout', date: '2026-01-06', r: -0.4 });
+  });
+
+  test('time limit: window still running stays open', () => {
+    const s = scoreBacktest(long, [bar('2026-01-05', 1.1, 1.101, 1.099, 1.1), bar('2026-01-06', 1.1, 1.101, 1.099, 1.1)], [1], { until: '2026-01-10' });
+    assert.equal(s.targets[1].result, 'open');
+  });
+
   test('entry equal to stop has no R', () => {
     assert.equal(scoreBacktest({ ...long, stop: 1.1000 }, [bar('2026-01-05', 1.1, 1.1, 1.1, 1.1)]), null);
   });

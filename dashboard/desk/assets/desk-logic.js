@@ -530,14 +530,18 @@
   // Backtest page: summary per target (1R, 2R, 3R) from each trade's check (scripts/backtest-check.mjs). A hit wins
   // k R, a stop loses 1R; open and unclear (target and stop in one daily bar) are counted apart and left out of R.
   // reached1R keeps only trades that hit 1R: Ozkar's filtered-winners sample ("how far does a right trade run").
-  function btStats(trades, { reached1R = false } = {}) {
-    const keep = reached1R ? trades.filter((t) => t.check?.targets?.[1]?.result === 'hit') : trades;
+  // limit (months, e.g. 6) reads the check made with that time limit (check.limits[limit]): a target not reached in
+  // time is a timeout, closed at market, counted as resolved at its own R. limit null = no time limit.
+  const btTargets = (t, limit) => (limit ? t.check?.limits?.[limit]?.targets : t.check?.targets);
+  function btStats(trades, { reached1R = false, limit = null } = {}) {
+    const keep = reached1R ? trades.filter((t) => btTargets(t, limit)?.[1]?.result === 'hit') : trades;
+    const round = (v) => Math.round(v * 100) / 100;
     const sum = (list) => [1, 2, 3].map((k) => {
-      const rs = list.map((t) => t.check?.targets?.[k]?.result).filter(Boolean);
-      const wins = rs.filter((r) => r === 'hit').length, resolved = wins + rs.filter((r) => r === 'stop').length;
-      const totalR = wins * k - (resolved - wins);
-      return { k, resolved, wins, open: rs.filter((r) => r === 'open').length, unclear: rs.filter((r) => r === 'unclear').length,
-        winRate: resolved ? Math.round((wins / resolved) * 1000) / 10 : null, totalR, avgR: resolved ? Math.round((totalR / resolved) * 100) / 100 : null };
+      const xs = list.map((t) => btTargets(t, limit)?.[k]).filter(Boolean), count = (r) => xs.filter((x) => x.result === r).length;
+      const wins = count('hit'), stops = count('stop'), timeouts = xs.filter((x) => x.result === 'timeout'), resolved = wins + stops + timeouts.length;
+      const totalR = round(wins * k - stops + timeouts.reduce((a, x) => a + x.r, 0));
+      return { k, resolved, wins, open: count('open'), unclear: count('unclear'), timeout: timeouts.length,
+        winRate: resolved ? Math.round((wins / resolved) * 1000) / 10 : null, totalR, avgR: resolved ? round(totalR / resolved) : null };
     });
     const group = (field) => [...new Set(keep.map((t) => t[field]))].sort().map((key) => {
       const list = keep.filter((t) => t[field] === key);
@@ -547,7 +551,7 @@
   }
 
   const DeskLogic = {
-    btStats,
+    btStats, btTargets,
     CB_TONE_SIGN, CB_WEIGHT, cbTone, cbWindow, cbNetTone, cbShift, cbTrail, cbLatest, cbDecision, nextMeeting, printSurprise,
     CCYS, PAIR_ORDER, ALL_PAIRS, BIAS_SECTIONS, ECON_PARTS, BIAS_DIR, BIAS_GAP,
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
