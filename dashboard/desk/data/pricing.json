@@ -1,10 +1,10 @@
 {
  "note": "What rate futures price for each of the eight central banks, built daily on Nathan's PC by scripts/desk-pricing.mjs from TradingView closes (raw closes stay local). path: implied rate per contract (100 - price), dated mid-month (monthly), at the meeting (dated) or mid-quarter (3-month). meetings: post-meeting rate and odds of a move, only where the futures allow it (oddsAvailable). priced: bp priced 3/6/12 months out against the anchor (today's overnight rate). change: 12-month pricing against 1 and 5 snapshots back. asOf: date of the closes, per currency; a currency whose pull failed keeps its previous values and date. Not a signal.",
- "updated": "2026-12-21T05:51:47.596Z",
+ "updated": "2026-12-21T07:30:03.687Z",
  "currencies": {
   "USD": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "monthly",
    "instrument": "30-day Fed funds futures + 3M SOFR futures",
    "anchor": {
@@ -75,7 +75,7 @@
     },
     {
      "date": "2027-12-15",
-     "rate": 4.66,
+     "rate": 4.65,
      "symbol": "CBOT:ZQZ2027"
     },
     {
@@ -85,12 +85,12 @@
     },
     {
      "date": "2028-04-29",
-     "rate": 4.61,
+     "rate": 4.62,
      "symbol": "CME:SR3H2028"
     },
     {
      "date": "2028-08-05",
-     "rate": 4.53,
+     "rate": 4.54,
      "symbol": "CME:SR3M2028"
     },
     {
@@ -102,11 +102,11 @@
    "priced": {
     "m3": 31,
     "m6": 53,
-    "m12": 53
+    "m12": 52
    },
    "change": {
-    "d1": 1,
-    "w1": 9
+    "d1": 0,
+    "w1": 8
    },
    "rough": false,
    "oddsAvailable": true,
@@ -161,23 +161,23 @@
     },
     {
      "date": "2027-11-17",
-     "pre": 4.705,
-     "post": 4.659,
-     "moveBp": -5,
-     "odds": 0.18,
-     "label": "cut 18%"
+     "pre": 4.71,
+     "post": 4.652,
+     "moveBp": -6,
+     "odds": 0.23,
+     "label": "cut 23%"
     }
    ]
   },
   "EUR": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "dated",
    "instrument": "ECB-dated €STR futures + €STR futures",
    "anchor": {
-    "rate": 2.443,
+    "rate": 2.447,
     "source": "ECB EST/B.EU000A2X2A25.WT",
-    "date": "2026-12-17"
+    "date": "2026-12-18"
    },
    "path": [
     {
@@ -230,7 +230,7 @@
     }
    ],
    "priced": {
-    "m3": 44,
+    "m3": 43,
     "m6": 50,
     "m12": 49
    },
@@ -243,11 +243,11 @@
    "meetings": [
     {
      "date": "2027-02-04",
-     "pre": 2.443,
+     "pre": 2.447,
      "post": 2.733,
      "moveBp": 29,
-     "odds": 1.16,
-     "label": "1 hike + 16%"
+     "odds": 1.14,
+     "label": "1 hike + 14%"
     },
     {
      "date": "2027-03-18",
@@ -276,7 +276,7 @@
   },
   "GBP": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "dated",
    "instrument": "MPC-dated SONIA futures + 3M SONIA futures",
    "anchor": {
@@ -317,7 +317,7 @@
     },
     {
      "date": "2027-07-31",
-     "rate": 4.55,
+     "rate": 4.54,
      "symbol": "ICEEUR:SO3M2027"
     },
     {
@@ -327,22 +327,22 @@
     },
     {
      "date": "2028-01-29",
-     "rate": 4.58,
+     "rate": 4.57,
      "symbol": "ICEEUR:SO3Z2027"
     },
     {
      "date": "2028-04-29",
-     "rate": 4.52,
+     "rate": 4.51,
      "symbol": "ICEEUR:SO3H2028"
     },
     {
      "date": "2028-08-05",
-     "rate": 4.47,
+     "rate": 4.46,
      "symbol": "ICEEUR:SO3M2028"
     },
     {
      "date": "2028-11-04",
-     "rate": 4.42,
+     "rate": 4.41,
      "symbol": "ICEEUR:SO3U2028"
     }
    ],
@@ -407,7 +407,7 @@
   },
   "JPY": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "dated",
    "instrument": "BoJ-dated TONA futures + 3M TONA futures",
    "anchor": {
@@ -454,7 +454,7 @@
     },
     {
      "date": "2027-10-30",
-     "rate": 1.88,
+     "rate": 1.87,
      "symbol": "OSE:TOA3MU2027"
     },
     {
@@ -464,12 +464,12 @@
     },
     {
      "date": "2028-04-29",
-     "rate": 1.94,
+     "rate": 1.93,
      "symbol": "OSE:TOA3MH2028"
     },
     {
      "date": "2028-08-05",
-     "rate": 1.97,
+     "rate": 1.96,
      "symbol": "OSE:TOA3MM2028"
     },
     {
@@ -546,7 +546,7 @@
   },
   "CHF": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "quarterly",
    "instrument": "3M SARON futures",
    "anchor": {
@@ -609,8 +609,8 @@
    "oddsAvailable": false
   },
   "CAD": {
-   "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "asOf": "2026-12-21",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "quarterly",
    "instrument": "3M CORRA futures",
    "anchor": {
@@ -621,7 +621,7 @@
    "path": [
     {
      "date": "2027-01-30",
-     "rate": 2.8,
+     "rate": 2.81,
      "symbol": "TMX:CRAZ2026"
     },
     {
@@ -666,15 +666,15 @@
     "m12": 46
    },
    "change": {
-    "d1": 14,
-    "w1": 7
+    "d1": 0,
+    "w1": 11
    },
    "rough": false,
    "oddsAvailable": false
   },
   "AUD": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "monthly",
    "instrument": "ASX 30-day cash rate futures",
    "anchor": {
@@ -834,7 +834,7 @@
   },
   "NZD": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:51:47.596Z",
+   "retrievedAt": "2026-12-21T07:30:03.687Z",
    "kind": "yield",
    "instrument": "NZ 1-year government yield (rough: no NZ rate futures on TradingView)",
    "anchor": {
