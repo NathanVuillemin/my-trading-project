@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-21T08:19:59.693Z",
+ "generatedAt": "2026-12-21T12:46:46.684Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -24,7 +24,7 @@
    "url": "https://www.ecb.europa.eu/rss/press.html",
    "ok": true,
    "items": 15,
-   "kept": 10
+   "kept": 9
   },
   "boe_speech": {
    "url": "https://www.bankofengland.co.uk/rss/speeches",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 23
+   "kept": 24
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -126,6 +126,26 @@
   }
  },
  "entries": [
+  {
+   "id": "u33utd",
+   "ccy": "EUR",
+   "date": "2026-12-21",
+   "kind": "speech",
+   "title": "The December 2026 monetary policy decision",
+   "speaker": "Philip R. Lane",
+   "role": "Executive Board, chief economist",
+   "voter": true,
+   "url": "https://www.ecb.europa.eu/press/key/date/2026/html/ecb.sp261221~52c73f342b.en.pdf",
+   "src": "ecb",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": null,
+   "toneBy": "words",
+   "read": "summary"
+  },
   {
    "id": "5he6b9",
    "ccy": "EUR",
