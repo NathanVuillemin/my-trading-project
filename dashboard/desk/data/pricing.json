@@ -1,10 +1,10 @@
 {
  "note": "What rate futures price for each of the eight central banks, built daily on Nathan's PC by scripts/desk-pricing.mjs from TradingView closes (raw closes stay local). path: implied rate per contract (100 - price), dated mid-month (monthly), at the meeting (dated) or mid-quarter (3-month). meetings: post-meeting rate and odds of a move, only where the futures allow it (oddsAvailable). priced: bp priced 3/6/12 months out against the anchor (today's overnight rate). change: 12-month pricing against 1 and 5 snapshots back. asOf: date of the closes, per currency; a currency whose pull failed keeps its previous values and date. Not a signal.",
- "updated": "2026-12-21T05:48:38.778Z",
+ "updated": "2026-12-21T05:50:16.351Z",
  "currencies": {
   "USD": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "monthly",
    "instrument": "30-day Fed funds futures + 3M SOFR futures",
    "anchor": {
@@ -172,7 +172,7 @@
   },
   "EUR": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "dated",
    "instrument": "ECB-dated €STR futures + €STR futures",
    "anchor": {
@@ -277,7 +277,7 @@
   },
   "GBP": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "dated",
    "instrument": "MPC-dated SONIA futures + 3M SONIA futures",
    "anchor": {
@@ -408,7 +408,7 @@
   },
   "JPY": {
    "asOf": "2026-12-21",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "dated",
    "instrument": "BoJ-dated TONA futures + 3M TONA futures",
    "anchor": {
@@ -547,7 +547,7 @@
   },
   "CHF": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "quarterly",
    "instrument": "3M SARON futures",
    "anchor": {
@@ -611,7 +611,7 @@
   },
   "CAD": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "quarterly",
    "instrument": "3M CORRA futures",
    "anchor": {
@@ -675,7 +675,7 @@
   },
   "AUD": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "monthly",
    "instrument": "ASX 30-day cash rate futures",
    "anchor": {
@@ -835,7 +835,7 @@
   },
   "NZD": {
    "asOf": "2026-12-18",
-   "retrievedAt": "2026-12-21T05:48:38.778Z",
+   "retrievedAt": "2026-12-21T05:50:16.351Z",
    "kind": "yield",
    "instrument": "NZ 1-year government yield (rough: no NZ rate futures on TradingView)",
    "anchor": {
