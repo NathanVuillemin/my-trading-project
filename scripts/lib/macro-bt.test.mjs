@@ -152,3 +152,82 @@ test('riskOff flags a VIX spike above 52 weeks of calm', () => {
   assert.equal(riskOff(vix, 59), false);
   assert.equal(riskOff(vix, 10), false, 'not enough history');
 });
+
+// ---------- Task 5: portfolio, holding periods, carry, costs
+import { runBacktest, DEFAULT_PARAMS, COST_BP } from './macro-bt.mjs';
+
+// EUR strongest, USD weakest by nominal 2y; everything else in between.
+function book(n = 30) {
+  const d = synth(n);
+  const order = { EUR: 8, GBP: 6, AUD: 5, NZD: 4, CAD: 3, CHF: 2, JPY: 1, USD: 0 };
+  for (const c of CCYS) { d.y2[c] = fill(n, order[c]); d.y1[c] = fill(n, 0); d.policy[c] = fill(n, 0); }
+  return d;
+}
+const P = (over = {}) => ({
+  ...DEFAULT_PARAMS, start: '2020-01-01',
+  indicators: { nom2y: { on: true, weight: 1 } },
+  filters: { crowded: { on: false }, alreadyGone: { on: false }, regime: { on: false } },
+  pairs: 1, sizing: 'equal', costs: { on: false, mult: 1 }, hold: { mode: 'fixed', weeks: 1, minWeeks: 4 }, ...over,
+});
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
+
+test('long EUR / short USD earns the EURUSD move each week', () => {
+  const d = book(); d.fx.EUR = d.fx.EUR.map((_, i) => 1.01 ** i);
+  const r = runBacktest(d, P());
+  near(r.ret[0], 0.01, 'week 0'); near(r.ret[10], 0.01, 'week 10');
+  assert.equal(r.trades.length >= 1, true);
+});
+
+test('carry accrues the 1y yield difference each week', () => {
+  const d = book(); d.y1.EUR = fill(30, 5); d.y1.USD = fill(30, 1);
+  const r = runBacktest(d, P());
+  near(r.ret[3], 0.04 / 52, 'carry');
+});
+
+test('costs are paid only when a position opens or closes', () => {
+  const d = book();
+  const r = runBacktest(d, P({ costs: { on: true, mult: 1 } }));
+  near(r.ret[0], -COST_BP.EURUSD / 1e4, 'open cost');
+  near(r.ret[1], 0, 'no cost while held');
+});
+
+test('a 4-week hold invests one quarter of capital per week at the start', () => {
+  const d = book(); d.fx.EUR = d.fx.EUR.map((_, i) => 1.01 ** i);
+  const r = runBacktest(d, P({ hold: { mode: 'fixed', weeks: 4, minWeeks: 4 } }));
+  near(r.ret[0], 0.0025, 'week 0'); near(r.ret[1], 0.005, 'week 1'); near(r.ret[3], 0.01, 'week 3');
+});
+
+test('flip mode keeps a pair for the minimum hold even if the ranking flips', () => {
+  const d = book();
+  for (let w = 2; w < 30; w++) { d.y2.EUR[w] = 0; d.y2.USD[w] = 8; }
+  const r = runBacktest(d, P({ hold: { mode: 'flip', weeks: 1, minWeeks: 4 } }));
+  const first = r.trades[0];
+  assert.equal(first.symbol, 'EURUSD');
+  assert.ok((first.close - first.open) / (7 * D) >= 4, 'held at least 4 weeks');
+});
+
+test('fewer than four ranked currencies means a flat week', () => {
+  const d = book();
+  for (const c of ['GBP', 'AUD', 'NZD', 'CAD', 'CHF']) for (let w = 0; w < 10; w++) d.y2[c][w] = NaN;
+  d.fx.EUR = d.fx.EUR.map((_, i) => 1.01 ** i);
+  const r = runBacktest(d, P());
+  for (let w = 0; w < 10; w++) assert.equal(r.ret[w], 0, `week ${w}`);
+  assert.equal(r.flatWeeks, 10);
+  near(r.ret[12], 0.01, 'trades again later');
+});
+
+test('gross leverage never exceeds the cap', () => {
+  const d = book(60);
+  d.fx.EUR = d.fx.EUR.map((_, i) => 1 + (i % 2) * 1e-5);
+  const r = runBacktest(d, P({ sizing: 'vol', targetVol: 0.1, levCap: 3 }));
+  assert.ok(Math.max(...r.lev) <= 3 + 1e-9, 'max lev ' + Math.max(...r.lev));
+  assert.ok(r.lev.some((x) => x > 2.9), 'cap reached');
+});
+
+test('per-pair contribution of a profitable JPY-long position is positive', () => {
+  const d = book();
+  d.y2.JPY = fill(30, 9); // JPY now strongest, USD weakest: long JPY short USD = short USDJPY
+  d.fx.JPY = d.fx.JPY.map((_, i) => 1.01 ** i);
+  const r = runBacktest(d, P());
+  assert.ok(r.perPair.USDJPY > 0, 'USDJPY contribution ' + r.perPair.USDJPY);
+});

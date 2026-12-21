@@ -166,3 +166,120 @@ export function riskOff(vix, w) {
   if (past.length < 26) return false;
   return vix[w] > past[Math.floor(0.8 * (past.length - 1))];
 }
+
+// ---------- portfolio
+export const DEFAULT_PARAMS = {
+  start: '2007-01-01', end: null,
+  indicators: Object.fromEntries(Object.keys(INDICATORS).map((id) => [id, { on: id === 'real2y' || id === 'reprice', weight: 1, lookback: INDICATORS[id].lookback }])),
+  filters: { crowded: { on: false, thr: 90 }, alreadyGone: { on: false, k: 2 }, regime: { on: false, mode: 'half' } },
+  pairs: 3, hold: { mode: 'fixed', weeks: 4, minWeeks: 4 },
+  sizing: 'vol', targetVol: 0.10, levCap: 3, costs: { on: true, mult: 1 },
+};
+
+// One-way cost in basis points of price (typical IC Markets Raw spread + commission).
+export const COST_BP = { EURUSD: 0.8, USDJPY: 0.9, GBPUSD: 1.0, AUDUSD: 1.0, USDCAD: 1.2, USDCHF: 1.2, NZDUSD: 1.5, EURGBP: 1.5, EURJPY: 1.5, GBPJPY: 2.0, AUDJPY: 1.8 };
+const costBp = (sym) => COST_BP[sym] ?? 2.5;
+
+const isoToSec = (s) => Date.parse(s + 'T00:00:00Z') / 1000;
+const ratio = (d, L, S, w) => d.fx[L][w] / d.fx[S][w];
+const pairRet = (d, L, S, w) => ratio(d, L, S, w + 1) / ratio(d, L, S, w) - 1;
+const rate = (d, c, w) => (Number.isFinite(d.y1[c][w]) ? d.y1[c][w] : d.policy[c][w]);
+const carry = (d, L, S, w) => { const x = (rate(d, L, w) - rate(d, S, w)) / 100 / 52; return Number.isFinite(x) ? x : 0; };
+
+function pairVol(d, L, S, w, win = 26) {
+  const rs = [];
+  for (let k = Math.max(0, w - win); k < w; k++) { const r = pairRet(d, L, S, k); if (Number.isFinite(r)) rs.push(r); }
+  if (rs.length < 10) return 0.015;
+  const m = rs.reduce((a, b) => a + b, 0) / rs.length;
+  return Math.max(Math.sqrt(rs.reduce((a, b) => a + (b - m) ** 2, 0) / (rs.length - 1)), 1e-6);
+}
+
+export function scores(d, params) {
+  let s = combine(params, d);
+  if (params.filters?.crowded?.on) s = applyCrowding(s, d.cot, params.filters.crowded.thr ?? 90);
+  return s;
+}
+
+// Wanted pairs at week w: best vs worst, 2nd vs 2nd-worst, ...; null when fewer than 4 ranked.
+function wanted(s, w, n) {
+  const rk = rankRow(Object.fromEntries(CCYS.map((c) => [c, s[c][w]])));
+  if (rk.length < 4) return null;
+  const out = [];
+  for (let i = 0; i < Math.min(n, Math.floor(rk.length / 2)); i++) out.push([rk[i], rk[rk.length - 1 - i]]);
+  return { rk, pairs: out };
+}
+
+export function runBacktest(d, params, sc = scores(d, params)) {
+  const p = { ...DEFAULT_PARAMS, ...params };
+  const n = d.grid.length, f = p.filters || {};
+  let w0 = d.grid.findIndex((g) => g + 7 * 86400 > isoToSec(p.start));
+  if (w0 < 0) w0 = n;
+  let w1 = n - 1;
+  if (p.end) while (w1 > w0 && d.grid[w1] > isoToSec(p.end)) w1--;
+  const flip = p.hold?.mode === 'flip';
+  const H = flip ? 1 : Math.max(1, p.hold?.weeks ?? 1);
+  const N = p.pairs ?? 3, tw = (p.targetVol ?? 0.1) / Math.sqrt(52);
+  const cmult = p.costs?.on ? (p.costs.mult ?? 1) : 0;
+  const books = Array.from({ length: H }, () => []); // positions: {L,S,sym,side,wt,open,acc}
+  const res = { weeks: [], ret: [], equity: [], lev: [], trades: [], perPair: {}, flatWeeks: 0, costs: 0 };
+  let eq = 1;
+  const size = (L, S, w) => (p.sizing === 'vol' ? (1 / H) * tw / (pairVol(d, L, S, w) * Math.sqrt(N)) : 1 / (H * N));
+  const close = (pos, w) => res.trades.push({ symbol: pos.sym, side: pos.side, long: pos.L, short: pos.S, open: d.grid[pos.open], close: d.grid[w], ret: pos.acc - 1 });
+
+  for (let w = w0; w < w1; w++) {
+    let cost = 0;
+    const want = wanted(sc, w, N);
+    if (!want) res.flatWeeks++;
+    const tryOpen = (book, L, S) => {
+      if (f.alreadyGone?.on && w >= 4) {
+        const r4 = ratio(d, L, S, w) / ratio(d, L, S, w - 4) - 1;
+        if (alreadyGone(r4, pairVol(d, L, S, w), f.alreadyGone.k ?? 2)) return;
+      }
+      const { symbol, side } = pairSymbol(L, S);
+      const wt = size(L, S, w);
+      book.push({ L, S, sym: symbol, side, wt, open: w, acc: 1 });
+      cost += wt * costBp(symbol) / 1e4 * cmult;
+    };
+    if (flip) {
+      const book = books[0];
+      for (let i = book.length - 1; i >= 0; i--) {
+        const pos = book[i];
+        if (!want || w - pos.open < (p.hold.minWeeks ?? 4)) continue;
+        const half = want.rk.length / 2, li = want.rk.indexOf(pos.L), si = want.rk.indexOf(pos.S);
+        if (li < 0 || si < 0 || li >= half || si < half) { cost += pos.wt * costBp(pos.sym) / 1e4 * cmult; close(pos, w); book.splice(i, 1); }
+      }
+      if (want) for (const [L, S] of want.pairs) {
+        if (book.length >= N) break;
+        if (!book.some((q) => q.L === L && q.S === S)) tryOpen(book, L, S);
+      }
+    } else {
+      const k = (w - w0) % H, book = books[k];
+      const keep = want ? want.pairs.map(([L, S]) => `${L}${S}`) : [];
+      for (let i = book.length - 1; i >= 0; i--) {
+        const pos = book[i];
+        if (!keep.includes(pos.L + pos.S)) { cost += pos.wt * costBp(pos.sym) / 1e4 * cmult; close(pos, w); book.splice(i, 1); }
+        else pos.wt = size(pos.L, pos.S, w);
+      }
+      if (want) for (const [L, S] of want.pairs) if (!book.some((q) => q.L === L && q.S === S)) tryOpen(book, L, S);
+    }
+    const all = books.flat();
+    let gross = all.reduce((a, q) => a + q.wt, 0), scale = 1;
+    if (gross > (p.levCap ?? 3)) scale = (p.levCap ?? 3) / gross;
+    if (f.regime?.on && riskOff(d.vix, w)) scale *= f.regime.mode === 'flat' ? 0 : 0.5;
+    let r = 0;
+    for (const q of all) {
+      const pr = pairRet(d, q.L, q.S, w), cr = carry(d, q.L, q.S, w);
+      const x = Number.isFinite(pr) ? pr + cr : 0;
+      q.acc *= 1 + x;
+      const contrib = q.wt * scale * x;
+      r += contrib;
+      res.perPair[q.sym] = (res.perPair[q.sym] ?? 0) + contrib;
+    }
+    r -= cost;
+    res.costs += cost;
+    eq *= 1 + r;
+    res.weeks.push(d.grid[w + 1]); res.ret.push(r); res.equity.push(eq); res.lev.push(gross * scale);
+  }
+  for (const q of books.flat()) close(q, w1);
+  return res;
+}
