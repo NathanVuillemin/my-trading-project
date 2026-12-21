@@ -7,10 +7,10 @@
 //   node scripts/pricing-scan.mjs --publish    # pull, build, commit only the two pricing files, push (scheduled run)
 //
 // Two keyless TradingView sources:
-//   - scanner.tradingview.com: the monthly/quarterly contracts (Fed funds, SOFR, ESTR, SONIA, SARON, CORRA, ASX).
-//   - the public quote websocket (the one tradingview.com charts use when logged out, delayed quotes): the
-//     meeting-dated ICE contracts (ECB/MPC/BoJ), OSE TONA and TVC:NZ01Y, which the scanner does not carry, plus any
-//     scanner miss.
+//   - scanner.tradingview.com, asked for every symbol: carries the monthly/quarterly contracts (Fed funds, SOFR,
+//     ESTR, SONIA, SARON, CORRA, ASX) and TVC:NZ01Y.
+//   - the public quote websocket (the one tradingview.com charts use when logged out, delayed quotes) for what the
+//     scanner lacks: the meeting-dated ICE contracts (ECB/MPC/BoJ) and OSE TONA.
 // Dates are session days: a daily bar (session) that opened at 12:00 UTC or later is the next calendar day
 // (CME Globex and TVC:NZ01Y open the evening before). A contract whose last trade is older keeps that older date.
 
@@ -113,11 +113,12 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--publish')) git('pull', '--rebase', '--autostash', 'origin', 'main');
   const { date, batch, ohlcv } = JSON.parse(execFileSync('node', [join(ROOT, 'scripts', 'desk-pricing.mjs'), '--symbols'], { cwd: ROOT, encoding: 'utf8' }));
-  const quotes = fromScanner(await fetchScanner(batch));
-  const rest = [...batch, ...ohlcv].filter((s) => !quotes[s]);
+  const all = [...batch, ...ohlcv];
+  const quotes = fromScanner(await fetchScanner(all));
+  const rest = all.filter((s) => !quotes[s]);
   const [q1, q2] = await Promise.all([fetchQuotes(rest), fetchQuotes(rest)]);
   Object.assign(quotes, fromQuotes(mergeNewer(q1, q2)));
-  const all = [...batch, ...ohlcv], misses = all.filter((s) => !quotes[s]);
+  const misses = all.filter((s) => !quotes[s]);
   console.log(`quotes: ${Object.keys(quotes).length} of ${all.length} (scanner ${Object.values(quotes).filter((q) => q.via === 'scanner').length}); misses: ${misses.join(' ') || 'none'}`);
   if (Object.keys(quotes).length < MIN_QUOTES) throw new Error(`only ${Object.keys(quotes).length} quotes; nothing written`);
 
