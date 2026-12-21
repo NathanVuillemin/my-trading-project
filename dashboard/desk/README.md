@@ -45,6 +45,14 @@ All pages are thin shells (`<body data-page="…">`); `assets/desk.js` draws the
 
 **Data date in every box.** Each box that shows data carries, small in its bottom-right corner, the date of the newest data in it (DD/MM/YYYY; a month counts as its last day, a quarter as its last day), so its age reads at a glance; the box's own text still says what was measured when. `asOfStamp(...)` in `desk.js` takes any mix of dates and shows the latest; pass it as `panel()`'s fifth argument. Boxes that hold only Nathan's own entries (kill switches, levels legend, ideas, playbook, technical setup) carry none.
 
+**Logging trades through Claude (2026-12-21).** The fast path to the Trades page: paste the order-ticket screenshot in a
+Claude session with a few sentences in your own words. Claude reads the numbers off the screenshot (instrument, direction,
+entry, stop, target, order type, lots, R:R) into a trade in `data/trades.json`, saves the screenshot to
+`data/charts/<id>-plan.png` (linked as `chart` by its raw.githubusercontent URL, since links must be http), links the bias
+and levels, and pushes. Your words go in verbatim: `reason` at plan, `manage` notes while open, `wentRight` / `change` /
+`tag` / `followedPlan` at close (after-chart as `<id>-close.png` in `afterChart`). Claude never writes the journal text for you;
+missing fields stay empty and it asks. Stages: planned (order placed) → open (filled: fill price and time) → closed.
+
 ## Data
 Everything Nathan types is one JSON file per domain in `data/`, committed through the GitHub contents API.
 | File | Holds | Key fields |
