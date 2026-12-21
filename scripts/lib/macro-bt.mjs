@@ -221,7 +221,7 @@ export function runBacktest(d, params, sc = scores(d, params)) {
   const N = p.pairs ?? 3, tw = (p.targetVol ?? 0.1) / Math.sqrt(52);
   const cmult = p.costs?.on ? (p.costs.mult ?? 1) : 0;
   const books = Array.from({ length: H }, () => []); // positions: {L,S,sym,side,wt,open,acc}
-  const res = { weeks: [], ret: [], equity: [], lev: [], trades: [], perPair: {}, flatWeeks: 0, costs: 0 };
+  const res = { weeks: [], ret: [], equity: [], lev: [], cost: [], trades: [], perPair: {}, flatWeeks: 0, costs: 0 };
   let eq = 1;
   const size = (L, S, w) => (p.sizing === 'vol' ? (1 / H) * tw / (pairVol(d, L, S, w) * Math.sqrt(N)) : 1 / (H * N));
   const close = (pos, w) => res.trades.push({ symbol: pos.sym, side: pos.side, long: pos.L, short: pos.S, open: d.grid[pos.open], close: d.grid[w], ret: pos.acc - 1 });
@@ -276,10 +276,86 @@ export function runBacktest(d, params, sc = scores(d, params)) {
       res.perPair[q.sym] = (res.perPair[q.sym] ?? 0) + contrib;
     }
     r -= cost;
-    res.costs += cost;
+    res.costs += cost; res.cost.push(cost);
     eq *= 1 + r;
     res.weeks.push(d.grid[w + 1]); res.ret.push(r); res.equity.push(eq); res.lev.push(gross * scale);
   }
   for (const q of books.flat()) close(q, w1);
   return res;
+}
+
+// ---------- results
+export const BUILD = ['2007-01-01', '2018-12-31'], CHECK = ['2019-01-01', '2100-01-01'];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+
+export function stats(r, fromIso, toIso) {
+  const a = isoToSec(fromIso), b = isoToSec(toIso);
+  const idx = r.weeks.map((t, i) => (t >= a && t <= b ? i : -1)).filter((i) => i >= 0);
+  const rets = idx.map((i) => r.ret[i]);
+  const n = rets.length;
+  if (!n) return { weeks: 0, cagr: NaN, vol: NaN, sharpe: NaN, maxDD: NaN, winWeeks: NaN, winTrades: NaN, avgHoldWeeks: NaN, turnover: NaN, costDrag: NaN, trades: 0 };
+  const m = sum(rets) / n, sd = n > 1 ? Math.sqrt(sum(rets.map((x) => (x - m) ** 2)) / (n - 1)) : 0;
+  let e = 1, peak = 1, dd = 0;
+  for (const x of rets) { e *= 1 + x; peak = Math.max(peak, e); dd = Math.max(dd, 1 - e / peak); }
+  const active = rets.filter((x) => x !== 0);
+  const tr = (r.trades || []).filter((t) => t.close >= a && t.close <= b);
+  const years = n / 52;
+  return {
+    weeks: n, cagr: e ** (52 / n) - 1, vol: sd * Math.sqrt(52), sharpe: sd > 0 ? (m / sd) * Math.sqrt(52) : NaN, maxDD: dd,
+    winWeeks: active.length ? active.filter((x) => x > 0).length / active.length : NaN,
+    winTrades: tr.length ? tr.filter((t) => t.ret > 0).length / tr.length : NaN,
+    avgHoldWeeks: tr.length ? sum(tr.map((t) => (t.close - t.open) / (7 * 86400))) / tr.length : NaN,
+    turnover: tr.length / years, trades: tr.length,
+    costDrag: r.cost ? sum(idx.map((i) => r.cost[i])) / years : NaN,
+  };
+}
+
+export function periods(r) {
+  const first = r.weeks[0] ? new Date(r.weeks[0] * 1000).toISOString().slice(0, 10) : '2007-01-01';
+  return { full: stats(r, first, '2100-01-01'), build: stats(r, ...BUILD), check: stats(r, ...CHECK) };
+}
+
+export const HOLDS = [1, 2, 4, 8, 13, 26];
+
+export function compareHolds(d, params) {
+  const sc = scores(d, params), first = params.start || DEFAULT_PARAMS.start;
+  const row = (label, hold) => { const result = runBacktest(d, { ...params, hold }, sc); return { label, result, stats: stats(result, first, '2100-01-01') }; };
+  return [...HOLDS.map((h) => row(String(h), { ...params.hold, mode: 'fixed', weeks: h })), row('flip', { ...params.hold, mode: 'flip' })];
+}
+
+// Average forward return of the ranked pairs h weeks after each signal week (no costs, no carry).
+export function signalDecay(d, params, horizons = HOLDS) {
+  const sc = scores(d, params), n = d.grid.length;
+  const w0 = Math.max(0, d.grid.findIndex((g) => g + 7 * 86400 > isoToSec(params.start || DEFAULT_PARAMS.start)));
+  return horizons.map((h) => {
+    const xs = [];
+    for (let w = w0; w + h < n; w++) {
+      const want = wanted(sc, w, params.pairs ?? 3);
+      if (!want) continue;
+      for (const [L, S] of want.pairs) { const x = ratio(d, L, S, w + h) / ratio(d, L, S, w) - 1; if (Number.isFinite(x)) xs.push(x); }
+    }
+    return { h, avgRet: xs.length ? sum(xs) / xs.length : NaN, hitRate: xs.length ? xs.filter((x) => x > 0).length / xs.length : NaN, n: xs.length };
+  });
+}
+
+export function dropOne(d, params) {
+  const first = params.start || DEFAULT_PARAMS.start;
+  const base = stats(runBacktest(d, params), first, '2100-01-01');
+  return Object.entries(params.indicators).filter(([, v]) => v.on).map(([id]) => {
+    const p2 = { ...params, indicators: { ...params.indicators, [id]: { ...params.indicators[id], on: false } } };
+    const s = stats(runBacktest(d, p2), first, '2100-01-01');
+    return { id, sharpe: s.sharpe, cagr: s.cagr, deltaSharpe: s.sharpe - base.sharpe };
+  });
+}
+
+// Same holding and sizing, ranked by 1y yield only (policy rate where 1y is missing).
+export function carryBenchmark(d, params) {
+  const sc = zCross(perC((c) => d.y1[c].map((x, w) => (Number.isFinite(x) ? x : d.policy[c][w]))));
+  return runBacktest(d, { ...params, pairs: 3, filters: {} }, sc);
+}
+
+export function todayRanking(d, params) {
+  const sc = scores(d, params), w = d.grid.length - 1;
+  const want = wanted(sc, w, params.pairs ?? 3);
+  return { asOf: d.grid[w], ranking: want ? want.rk : [], pairs: want ? want.pairs.map(([L, S]) => ({ long: L, short: S, ...pairSymbol(L, S) })) : [] };
 }

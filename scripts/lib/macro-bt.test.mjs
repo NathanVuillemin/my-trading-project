@@ -231,3 +231,62 @@ test('per-pair contribution of a profitable JPY-long position is positive', () =
   const r = runBacktest(d, P());
   assert.ok(r.perPair.USDJPY > 0, 'USDJPY contribution ' + r.perPair.USDJPY);
 });
+
+// ---------- Task 6: stats, hold comparison, signal decay, drop-one
+import { stats, periods, compareHolds, signalDecay, dropOne, carryBenchmark, todayRanking } from './macro-bt.mjs';
+
+const fakeResult = (rets) => {
+  let e = 1;
+  const weeks = rets.map((_, i) => ts('2020-01-13') + i * 7 * D);
+  return { weeks, ret: rets, equity: rets.map((r) => (e *= 1 + r)), cost: rets.map(() => 0), trades: [], lev: rets.map(() => 1) };
+};
+
+test('stats of a steady gain: every week wins, no drawdown', () => {
+  const s = stats(fakeResult(fill(52, 0.01)), '2000-01-01', '2100-01-01');
+  assert.equal(s.winWeeks, 1);
+  assert.equal(s.maxDD, 0);
+  near(s.cagr, 1.01 ** 52 - 1, 'cagr');
+});
+
+test('stats measures the worst drawdown', () => {
+  const s = stats(fakeResult([-0.1, 0.05]), '2000-01-01', '2100-01-01');
+  near(s.maxDD, 0.1, 'maxDD');
+});
+
+test('periods splits build and check at 2019', () => {
+  const r = fakeResult(fill(10, 0.01));
+  const p = periods(r);
+  assert.ok(p.full && p.build && p.check);
+});
+
+test('compareHolds runs seven holding periods', () => {
+  const d = book(80); d.fx.EUR = d.fx.EUR.map((_, i) => 1.005 ** i);
+  const rows = compareHolds(d, P());
+  assert.deepEqual(rows.map((x) => x.label), ['1', '2', '4', '8', '13', '26', 'flip']);
+  assert.ok(rows.every((x) => x.stats && Number.isFinite(x.stats.cagr)));
+});
+
+test('signalDecay is positive at every horizon on a steady trend', () => {
+  const d = book(80); d.fx.EUR = d.fx.EUR.map((_, i) => 1.005 ** i);
+  const rows = signalDecay(d, P());
+  assert.deepEqual(rows.map((x) => x.h), [1, 2, 4, 8, 13, 26]);
+  assert.ok(rows.every((x) => x.avgRet > 0 && x.n > 0));
+});
+
+test('dropOne returns one row per enabled indicator', () => {
+  const d = book(60);
+  const rows = dropOne(d, P({ indicators: { nom2y: { on: true, weight: 1 }, chg2y: { on: true, weight: 1, lookback: 4 } } }));
+  assert.deepEqual(rows.map((x) => x.id), ['nom2y', 'chg2y']);
+});
+
+test('carry benchmark goes long the highest 1y yield', () => {
+  const d = book(40); d.y1.EUR = fill(40, 5); d.y1.USD = fill(40, -1);
+  const r = carryBenchmark(d, P());
+  assert.equal(r.trades[0].long, 'EUR');
+});
+
+test('todayRanking lists the pairs the rules hold now', () => {
+  const t = todayRanking(book(20), P({ pairs: 2 }));
+  assert.equal(t.ranking[0], 'EUR');
+  assert.deepEqual(t.pairs.map((x) => x.symbol), ['EURUSD', 'GBPJPY']);
+});
