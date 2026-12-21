@@ -55,3 +55,72 @@ export function prepareData(raw, cot, nowSec) {
   }
   return d;
 }
+
+// ---------- indicators (lookbacks in weeks)
+export const INDICATORS = {
+  nom2y: { label: 'Nominal 2y yield', needs: ['y2'], lookback: null },
+  real2y: { label: 'Real 2y yield (2y − CPI)', needs: ['y2', 'cpi'], lookback: null },
+  chg2y: { label: 'Change in 2y yield', needs: ['y2'], lookback: 4 },
+  reprice: { label: 'Repricing (1y − policy, change)', needs: ['y1', 'policy'], lookback: 4 },
+  infl: { label: 'Inflation trend and level', needs: ['cpi'], lookback: 13 },
+  jobs: { label: 'Jobs (falling unemployment)', needs: ['unemp'], lookback: 13 },
+  growth: { label: 'Growth (GDP YoY change)', needs: ['gdp'], lookback: 13 },
+  policy: { label: 'Policy rate trend', needs: ['policy'], lookback: 26 },
+  econVsPriced: { label: 'Economy vs priced', needs: ['cpi', 'unemp', 'gdp', 'y1', 'policy'], lookback: null },
+};
+
+const perC = (f) => Object.fromEntries(CCYS.map((c) => [c, f(c)]));
+const map2 = (a, b, f) => a.map((x, i) => f(x, b[i]));
+const change = (a, L) => a.map((x, i) => (i >= L ? x - a[i - L] : NaN));
+
+export function indicatorRaw(id, d, lookback = INDICATORS[id]?.lookback) {
+  const L = lookback ?? INDICATORS[id]?.lookback;
+  switch (id) {
+    case 'nom2y': return perC((c) => d.y2[c].slice());
+    case 'real2y': return perC((c) => map2(d.y2[c], d.cpi[c], (y, p) => y - p));
+    case 'chg2y': return perC((c) => change(d.y2[c], L));
+    case 'reprice': return perC((c) => change(map2(d.y1[c], d.policy[c], (y, p) => y - p), L));
+    case 'infl': return perC((c) => d.cpi[c].map((x, i) => (i >= L ? x - d.cpi[c][i - L] + 0.5 * (x - 2) : NaN)));
+    case 'jobs': return perC((c) => change(d.unemp[c], L).map((x) => -x));
+    case 'growth': return perC((c) => change(d.gdp[c], L));
+    case 'policy': return perC((c) => change(d.policy[c], L));
+    case 'econVsPriced': {
+      const parts = ['infl', 'jobs', 'growth'].map((k) => indicatorRaw(k, d));
+      const econ = zCross(perC((c) => parts[0][c].map((x, i) => x + parts[1][c][i] + parts[2][c][i])));
+      const priced = zCross(perC((c) => map2(d.y1[c], d.policy[c], (y, p) => y - p)));
+      return perC((c) => map2(econ[c], priced[c], (e, p) => e - p));
+    }
+    default: throw new Error('unknown indicator ' + id);
+  }
+}
+
+// Cross-sectional z-score per week; needs at least 4 finite currencies.
+export function zCross(raw) {
+  const keys = Object.keys(raw), n = raw[keys[0]].length;
+  const out = Object.fromEntries(keys.map((k) => [k, new Array(n).fill(NaN)]));
+  for (let w = 0; w < n; w++) {
+    const xs = keys.filter((k) => Number.isFinite(raw[k][w]));
+    if (xs.length < 4) continue;
+    const m = xs.reduce((a, k) => a + raw[k][w], 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce((a, k) => a + (raw[k][w] - m) ** 2, 0) / xs.length);
+    for (const k of xs) out[k][w] = sd > 0 ? (raw[k][w] - m) / sd : 0;
+  }
+  return out;
+}
+
+// Weighted sum of enabled indicators' z-scores; NaN where any enabled one is missing.
+export function combine(params, d) {
+  const on = Object.entries(params.indicators || {}).filter(([, v]) => v.on);
+  const n = d.grid.length;
+  const out = perC(() => new Array(n).fill(on.length ? 0 : NaN));
+  for (const [id, v] of on) {
+    const z = zCross(indicatorRaw(id, d, v.lookback ?? INDICATORS[id].lookback));
+    for (const c of CCYS) for (let w = 0; w < n; w++) out[c][w] += (v.weight ?? 1) * z[c][w];
+  }
+  return out;
+}
+
+// Currencies with a finite score, strongest first; ties keep CCYS order.
+export function rankRow(row) {
+  return CCYS.filter((c) => Number.isFinite(row[c])).sort((a, b) => row[b] - row[a] || CCYS.indexOf(a) - CCYS.indexOf(b));
+}

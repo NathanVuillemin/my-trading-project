@@ -66,3 +66,54 @@ test('prepareData aligns every series on the FX grid with lags', () => {
   // AUD CPI is quarterly: 75-day lag, still NaN in week 7
   assert.ok(Number.isNaN(d.cpi.AUD[7]));
 });
+
+// ---------- Task 3: indicators and ranking
+import { indicatorRaw, zCross, combine, rankRow, INDICATORS } from './macro-bt.mjs';
+
+const fill = (n, v) => new Array(n).fill(v);
+const perCcy = (n, f) => Object.fromEntries(CCYS.map((c, i) => [c, fill(n, f(c, i))]));
+function synth(n = 30) {
+  return {
+    grid: mondays(n), fx: perCcy(n, () => 1), vix: fill(n, 15), cot: {},
+    y2: perCcy(n, (c, i) => i), y1: perCcy(n, (c, i) => i), policy: perCcy(n, () => 1),
+    cpi: perCcy(n, () => 2), unemp: perCcy(n, () => 4), gdp: perCcy(n, () => 1),
+  };
+}
+
+test('real2y is the 2y yield minus inflation', () => {
+  const d = synth(5);
+  d.y2.USD = fill(5, 4.8); d.cpi.USD = fill(5, 2.7);
+  assert.ok(Math.abs(indicatorRaw('real2y', d).USD[3] - 2.1) < 1e-9);
+});
+
+test('zCross gives mean zero and needs four currencies', () => {
+  const z = zCross({ EUR: [1], GBP: [2], AUD: [3], NZD: [4] });
+  const vals = ['EUR', 'GBP', 'AUD', 'NZD'].map((c) => z[c][0]);
+  assert.ok(Math.abs(vals.reduce((a, b) => a + b, 0)) < 1e-9);
+  assert.equal(Math.max(...vals), z.NZD[0]);
+  const z3 = zCross({ EUR: [1], GBP: [2], AUD: [3], NZD: [NaN] });
+  assert.ok(['EUR', 'GBP', 'AUD', 'NZD'].every((c) => Number.isNaN(z3[c][0])));
+});
+
+test('a gap in one currency drops it from that week only', () => {
+  const d = synth(10);
+  d.y2.GBP[5] = NaN;
+  const params = { indicators: { nom2y: { on: true, weight: 1 } } };
+  const s = combine(params, d);
+  assert.ok(Number.isNaN(s.GBP[5]));
+  assert.ok(Number.isFinite(s.GBP[4]) && Number.isFinite(s.GBP[6]));
+  assert.ok(Number.isFinite(s.EUR[5]));
+});
+
+test('rankRow sorts by score with a fixed tie order', () => {
+  assert.deepEqual(rankRow({ EUR: 1, GBP: 1, JPY: -1, USD: 0, CHF: NaN }), ['EUR', 'GBP', 'USD', 'JPY']);
+});
+
+test('every indicator produces a value per currency', () => {
+  const d = synth(40);
+  for (const id of Object.keys(INDICATORS)) {
+    const r = indicatorRaw(id, d, INDICATORS[id].lookback);
+    assert.equal(r.EUR.length, 40, id);
+    assert.ok(Number.isFinite(r.EUR[39]), id);
+  }
+});
