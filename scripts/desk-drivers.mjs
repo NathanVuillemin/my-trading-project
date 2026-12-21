@@ -14,7 +14,7 @@
 //   realGap     Real 2y gap: each currency's 2y yield minus expected inflation, every pair's gap and whether price follows it.
 //   reaction    Usual reaction: last move vs what 20-session sensitivity to the US 10y and WTI explains.
 //
-// Sources, all keyless: FRED's fredgraph.csv download, Yahoo Finance chart API.
+// Sources: FRED via scripts/lib/fred.mjs (API with FRED_API_KEY), Yahoo Finance chart API (keyless).
 // Usage: node scripts/desk-drivers.mjs [--out path]
 
 import { writeFileSync, readdirSync, readFileSync } from 'node:fs';
@@ -25,6 +25,7 @@ import { alignMoves, reactionRow } from './lib/reaction-math.mjs';
 import { regimeStates, regimeSummary } from './lib/regime-math.mjs';
 import { parsePct, realGap } from './lib/real-gap-math.mjs';
 import { cb2y, fred as fredSeries } from './lib/corr-sources.mjs';
+import { fredCsv } from './lib/fred.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i === -1 ? d : process.argv[i + 1]; };
@@ -37,9 +38,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 1
 // Source actually used for each series this run, written to drivers.json as `src` for the desk's links.
 const SRC = {};
 async function fred(id, days = 800) {
-  const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${daysAgo(days)}`, { headers: UA, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error(`FRED ${id}: HTTP ${r.status}`);
-  const rows = (await r.text()).trim().split(/\r?\n/).slice(1)
+  const rows = (await fredCsv(id, daysAgo(days))).trim().split(/\r?\n/).slice(1)
     .map((l) => { const [d, v] = l.split(','); return { d, v: v === '.' || v === '' ? null : +v }; })
     .filter((x) => x.v != null && Number.isFinite(x.v));
   // FRED repeats some series a day late: add the days the original publisher (Treasury, NY Fed) already has.

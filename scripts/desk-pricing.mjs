@@ -9,6 +9,7 @@
 // policy rate (see config/pricing-instruments.json).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { symbolsFor, buildPricing, CCYS, policyRate } from './lib/pricing-build.mjs';
+import { fredCsv } from './lib/fred.mjs';
 
 const root = new URL('../', import.meta.url);
 const path = (p) => new URL(p, root);
@@ -28,7 +29,7 @@ async function get(url) {
 const MON = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
 // Each source as [{date, rate}] oldest first.
 const SOURCES = {
-  fred: async (id) => (await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${addDays(today, -120)}`)).trim().split('\n').slice(1)
+  fred: async (id) => (await fredCsv(id, addDays(today, -120))).trim().split('\n').slice(1)
     .map((l) => l.split(',')).filter(([, v]) => v && v !== '.').map(([date, v]) => ({ date, rate: Number(v) })),
   ecb: async (key) => (await get(`https://data-api.ecb.europa.eu/service/data/${key}?lastNObservations=90&format=csvdata`)).trim().split('\n')
     .reduce((acc, l, i, all) => { const h = all[0].split(','); if (i) { const c = l.split(','); acc.push({ date: c[h.indexOf('TIME_PERIOD')], rate: Number(c[h.indexOf('OBS_VALUE')]) }); } return acc; }, []),

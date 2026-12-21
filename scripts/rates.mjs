@@ -5,8 +5,8 @@
 // rising dollar and widening credit spreads drain risk appetite; falling real yields and
 // expanding net liquidity feed it. This is the "what is the tide doing" layer.
 //
-// Data: FRED's fredgraph.csv download endpoint, which is KEYLESS (verified 2026-07-25 — no
-// API key, unlike the FRED JSON API). One CSV per series, date,value.
+// Data: FRED via scripts/lib/fred.mjs (official API with FRED_API_KEY; the keyless fredgraph.csv has answered
+// 403 to scripts since 2026-12-19). One CSV per series, date,value.
 //
 // Usage: node scripts/rates.mjs [--json]   |   npm run rates
 // Writes: data/rates/<YYYY-MM-DD>.json
@@ -14,6 +14,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fredCsv } from './lib/fred.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = join(__dir, '..', 'data', 'rates');
@@ -53,10 +54,7 @@ function valueDaysAgo(rows, days) {
 const warns = [];
 async function fredSeries(id) {
   const cosd = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
-  const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${cosd}`,
-    { signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const rows = (await r.text()).trim().split(/\r?\n/).slice(1)
+  const rows = (await fredCsv(id, cosd)).trim().split(/\r?\n/).slice(1)
     .map(l => { const [d, v] = l.split(','); return { d, v: v === '.' || v === '' ? null : +v }; })
     .filter(x => x.v != null && isFinite(x.v));
   return rows;

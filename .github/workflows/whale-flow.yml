@@ -39,6 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write       # commit the day's snapshots back to the repo
+    env:
+      # FRED's keyless fredgraph.csv has answered 403 to scripts since 2026-12-19; scripts/lib/fred.mjs uses the
+      # official API when this secret is set (free key, fredaccount.stlouisfed.org).
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
     steps:
       - uses: actions/checkout@v7
 

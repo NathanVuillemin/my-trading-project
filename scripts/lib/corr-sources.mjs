@@ -4,6 +4,7 @@
 // Probed 2026-11-17: see docs/superpowers/specs/2026-11-17-drivers-correlations-design.md.
 
 import { freshTail, hasFast, FAST_SRC } from './fast-sources.mjs';
+import { fredCsv } from './fred.mjs';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (my-trading-project desk)' };
 // One retry after a short pause on rate limits and server errors (Yahoo answers 429 under load).
@@ -63,9 +64,8 @@ export async function yahooHourly(symbol) {
 // Source actually used for each series this run ('fred:ID', or a fast source's code), for the desk's links.
 export const SRC = {};
 export async function fred(id, years = 6) {
-  const r = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`);
   const since = iso(new Date(Date.now() - years * 365.25 * 864e5)), out = new Map();
-  for (const line of (await r.text()).trim().split('\n').slice(1)) {
+  for (const line of (await fredCsv(id, since)).trim().split('\n').slice(1)) {
     const [d, v] = line.split(',');
     if (d >= since && v && v !== '.') out.set(d, +v);
   }

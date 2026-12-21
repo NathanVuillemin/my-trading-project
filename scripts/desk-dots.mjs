@@ -6,6 +6,7 @@
 // Usage: node scripts/desk-dots.mjs   |   npm run dots
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { parseSep, latestSepLink, mergeSeps } from './lib/fed-dots.mjs';
+import { fredCsv } from './lib/fred.mjs';
 
 const OUT = new URL('../dashboard/desk/data/fed-dots.json', import.meta.url);
 const CAL = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm';
@@ -17,9 +18,9 @@ async function get(url, ms = 30000) {
   return r.text();
 }
 
-// Last value of a FRED series per observation year (keyless fredgraph.csv, as scripts/fred-macro.mjs).
+// Last value of a FRED series per observation year (scripts/lib/fred.mjs: API with FRED_API_KEY, else fredgraph.csv).
 async function fredByYear(id) {
-  const csv = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}`);
+  const csv = await fredCsv(id);
   const out = {};
   for (const line of csv.trim().split('\n').slice(1)) {
     const [d, v] = line.split(',');

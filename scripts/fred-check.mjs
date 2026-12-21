@@ -6,6 +6,7 @@
 // 3.6 -> 3.8%). This adds, beside each US reading, FRED's latest value, its period, the trend of the last two
 // prints, and whether it differs from what Market Context showed. It changes no label: it only adds evidence.
 // FRED's public CSV needs no key. A fetch that fails is reported and skipped; it never blocks the fill.
+import { fredCsv } from './lib/fred.mjs';
 
 // Market Context series name -> FRED series. 'yoy' = 12-month change of a monthly index, 'level' = as published.
 const SERIES = [
@@ -51,9 +52,7 @@ export function compare(mc, spec, obs) {
 
 export async function fetchFred(id) {
   const from = `${new Date().getUTCFullYear() - 3}-01-01`;
-  const res = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${from}`, { signal: AbortSignal.timeout(30000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+  return fredCsv(id, from);
 }
 
 // Adds `check` to each US theme in `auto` (the scorecard's row.auto). Returns notes worth printing.

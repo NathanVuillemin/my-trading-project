@@ -7,8 +7,8 @@
 // NOT on FRED — they stay as they are (TradingView / manual) and are listed as gaps.
 //
 // Division of labour (brain: Macro Tracker): market inputs = TradingView; macro stats /
-// real yield = FRED. Uses FRED's KEYLESS fredgraph.csv endpoint (same as rates.mjs) —
-// no API key needed.
+// real yield = FRED, via scripts/lib/fred.mjs (official API with FRED_API_KEY, else the
+// keyless fredgraph.csv, which has answered 403 to scripts since 2026-12-19).
 //
 // Usage: node scripts/fred-macro.mjs [--dry] [--json]   |   npm run bias:fred
 // Writes: data/bias/inputs.json  +  data/bias/history/<date>.json
@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fredCsv } from './lib/fred.mjs';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const BIAS_DIR = join(__dir, "..", "data", "bias");
@@ -26,10 +27,7 @@ const warns = [];
 
 async function fredSeries(id, days = 520) {
   const cosd = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-  const r = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${cosd}`,
-    { signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const rows = (await r.text()).trim().split(/\r?\n/).slice(1)
+  const rows = (await fredCsv(id, cosd)).trim().split(/\r?\n/).slice(1)
     .map((l) => { const [d, v] = l.split(","); return { d, v: v === "." || v === "" ? null : +v }; })
     .filter((x) => x.v !== null && Number.isFinite(x.v));
   if (!rows.length) throw new Error("no observations");
