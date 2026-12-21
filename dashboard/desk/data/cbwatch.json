@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-20T21:46:22.316Z",
+ "generatedAt": "2026-12-21T05:46:34.843Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 44,
+   "items": 45,
    "kept": 0
   },
   "boj_speech": {
@@ -3364,66 +3364,6 @@
    "hawk": 0,
    "dove": 0,
    "quote": "The UK’s regional growth: unlocking the economy’s. .",
-   "read": "page"
-  },
-  {
-   "id": "6jdqj2",
-   "ccy": "JPY",
-   "date": "2026-06-03",
-   "kind": "speech",
-   "title": "\"Economic Activity and Prices, and Monetary Policy in Japan\" (Speech at the Kisaragi-kai Meeting in Tokyo)",
-   "speaker": "Kazuo Ueda",
-   "role": "Governor",
-   "voter": true,
-   "url": "https://www.boj.or.jp/en/about/press/koen_2026/ko260603a.htm",
-   "src": "boj_speech",
-   "summary": "UEDA Kazuo, Governor",
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 10,
-   "dove": 12,
-   "quote": "The second point involves the question of which risks monetary policy should prioritize when a supply shock increases both downside risks to economic activity and upside risks to prices.",
-   "read": "page"
-  },
-  {
-   "id": "5f8r5j",
-   "ccy": "USD",
-   "date": "2026-06-03",
-   "kind": "testimony",
-   "title": "Supervision and Regulation",
-   "speaker": "Michelle W. Bowman",
-   "role": "Vice Chair for Supervision",
-   "voter": true,
-   "url": "https://www.federalreserve.gov/newsevents/testimony/bowman20260604a.htm",
-   "src": "fed_testimony",
-   "summary": "Testimony Before the Committee on Financial Services, U.S. House of Representatives, Washington, D.C.",
-   "mp": false,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "The banking sector demonstrates strong health through sustained lending growth and robust profitability.",
-   "read": "page"
-  },
-  {
-   "id": "1nb0nyo",
-   "ccy": "USD",
-   "date": "2026-06-03",
-   "kind": "speech",
-   "title": "Opening remarks for moderated conversation at The University of Texas at El Paso",
-   "speaker": "Lorie K. Logan",
-   "role": "Dallas Fed",
-   "voter": true,
-   "url": "https://www.dallasfed.org/news/speeches/logan/2026/lkl260603",
-   "src": "fed_dallas",
-   "summary": "Dallas Fed President Lorie Logan shares her views on the economy and monetary policy outlook.",
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 1,
-   "quote": "The most important reason to bring inflation back to target is simply that the U.S. economy benefits from price stability.",
    "read": "page"
   }
  ],
