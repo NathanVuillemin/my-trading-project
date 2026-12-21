@@ -3,24 +3,27 @@
 // Spec: docs/superpowers/specs/2026-12-21-macro-backtest-design.md
 
 export const CCYS = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
-const DAY = 86400, WEEK = 7 * DAY;
+const DAY = 86400, WEEK = 7 * DAY, CLOSE = 5 * DAY;
 
 // Weekly bar open times, without a last bar whose week has not closed yet.
+// FX weeks open Sunday ~22:00 UTC and close Friday ~22:00 UTC, five days later.
 export function weekGrid(t, nowSec) {
-  return t.length && t.at(-1) + WEEK > nowSec ? t.slice(0, -1) : t.slice();
+  return t.length && t.at(-1) + CLOSE > nowSec ? t.slice(0, -1) : t.slice();
 }
 
-// Value per grid week: last observation usable by that week's close, forward-filled.
-export function alignWeekly(series, grid, lagDays = 0) {
+// Value per grid week: last observation usable by that week's Friday close, forward-filled
+// until it is older than maxAgeDays (then NaN, so a gap drops the currency instead of freezing it).
+// The cutoff is the Friday close, not the next week's open: some yield bars are stamped a minute
+// before the FX week opens and would otherwise leak into the previous week.
+export function alignWeekly(series, grid, lagDays = 0, maxAgeDays = Infinity) {
   const out = new Array(grid.length).fill(NaN);
   if (!series || !series.t?.length) return out;
-  const lag = lagDays * DAY;
-  let j = -1;
+  const lag = lagDays * DAY, maxAge = maxAgeDays * DAY;
+  let j = -1, k = -1;
   for (let i = 0; i < grid.length; i++) {
-    const close = grid[i] + WEEK - 1;
-    while (j + 1 < series.t.length && series.t[j + 1] + lag <= close) j++;
-    if (j >= 0 && Number.isFinite(series.c[j])) out[i] = series.c[j];
-    else if (j >= 0) out[i] = i ? out[i - 1] : NaN;
+    const close = grid[i] + CLOSE;
+    while (j + 1 < series.t.length && series.t[j + 1] + lag <= close) { j++; if (Number.isFinite(series.c[j])) k = j; }
+    if (k >= 0 && close - (series.t[k] + lag) <= maxAge) out[i] = series.c[k];
   }
   return out;
 }
@@ -41,18 +44,26 @@ export function pairSymbol(long, short) {
   return base === long ? { symbol: long + short, side: 1 } : { symbol: short + long, side: -1 };
 }
 
+// Release delays, counted from the bar date. Monthly bars are dated the 1st of the month (month end
+// + 45 days = 75); quarterly bars the 1st of the quarter's last month (quarter end + 75 days = 105).
+// Policy-rate bars are dated the 1st of the meeting month, so wait for month end (35 days).
 const QUARTERLY = { cpi: ['AUD', 'NZD'], unemp: ['NZD'], gdp: CCYS };
-const LAG = { y2: 0, y1: 0, policy: 0, cpi: 45, unemp: 45, gdp: 75 };
+const LAG = { y2: 0, y1: 0, policy: 35, cpi: 75, unemp: 75, gdp: 105 };
+// Oldest a value may be (days after it became usable) before it counts as missing.
+const MAX_AGE = { y2: 14, y1: 14, policy: Infinity, cpi: 75, unemp: 75, gdp: 140 };
 
 // Align every raw series on the FX grid with its publication lag.
 export function prepareData(raw, cot, nowSec) {
   const grid = weekGrid(raw.fx.EURUSD.t, nowSec);
-  const legs = Object.fromEntries(Object.entries(raw.fx).map(([k, s]) => [k, alignWeekly(s, grid)]));
-  const d = { grid, fx: usdValue(legs), vix: alignWeekly(raw.vix, grid), cot: {} };
+  const legs = Object.fromEntries(Object.entries(raw.fx).map(([k, s]) => [k, alignWeekly(s, grid, 0, 14)]));
+  const d = { grid, fx: usdValue(legs), vix: alignWeekly(raw.vix, grid, 0, 14), cot: {} };
   if (cot?.ccy) for (const c of CCYS) d.cot[c] = cotIndex(cot.ccy[c], grid);
   for (const k of Object.keys(LAG)) {
     d[k] = {};
-    for (const c of CCYS) d[k][c] = alignWeekly(raw[k]?.[c], grid, QUARTERLY[k]?.includes(c) ? 75 : LAG[k]);
+    for (const c of CCYS) {
+      const q = QUARTERLY[k]?.includes(c);
+      d[k][c] = alignWeekly(raw[k]?.[c], grid, q ? 105 : LAG[k], q ? 140 : MAX_AGE[k]);
+    }
   }
   return d;
 }
@@ -138,7 +149,7 @@ export function cotIndex(rows, grid, lookbackWeeks = 156) {
     const lo = Math.min(...win), hi = Math.max(...win);
     c.push(hi > lo ? ((r[1] - lo) / (hi - lo)) * 100 : 50);
   });
-  return alignWeekly({ t, c }, grid, 3);
+  return alignWeekly({ t, c }, grid, 3, 21);
 }
 
 // Crowded long side (top half, index >= thr) loses 0.5; crowded short side (bottom half, index <= 100-thr) gains 0.5.
@@ -229,7 +240,11 @@ export function runBacktest(d, params, sc = scores(d, params)) {
   for (let w = w0; w < w1; w++) {
     let cost = 0;
     const want = wanted(sc, w, N);
-    if (!want) res.flatWeeks++;
+    if (!want) {
+      // Cannot rank: go flat in every book (spec: fewer than 4 currencies means no exposure that week).
+      res.flatWeeks++;
+      for (const book of books) { for (const pos of book) { cost += pos.wt * costBp(pos.sym) / 1e4 * cmult; close(pos, w); } book.length = 0; }
+    }
     const tryOpen = (book, L, S) => {
       if (f.alreadyGone?.on && w >= 4) {
         const r4 = ratio(d, L, S, w) / ratio(d, L, S, w - 4) - 1;
@@ -275,6 +290,7 @@ export function runBacktest(d, params, sc = scores(d, params)) {
       r += contrib;
       res.perPair[q.sym] = (res.perPair[q.sym] ?? 0) + contrib;
     }
+    cost *= gross ? scale : 1; // costs follow the exposure actually taken (leverage cap, regime)
     r -= cost;
     res.costs += cost; res.cost.push(cost);
     eq *= 1 + r;

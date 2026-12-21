@@ -60,11 +60,11 @@ test('prepareData aligns every series on the FX grid with lags', () => {
   assert.equal(d.grid.length, 12);
   assert.equal(d.fx.EUR[5], 1.1);
   assert.equal(d.y2.JPY[0], 2);
-  // CPI dated at grid[0] with 45-day lag: NaN in week 0, value by week 7
+  // CPI bar dated grid[0] (month start): 75-day delay from the bar date, NaN in week 0, value by week 10
   assert.ok(Number.isNaN(d.cpi.GBP[0]));
-  assert.equal(d.cpi.GBP[7], 3);
-  // AUD CPI is quarterly: 75-day lag, still NaN in week 7
-  assert.ok(Number.isNaN(d.cpi.AUD[7]));
+  assert.equal(d.cpi.GBP[10], 3);
+  // AUD CPI is quarterly: 105-day delay, still NaN in week 10
+  assert.ok(Number.isNaN(d.cpi.AUD[10]));
 });
 
 // ---------- Task 3: indicators and ranking
@@ -289,4 +289,57 @@ test('todayRanking lists the pairs the rules hold now', () => {
   const t = todayRanking(book(20), P({ pairs: 2 }));
   assert.equal(t.ranking[0], 'EUR');
   assert.deepEqual(t.pairs.map((x) => x.symbol), ['EURUSD', 'GBPJPY']);
+});
+
+// ---------- final review fixes
+test('FIX1: a bar stamped a minute before the next FX week is not used this week', () => {
+  const sun = ts('2026-12-13') - 2 * 3600 + 60; // Sunday 22:01 UTC
+  const grid = [sun, sun + 7 * D];
+  const y = { t: [sun - 60, sun + 7 * D - 60], c: [1.861, 1.877] };
+  assert.deepEqual(alignWeekly(y, grid), [1.861, 1.877]);
+});
+
+test('FIX2: a policy decision dated the 1st of its month is not usable that month', () => {
+  const grid = mondays(10, '2026-02-23');
+  const raw = { fx: { EURUSD: { t: grid, c: grid.map(() => 1) } }, policy: { USD: { t: [ts('2026-03-01')], c: [4.25] } } };
+  for (const p of ['GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'USDJPY']) raw.fx[p] = raw.fx.EURUSD;
+  const d = prepareData(raw, null, grid.at(-1) + 30 * D);
+  // weeks starting Feb 23, Mar 2, 9, 16, 23: decision not known yet
+  for (let w = 0; w < 5; w++) assert.ok(Number.isNaN(d.policy.USD[w]), 'week ' + w);
+});
+
+test('FIX3: monthly prints count the release delay from month end', () => {
+  const grid = mondays(14);
+  const flat = (v) => ({ t: [grid[0]], c: [v] });
+  const raw = { fx: { EURUSD: { t: grid, c: grid.map(() => 1) } }, cpi: { GBP: { t: [ts('2020-01-01')], c: [3] } } };
+  for (const p of ['GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'USDJPY']) raw.fx[p] = flat(1);
+  const d = prepareData(raw, null, grid.at(-1) + 30 * D);
+  // January print: month ends Jan 31, +45 days = Mar 16
+  grid.forEach((g, i) => { if (g + 5 * D < ts('2020-03-16')) assert.ok(Number.isNaN(d.cpi.GBP[i]), 'week ' + i); });
+});
+
+test('FIX4: an unrankable week is flat for multi-week and flip holds too', () => {
+  for (const hold of [{ mode: 'fixed', weeks: 4, minWeeks: 4 }, { mode: 'flip', weeks: 1, minWeeks: 4 }]) {
+    const d = book(30);
+    d.fx.EUR = d.fx.EUR.map((_, i) => 1.01 ** i);
+    for (const c of ['GBP', 'AUD', 'NZD', 'CAD', 'CHF']) for (let w = 10; w < 18; w++) d.y2[c][w] = NaN;
+    const r = runBacktest(d, P({ hold }));
+    for (let w = 10; w < 18; w++) assert.equal(r.ret[w], 0, `${hold.mode} week ${w}`);
+  }
+});
+
+test('FIX5: a market series with a long gap goes missing instead of frozen', () => {
+  const grid = mondays(10);
+  const s = { t: [grid[0], grid[1]], c: [4, 4] };
+  const out = alignWeekly(s, grid, 0, 14);
+  assert.equal(out[1], 4);
+  assert.ok(Number.isNaN(out[5]));
+});
+
+test('FIX6: regime flat mode pays no costs while flat', () => {
+  const d = book(80);
+  d.vix = [...fill(70, 15), ...fill(10, 60)];
+  for (let w = 70; w < 80; w++) if (w % 2) { d.y2.EUR[w] = 0; d.y2.USD[w] = 8; } // ranking flips each week: trades
+  const r = runBacktest(d, P({ costs: { on: true, mult: 1 }, filters: { regime: { on: true, mode: 'flat' } }, hold: { mode: 'fixed', weeks: 1, minWeeks: 4 } }));
+  for (let w = 70; w < 79; w++) assert.equal(r.ret[w], 0, 'week ' + w);
 });
