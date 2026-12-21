@@ -2,7 +2,7 @@
 // desk-pricing.mjs --build reads. Values are real responses from 2026-12-21.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { utcDay, sessionDay, quoteDay, fromScanner, fromQuotes } from '../pricing-scan.mjs';
+import { utcDay, sessionDay, quoteDay, fromScanner, fromQuotes, mergeNewer } from '../pricing-scan.mjs';
 
 test('utcDay: unix seconds to the UTC calendar date', () => {
   assert.equal(utcDay(1797824256), '2026-12-21');
@@ -46,4 +46,11 @@ test('fromQuotes: websocket quote fields; no price or no date = miss', () => {
     'ICEEUR:BOJH2027': { close: 98.3625, date: '2026-12-18', via: 'quote' },
     'TVC:NZ01Y': { close: 3.755, date: '2026-12-21', via: 'quote' },
   });
+});
+
+test('mergeNewer: the later trade wins, so a stale snapshot from one quote server never replaces a fresh one', () => {
+  const fresh = { lp: 3.755, lp_time: 1797810129, open_time: 1797811200 }, stale = { lp: 3.75, lp_time: 1797563770, open_time: 1797552000 };
+  assert.deepEqual(mergeNewer({ 'TVC:NZ01Y': stale }, { 'TVC:NZ01Y': fresh }), { 'TVC:NZ01Y': fresh });
+  assert.deepEqual(mergeNewer({ 'TVC:NZ01Y': fresh }, { 'TVC:NZ01Y': stale }), { 'TVC:NZ01Y': fresh });
+  assert.deepEqual(mergeNewer({ A: { lp: 1, open_time: 5 } }, {}), { A: { lp: 1, open_time: 5 } });
 });

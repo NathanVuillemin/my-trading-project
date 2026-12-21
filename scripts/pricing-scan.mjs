@@ -57,6 +57,13 @@ export function fromQuotes(got) {
   return out;
 }
 
+// Two quote fetches of the same symbols, merged: per symbol the quote with the later trade (or session) wins.
+// The public quote servers now and then answer with the previous session's snapshot.
+export function mergeNewer(a = {}, b = {}) {
+  const t = (v) => v?.lp_time ?? v?.open_time ?? -Infinity;
+  return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((s) => [s, t(b[s]) > t(a[s]) ? b[s] : a[s]]));
+}
+
 async function fetchScanner(symbols) {
   const res = await fetch(SCAN_URL, {
     method: 'POST',
@@ -108,7 +115,8 @@ async function main() {
   const { date, batch, ohlcv } = JSON.parse(execFileSync('node', [join(ROOT, 'scripts', 'desk-pricing.mjs'), '--symbols'], { cwd: ROOT, encoding: 'utf8' }));
   const quotes = fromScanner(await fetchScanner(batch));
   const rest = [...batch, ...ohlcv].filter((s) => !quotes[s]);
-  Object.assign(quotes, fromQuotes(await fetchQuotes(rest)));
+  const [q1, q2] = await Promise.all([fetchQuotes(rest), fetchQuotes(rest)]);
+  Object.assign(quotes, fromQuotes(mergeNewer(q1, q2)));
   const all = [...batch, ...ohlcv], misses = all.filter((s) => !quotes[s]);
   console.log(`quotes: ${Object.keys(quotes).length} of ${all.length} (scanner ${Object.values(quotes).filter((q) => q.via === 'scanner').length}); misses: ${misses.join(' ') || 'none'}`);
   if (Object.keys(quotes).length < MIN_QUOTES) throw new Error(`only ${Object.keys(quotes).length} quotes; nothing written`);
