@@ -1,0 +1,76 @@
+// Checks the desk's backtest trades against price: for each trade in dashboard/desk/data/backtests.json, did price
+// reach 1R / 2R / 3R before the original stop? Daily bars from TradingView's public chart websocket (no login,
+// the same keyless source as scripts/pricing-scan.mjs), OANDA feed unless a trade names its own `symbol`.
+// Writes each trade's `check` (scoring rules in scripts/lib/backtest-math.mjs). Does not commit.
+//
+//   node scripts/backtest-check.mjs          # check new trades and those with a target still open
+//   node scripts/backtest-check.mjs --all    # re-check every trade
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scoreBacktest } from './lib/backtest-math.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const FILE = join(ROOT, 'dashboard', 'desk', 'data', 'backtests.json');
+const WS_URL = 'wss://data.tradingview.com/socket.io/websocket?from=chart';
+
+// A daily FX session opens the evening before (17:00 New York); a bar opening at 12:00 UTC or later is the next day.
+const sessionDay = (sec) => new Date((sec + (new Date(sec * 1000).getUTCHours() >= 12 ? 86400 : 0)) * 1000).toISOString().slice(0, 10);
+export const symbolOf = (t) => t.symbol || `OANDA:${t.instrument}`;
+
+// Up to `count` daily bars for one symbol, oldest first, as [{ t, o, h, l, c }].
+export function fetchDailyBars(symbol, count = 5000, ms = 30000) {
+  return new Promise((done, fail) => {
+    const ws = new WebSocket(WS_URL, { headers: { Origin: 'https://www.tradingview.com' } });
+    const frame = (m) => `~m~${m.length}~m~${m}`;
+    const send = (m, p) => ws.send(frame(JSON.stringify({ m, p })));
+    const cs = `cs_${Math.random().toString(36).slice(2, 12)}`;
+    let bars = [];
+    const end = (err) => { clearTimeout(timer); try { ws.close(); } catch { /* closed */ } err ? fail(err) : done(bars); };
+    const timer = setTimeout(() => end(bars.length ? null : new Error(`${symbol}: no bars in ${ms / 1000}s`)), ms);
+    ws.onerror = () => end(new Error(`${symbol}: websocket error`));
+    ws.onmessage = (ev) => {
+      for (const part of String(ev.data).split(/~m~\d+~m~/).filter(Boolean)) {
+        if (part.startsWith('~h~')) { ws.send(frame(part)); continue; }
+        let j; try { j = JSON.parse(part); } catch { continue; }
+        if (j.session_id) {
+          send('set_auth_token', ['unauthorized_user_token']);
+          send('chart_create_session', [cs, '']);
+          send('resolve_symbol', [cs, 'sym_1', `=${JSON.stringify({ symbol, adjustment: 'splits' })}`]);
+          send('create_series', [cs, 's1', 's1', 'sym_1', '1D', count, '']);
+        } else if (j.m === 'timescale_update') {
+          const s = j.p?.[1]?.s1?.s || [];
+          bars = s.map(({ v: [time, o, h, l, c] }) => ({ t: sessionDay(time), o, h, l, c }));
+        } else if (j.m === 'series_completed') end();
+        else if (j.m === 'symbol_error' || j.m === 'series_error' || j.m === 'critical_error') end(new Error(`${symbol}: ${j.m} ${JSON.stringify(j.p?.slice(1))}`));
+      }
+    };
+  });
+}
+
+const needsCheck = (t) => !t.check || Object.values(t.check.targets || {}).some((x) => x.result === 'open');
+
+async function main() {
+  const all = process.argv.includes('--all');
+  const data = JSON.parse(readFileSync(FILE, 'utf8'));
+  const todo = data.trades.filter((t) => all || needsCheck(t));
+  const today = new Date().toISOString().slice(0, 10);
+  for (const symbol of [...new Set(todo.map(symbolOf))]) {
+    const bars = await fetchDailyBars(symbol);
+    console.log(`${symbol}: ${bars.length} daily bars, ${bars[0]?.t} to ${bars.at(-1)?.t}`);
+    for (const t of todo.filter((x) => symbolOf(x) === symbol)) {
+      if (bars[0] && t.date < bars[0].t) { console.log(`  ${t.id} ${t.date}: before the first bar, not checked`); continue; }
+      const s = scoreBacktest(t, bars);
+      if (!s) { console.log(`  ${t.id} ${t.date}: no bars from that date or no R, not checked`); continue; }
+      t.check = { ...s, asOf: today, source: `${symbol} 1D` };
+      const r = [1, 2, 3].map((k) => `${k}R ${s.targets[k].result}`).join(', ');
+      console.log(`  ${t.id} ${t.date} ${t.direction} ${t.entry}/${t.stop}: ${r}; best ${s.mfeR}R${s.entryTouched === false ? '; ENTRY NOT IN THAT DAY\'S RANGE' : ''}`);
+    }
+  }
+  writeFileSync(FILE, JSON.stringify(data, null, 2) + '\n');
+  console.log(`Checked ${todo.length} of ${data.trades.length} trades.`);
+}
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) main().catch((e) => { console.error(e.message); process.exit(1); });
