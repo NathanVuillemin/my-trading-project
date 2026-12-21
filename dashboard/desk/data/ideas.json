@@ -298,6 +298,131 @@
           }
         ]
       }
+    },
+    {
+      "id": "i-mxxcfpjw",
+      "date": "2026-12-21",
+      "title": "Hawkish Fed: tight labour and sticky core keep USD bid",
+      "source": "Podcast",
+      "status": "open",
+      "text": "From The Macro Trading Floor, 18 Dec ('It's A Bear Market', Kevin Muir). The market reads weak payrolls as dovish, but with population growth near zero the break-even is only 10-20k jobs a month: Nov NFP was -6k and unemployment still fell to 4.0%. Core inflation is hooking up (core PCE 3.3% Oct, core CPI 2.9% Nov) and Muir thinks the Fed under Warsh is more serious about its target than priced. If the Fed stays hawkish into early 2027, USD stays bid against low-yielders. Cleanest in EUR/USD; USD/JPY is capped by Japan's intervention zone (160.7 and 164). The flip side (Muir's own view): once the AI credit accident happens the Fed cuts far more than priced, so watch for the turn.",
+      "research": {
+        "researchedAt": "2026-12-21",
+        "thesis": "The Fed stays more hawkish than priced into early 2027, because unemployment, not payrolls, is the labour signal and core inflation is rising. That keeps USD bid against low-yielders until the AI credit accident forces the turn.",
+        "instruments": [
+          "EUR/USD (cleanest)",
+          "DXY",
+          "USD/JPY (capped by intervention 160.7-164)",
+          "2Y UST / SOFR futures (rates leg)"
+        ],
+        "horizon": "weeks",
+        "claims": [
+          {
+            "claim": "Low payrolls are not weak labour: population growth near zero puts the break-even at 10-20k a month.",
+            "verdict": "holds",
+            "evidence": "Nov NFP -6k (forecast +90k) while unemployment fell 4.1 to 4.0%. Alf cites net migration negative for the first time in 72 years (not checked).",
+            "source": "BLS via TradingView calendar, 4 Dec; Macro Trading Floor 18 Dec"
+          },
+          {
+            "claim": "Core inflation is hooking up.",
+            "verdict": "holds",
+            "evidence": "Core PCE 3.3% y/y in Oct (from 3.1); core CPI 2.9% in Nov (from 2.6), m/m 0.2. Nov core PCE out 23 Dec, forecast 0.2% m/m.",
+            "source": "BEA/BLS via TradingView calendar"
+          },
+          {
+            "claim": "The Fed is hiking, not easing.",
+            "verdict": "holds",
+            "evidence": "FOMC 9 Dec: +25 bp to 3.75-4.25%. 2Y at 4.84% (18 Dec), about 60 bp above the upper bound, so more tightening is priced.",
+            "source": "Federal Reserve via TradingView calendar; TVC:US02Y"
+          },
+          {
+            "claim": "The Fed under Warsh is more serious about 2% than the market believes.",
+            "verdict": "unclear",
+            "evidence": "Kevin Muir's view (69 months above target, unemployment below the natural rate). An opinion, not a fact; the 2Y already prices more hikes.",
+            "source": "Macro Trading Floor 18 Dec"
+          },
+          {
+            "claim": "The USD is already moving with it.",
+            "verdict": "holds",
+            "evidence": "DXY 102.0 at the Q4 open to 106.1 (high 106.65); EUR/USD 1.1242 to 1.0711, -4.7% in Q4, testing 1.0663 equal lows.",
+            "source": "TradingView daily data to 18 Dec"
+          },
+          {
+            "claim": "USD/JPY can carry the idea too.",
+            "verdict": "breaks",
+            "evidence": "Japan bought yen on 30 Apr from 160.72 and jointly with the US Treasury on 31 Jul from about 164 (record 15.4tn yen). At 161.7 USD/JPY sits inside the intervention zone.",
+            "source": "Japan MoF quarterly intervention data; Reuters via Tribune 3 Aug"
+          }
+        ],
+        "priced": "A lot is priced: 2Y 4.84% vs a 4.25% upper bound, DXY +4% in Q4, EUR/USD at the year low. The gap is the market's dovish read of weak payrolls; that only pays if unemployment stays low and core keeps rising. Muir himself says the bigger mispricing is the other way, in 2027 cuts.",
+        "confirm": [
+          "Nov core PCE (23 Dec) at or above 0.3% m/m",
+          "Dec unemployment (8 Jan) at or below 4.0% even with low payrolls",
+          "EUR/USD closes below 1.0663 (equal lows) and holds",
+          "Dec core CPI (13 Jan) above 2.9% y/y"
+        ],
+        "kill": [
+          "EUR/USD back above 1.0898 (9 Dec FOMC-day high): the hawkish read is fading",
+          "Unemployment rises to 4.2% or more: labour really is weakening",
+          "CCC spreads break above 14.17% with equities falling: the credit accident Muir expects arrives and the Fed turns",
+          "Any Fed signal that the December hike was the last"
+        ],
+        "routineFit": "Core of the routine: USD labour, inflation and central-bank leg. Also changes how to read US labour on the scorecard: unemployment rate over payrolls while population growth is near zero.",
+        "watch": [
+          {
+            "what": "Core PCE (Nov)",
+            "when": "2026-12-23"
+          },
+          {
+            "what": "JOLTS (Nov)",
+            "when": "2027-01-05"
+          },
+          {
+            "what": "NFP and unemployment (Dec)",
+            "when": "2027-01-08"
+          },
+          {
+            "what": "CPI (Dec)",
+            "when": "2027-01-13"
+          },
+          {
+            "what": "Next FOMC decision",
+            "when": "late Jan 2027"
+          },
+          {
+            "what": "CCC spreads (FRED:BAMLH0A3HYC), 14.17% = new high",
+            "when": "ongoing"
+          }
+        ],
+        "suggest": "keep",
+        "why": "Every checkable claim holds and the data are moving the way the idea needs. But much is priced, so trade it only on the confirms, in EUR/USD rather than USD/JPY. Kill it on the turn in labour or credit.",
+        "sources": [
+          {
+            "title": "The Macro Trading Floor: It's A Bear Market (ft. Kevin Muir), 18 Dec 2026",
+            "url": "https://podcasts.apple.com/us/podcast/x/id1618502265?i=1000808238283"
+          },
+          {
+            "title": "TradingView economic calendar and daily data (FX:EURUSD, FX:USDJPY, TVC:DXY, TVC:US02Y)",
+            "url": "https://www.tradingview.com/economic-calendar/"
+          },
+          {
+            "title": "Japan MoF: foreign exchange intervention operations 2026 Q2",
+            "url": "https://www.mof.go.jp/english/policy/international_policy/reference/feio/quarter/2026_2Qe.html"
+          },
+          {
+            "title": "Japan MoF: foreign exchange intervention operations 2026 Q3",
+            "url": "https://www.mof.go.jp/english/policy/international_policy/reference/feio/quarter/2026_3Qe.html"
+          },
+          {
+            "title": "Japan, US confirm joint yen-buying intervention (3 Aug 2026)",
+            "url": "https://tribune.com.pk/story/2621796/japan-us-confirm-joint-yen-buying-intervention-signal-more-action"
+          },
+          {
+            "title": "Japan spends record 15.4tn yen on FX intervention",
+            "url": "https://www.nationthailand.com/news/world/40070439"
+          }
+        ]
+      }
     }
   ]
 }
