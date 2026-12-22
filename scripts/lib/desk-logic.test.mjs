@@ -667,3 +667,16 @@ describe('todayLine', () => {
       '12 pairs on watch, nothing released since Monday, no kill switches near.');
   });
 });
+
+describe('desk.js and desk-logic.js fit together', () => {
+  // desk.js reads the logic as globals, so a helper left out of the DeskLogic export only fails in the browser, and only
+  // on the branch that calls it (the scorecard broke on the first trade planned for the shown week).
+  test('desk.js calls no helper that desk-logic.js keeps private', () => {
+    const src = (n) => readFileSync(new URL(`../../dashboard/desk/assets/${n}`, import.meta.url), 'utf8');
+    const logic = src('desk-logic.js'), desk = src('desk.js');
+    const names = [...logic.matchAll(/^ {2}(?:const|let|function) (\w+)/gm)].map((m) => m[1]).filter((n) => n !== 'DeskLogic');
+    assert.ok(names.length > 50);
+    const leaked = names.filter((n) => !(n in L) && new RegExp(`(?<![\\w.$])${n}\\(`).test(desk) && !new RegExp(`(?:const|let|function) ${n}\\b`).test(desk));
+    assert.deepEqual(leaked, []);
+  });
+});

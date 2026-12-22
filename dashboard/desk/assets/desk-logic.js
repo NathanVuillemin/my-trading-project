@@ -533,7 +533,7 @@
     convNum, entryScore, ccyBias, ccyScore, isMajorPair, econOf, econText, summaryLine, biasEntryText, biasFormStart, biasFormDraft, biasFormSnap, biasFormEntry,
     pairOf, pairSuggestions, pairDrift, legOf, shorterTimeframe, confirmEntry, upsertBias,
     linkStatus, newestDate, weekStrip, lastSession, overnight, biasRows, pairsToLook, cotLine, stressRead, pricedRows,
-    addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, weekIfThens, scorecardWeek, usedBy, econLine, viewBeforeWeek, ksCurrency,
+    addDays, tradeStatus, weekMonday, inWeek, pastWeek, distToEntry, tradeLabel, weekIfThens, scorecardWeek, usedBy, econLine, viewBeforeWeek, ksCurrency,
     businessDaysBetween, pricingStale, pricingRail, pricingPairDiff, pathAt, dotsGap,
     todayHeadline, todayLine,
     actionAllowed, TRADE_SETUPS, TRADE_TAGS, tradeGroup, fillPatch, closePatch, addNote, setupValue,
