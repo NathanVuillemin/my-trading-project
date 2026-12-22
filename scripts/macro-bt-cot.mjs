@@ -1,4 +1,4 @@
-// COT history for the Macro Backtest Lab (CFTC public data, Traders in Financial Futures).
+// COT history for the Backtesting Lab (CFTC public data, Traders in Financial Futures).
 // Writes artifacts/backtest-lab/cot-history.json:
 //   { generatedAt, source, ccy: { EUR: [[date, levFundsNet, assetMgrNet, openInterest], ...], ..., USD: [...] } }
 // USD is derived as the desk does (scripts/desk-positioning.mjs): the dollar side of the seven CME

@@ -1,5 +1,5 @@
-// Macro Backtest Lab engine. Pure functions: no DOM, no fetch.
-// Runs in Node (tests) and is inlined into artifacts/macro-backtest/index.html.
+// Backtesting Lab macro engine. Pure functions: no DOM, no fetch.
+// Runs in Node (tests) and is inlined into artifacts/backtest-lab/index.html.
 // Spec: docs/superpowers/specs/2026-12-21-macro-backtest-design.md
 
 export const CCYS = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY'];
@@ -374,4 +374,144 @@ export function todayRanking(d, params) {
   const sc = scores(d, params), w = d.grid.length - 1;
   const want = wanted(sc, w, params.pairs ?? 3);
   return { asOf: d.grid[w], ranking: want ? want.rk : [], pairs: want ? want.pairs.map(([L, S]) => ({ long: L, short: S, ...pairSymbol(L, S) })) : [] };
+}
+
+// ---------- pricing vs guidance: market pricing (1y yield) against the Fed's own path (dot plot)
+// Only the Fed publishes a rate path for every meeting cycle (SEP dot plot, archived by ALFRED since Dec 2015),
+// so the gap exists for USD only. Gap = what the market prices over the next 12 months minus what the Fed's median
+// dots say, both as a change from today's rate, in basis points. Positive: market more hawkish than the Fed.
+
+// ALFRED observations of FEDTARMD (median dot per year-end, one vintage per SEP) -> [{ date, medians: { year: rate } }].
+export function sepsFromAlfred(obs) {
+  const dates = [...new Set(obs.filter((o) => o.value !== '.').map((o) => o.realtime_start))].sort();
+  return dates.map((date) => {
+    const medians = {};
+    for (const o of obs) if (o.value !== '.' && o.realtime_start <= date && date <= o.realtime_end) medians[+o.date.slice(0, 4)] = +o.value;
+    return { date, medians };
+  });
+}
+
+// Average policy rate the Fed's path implies over the next 12 months: today's rate, then straight lines to each
+// year-end median, flat after the last one.
+export function cbAvg12m(medians, rateNow, tSec) {
+  const pts = [[tSec, rateNow], ...Object.entries(medians).map(([y, v]) => [Date.UTC(+y, 11, 31) / 1000, v]).filter(([t]) => t > tSec).sort((a, b) => a[0] - b[0])];
+  const end = tSec + 365 * DAY;
+  const at = (t) => {
+    for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [t0, v0] = pts[i - 1], [t1, v1] = pts[i]; return v0 + ((t - t0) / (t1 - t0)) * (v1 - v0); }
+    return pts.at(-1)[1];
+  };
+  const xs = [tSec, ...pts.slice(1).map((p) => p[0]).filter((t) => t < end), end];
+  let area = 0;
+  for (let i = 1; i < xs.length; i++) area += ((at(xs[i - 1]) + at(xs[i])) / 2) * (xs[i] - xs[i - 1]);
+  return area / (end - tSec);
+}
+
+// Weekly series in bp: market (1y yield − today's rate), fed (Fed path average − today's rate), gap (market − fed).
+// Today's rate = midpoint of the target range (TradingView's US rate is the upper bound). The newest dot plot
+// published by the week's Friday close is used.
+export function fedGap(d, seps) {
+  const n = d.grid.length, out = { market: new Array(n).fill(NaN), fed: new Array(n).fill(NaN), gap: new Array(n).fill(NaN) };
+  const list = (seps || []).map((s) => ({ t: Date.parse(s.date + 'T18:00:00Z') / 1000, medians: s.medians })).sort((a, b) => a.t - b.t);
+  let k = -1;
+  for (let w = 0; w < n; w++) {
+    const close = d.grid[w] + CLOSE;
+    while (k + 1 < list.length && list[k + 1].t <= close) k++;
+    const y = d.y1.USD[w], up = d.policy.USD[w];
+    if (k < 0 || !Number.isFinite(y) || !Number.isFinite(up)) continue;
+    const mid = up >= 0.25 ? up - 0.125 : 0.125;
+    out.market[w] = (y - mid) * 100;
+    out.fed[w] = (cbAvg12m(list[k].medians, mid, close) - mid) * 100;
+    out.gap[w] = out.market[w] - out.fed[w];
+  }
+  return out;
+}
+
+export const GAP_DEFAULTS = { thr: 50, sides: 'both', partner: 'rank', minWeeks: 4, sizing: 'vol', targetVol: 0.1, levCap: 3, costs: { on: true, mult: 1 }, start: '2016-01-01', end: null,
+  indicators: { econVsPriced: { on: true, weight: 1, lookback: null } } };
+
+// Legs of a USD position against its partner: [{ L, S, wt }] (long L, short S), weights summing to 1.
+function gapLegs(dir, partner) {
+  const others = partner === 'basket' ? CCYS.filter((c) => c !== 'USD') : [partner];
+  return others.map((c) => (dir < 0 ? { L: c, S: 'USD', wt: 1 / others.length } : { L: 'USD', S: c, wt: 1 / others.length }));
+}
+const legsRet = (d, legs, w, withCarry) => legs.reduce((a, g) => { const r = pairRet(d, g.L, g.S, w); return a + g.wt * ((Number.isFinite(r) ? r : 0) + (withCarry ? carry(d, g.L, g.S, w) : 0)); }, 0);
+const legsCost = (legs) => legs.reduce((a, g) => a + g.wt * costBp(pairSymbol(g.L, g.S).symbol), 0) / 1e4;
+function legsVol(d, legs, w, win = 26) {
+  const rs = [];
+  for (let k = Math.max(0, w - win); k < w; k++) rs.push(legsRet(d, legs, k, false));
+  if (rs.length < 10) return 0.015;
+  const m = rs.reduce((a, b) => a + b, 0) / rs.length;
+  return Math.max(Math.sqrt(rs.reduce((a, b) => a + (b - m) ** 2, 0) / (rs.length - 1)), 1e-6);
+}
+const gapSignal = (g, p) => (!Number.isFinite(g) ? 0 : g >= p.thr && p.sides !== 'long' ? -1 : g <= -p.thr && p.sides !== 'short' ? 1 : 0);
+
+// Partner for a USD position opened at week w: fixed currency, the other seven as a basket, or the ranking
+// (short USD: the strongest other currency; long USD: the weakest).
+function gapPartner(p, sc, w, dir) {
+  if (p.partner !== 'rank') return p.partner;
+  const rk = rankRow(Object.fromEntries(CCYS.filter((c) => c !== 'USD').map((c) => [c, sc[c][w]])));
+  return rk.length ? (dir < 0 ? rk[0] : rk.at(-1)) : null;
+}
+
+// One USD position at a time: open when the gap passes the threshold, hold at least minWeeks, close when the signal
+// is gone (or turns, then open the other way). Same weekly accounting as runBacktest (signal at the close of week w,
+// return from w to w+1, carry from the 1y yields, costs on open and close).
+export function runGapBacktest(d, gap, params, sc) {
+  const p = { ...GAP_DEFAULTS, ...params };
+  if (p.partner === 'rank' && !sc) sc = scores(d, p);
+  const n = d.grid.length, tw = (p.targetVol ?? 0.1) / Math.sqrt(52), cm = p.costs?.on ? (p.costs.mult ?? 1) : 0;
+  let w0 = d.grid.findIndex((g) => g + 7 * DAY > isoToSec(p.start || '2016-01-01'));
+  if (w0 < 0) w0 = n;
+  let w1 = n - 1;
+  if (p.end) while (w1 > w0 && d.grid[w1] > isoToSec(p.end)) w1--;
+  const res = { weeks: [], ret: [], equity: [], cost: [], trades: [], gapAt: [], inMarket: 0, costs: 0 };
+  let eq = 1, pos = null;
+  const close = (w) => { res.trades.push({ dir: pos.dir, partner: pos.partner, open: d.grid[pos.open], close: d.grid[w], gapAtOpen: pos.gap, ret: pos.acc - 1 }); const c = pos.wt * legsCost(pos.legs) * cm; pos = null; return c; };
+  for (let w = w0; w < w1; w++) {
+    let cost = 0;
+    const sig = gapSignal(gap[w], p);
+    if (pos && w - pos.open >= (p.minWeeks ?? 1) && sig !== pos.dir) cost += close(w);
+    if (!pos && sig) {
+      const partner = gapPartner(p, sc, w, sig);
+      if (partner) {
+        const legs = gapLegs(sig, partner), wt = p.sizing === 'vol' ? Math.min(p.levCap ?? 3, tw / legsVol(d, legs, w)) : 1;
+        pos = { dir: sig, partner, legs, wt, open: w, acc: 1, gap: gap[w] };
+        cost += wt * legsCost(legs) * cm;
+      }
+    }
+    let r = 0;
+    if (pos) { const x = legsRet(d, pos.legs, w, true); pos.acc *= 1 + x; r = pos.wt * x; res.inMarket++; }
+    r -= cost;
+    res.costs += cost; res.cost.push(cost);
+    eq *= 1 + r;
+    res.weeks.push(d.grid[w + 1]); res.ret.push(r); res.equity.push(eq); res.gapAt.push(gap[w]);
+  }
+  if (pos) close(w1);
+  return res;
+}
+
+export const GAP_THRESHOLDS = [25, 50, 75, 100, 125, 150];
+
+// The same rules at each threshold (bp), for "from what gap does it start to pay?".
+export function gapSweep(d, gap, params, thrs = GAP_THRESHOLDS, sc) {
+  const p = { ...GAP_DEFAULTS, ...params };
+  if (p.partner === 'rank' && !sc) sc = scores(d, p);
+  return thrs.map((thr) => { const r = runGapBacktest(d, gap, { ...p, thr }, sc); return { thr, inMarket: r.inMarket, result: r, stats: stats(r, p.start || '2016-01-01', '2100-01-01') }; });
+}
+
+// Average move of the position h weeks after each week the signal is on (no costs, no carry; weeks overlap).
+export function gapForward(d, gap, params, horizons = HOLDS, sc) {
+  const p = { ...GAP_DEFAULTS, ...params };
+  if (p.partner === 'rank' && !sc) sc = scores(d, p);
+  const n = d.grid.length, w0 = Math.max(0, d.grid.findIndex((g) => g + 7 * DAY > isoToSec(p.start || '2016-01-01')));
+  return horizons.map((h) => {
+    const xs = [];
+    for (let w = w0; w + h < n; w++) {
+      const sig = gapSignal(gap[w], p), partner = sig && gapPartner(p, sc, w, sig);
+      if (!partner) continue;
+      const x = gapLegs(sig, partner).reduce((a, g) => a + g.wt * (ratio(d, g.L, g.S, w + h) / ratio(d, g.L, g.S, w) - 1), 0);
+      if (Number.isFinite(x)) xs.push(x);
+    }
+    return { h, avgRet: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN, hitRate: xs.length ? xs.filter((x) => x > 0).length / xs.length : NaN, n: xs.length };
+  });
 }
