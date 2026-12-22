@@ -1,4 +1,4 @@
-// Backtest scoring for the desk's Backtest page: for one trade (date, direction, entry, stop) and daily bars,
+// Backtest scoring for the Backtesting Lab's Technical tab: for one trade (date, direction, entry, stop) and daily bars,
 // did price reach each target (in R, from the original stop) before the stop? No breakeven, no trailing.
 // A daily bar that touches both a target and the stop cannot say which came first: that target is 'unclear'
 // and left for a look on the chart. Results per target: hit | stop | open (neither yet) | unclear | timeout.
@@ -55,16 +55,20 @@ export function scoreBacktest(trade, bars, targets = TARGETS, { until = null } =
 // reached1R keeps only trades that hit 1R: Ozkar's filtered-winners sample ("how far does a right trade run").
 // limit (months, e.g. 6) reads the check made with that time limit (check.limits[limit]): a target not reached in
 // time is a timeout, closed at market, counted as resolved at its own R. limit null = no time limit.
+// avgDays: average calendar days from the entry to the result (target, stop or timeout) over resolved trades.
 export const btTargets = (t, limit) => (limit ? t.check?.limits?.[limit]?.targets : t.check?.targets);
 export function btStats(trades, { reached1R = false, limit = null } = {}) {
   const keep = reached1R ? trades.filter((t) => btTargets(t, limit)?.[1]?.result === 'hit') : trades;
   const round = (v) => Math.round(v * 100) / 100;
+  const days = (t, x) => (Date.parse(x.date) - Date.parse(t.date)) / 864e5;
   const sum = (list) => [1, 2, 3].map((k) => {
-    const xs = list.map((t) => btTargets(t, limit)?.[k]).filter(Boolean), count = (r) => xs.filter((x) => x.result === r).length;
+    const pairs = list.map((t) => [t, btTargets(t, limit)?.[k]]).filter(([, x]) => x), xs = pairs.map(([, x]) => x), count = (r) => xs.filter((x) => x.result === r).length;
+    const held = pairs.filter(([t, x]) => /^(hit|stop|timeout)$/.test(x.result) && x.date && t.date).map(([t, x]) => days(t, x));
     const wins = count('hit'), stops = count('stop'), timeouts = xs.filter((x) => x.result === 'timeout'), resolved = wins + stops + timeouts.length;
     const totalR = round(wins * k - stops + timeouts.reduce((a, x) => a + x.r, 0));
     return { k, resolved, wins, open: count('open'), unclear: count('unclear'), timeout: timeouts.length,
-      winRate: resolved ? Math.round((wins / resolved) * 1000) / 10 : null, totalR, avgR: resolved ? round(totalR / resolved) : null };
+      winRate: resolved ? Math.round((wins / resolved) * 1000) / 10 : null, totalR, avgR: resolved ? round(totalR / resolved) : null,
+      avgDays: held.length ? Math.round(held.reduce((a, b) => a + b, 0) / held.length) : null };
   });
   const group = (field) => [...new Set(keep.map((t) => t[field]))].sort().map((key) => {
     const list = keep.filter((t) => t[field] === key);

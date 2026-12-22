@@ -19,9 +19,9 @@ describe('btStats', () => {
     assert.equal(s.n, 5);
     assert.equal(s.unchecked, 1);
     const [r1, r2, r3] = s.targets;
-    assert.deepEqual(r1, { k: 1, resolved: 4, wins: 3, open: 0, unclear: 0, timeout: 0, winRate: 75, totalR: 2, avgR: 0.5 });
-    assert.deepEqual(r2, { k: 2, resolved: 2, wins: 1, open: 1, unclear: 1, timeout: 0, winRate: 50, totalR: 1, avgR: 0.5 });
-    assert.deepEqual(r3, { k: 3, resolved: 2, wins: 0, open: 1, unclear: 1, timeout: 0, winRate: 0, totalR: -2, avgR: -1 });
+    assert.deepEqual(r1, { k: 1, resolved: 4, wins: 3, open: 0, unclear: 0, timeout: 0, winRate: 75, totalR: 2, avgR: 0.5, avgDays: null });
+    assert.deepEqual(r2, { k: 2, resolved: 2, wins: 1, open: 1, unclear: 1, timeout: 0, winRate: 50, totalR: 1, avgR: 0.5, avgDays: null });
+    assert.deepEqual(r3, { k: 3, resolved: 2, wins: 0, open: 1, unclear: 1, timeout: 0, winRate: 0, totalR: -2, avgR: -1, avgDays: null });
   });
 
   test('reached1R keeps only trades that hit 1R (the filtered-winners sample)', () => {
@@ -44,7 +44,7 @@ describe('btStats', () => {
       lim({ 1: { result: 'hit' }, 2: { result: 'timeout', r: 1.5 }, 3: { result: 'timeout', r: 1.5 } }),
       lim({ 1: { result: 'hit' }, 2: { result: 'hit' }, 3: { result: 'stop' } }),
     ], { limit: 6 });
-    assert.deepEqual(s.targets[1], { k: 2, resolved: 2, wins: 1, open: 0, unclear: 0, timeout: 1, winRate: 50, totalR: 3.5, avgR: 1.75 });
+    assert.deepEqual(s.targets[1], { k: 2, resolved: 2, wins: 1, open: 0, unclear: 0, timeout: 1, winRate: 50, totalR: 3.5, avgR: 1.75, avgDays: null });
     assert.equal(s.targets[2].totalR, 0.5);
     assert.equal(btStats([lim({})], { limit: null }).targets[2].totalR, 3);   // no limit: the plain check
   });
@@ -53,5 +53,18 @@ describe('btStats', () => {
     const s = btStats([t('EURUSD', 'long', 'open', 'open', 'open')]);
     assert.equal(s.targets[0].winRate, null);
     assert.equal(s.targets[0].avgR, null);
+  });
+
+  test('avgDays: average calendar days from entry to the result, over resolved trades', () => {
+    const d = (r, date) => ({ result: r, date });
+    const list = [
+      { instrument: 'EURCHF', direction: 'long', date: '2003-01-01', check: { targets: { 1: d('hit', '2003-01-11'), 2: d('stop', '2003-01-21'), 3: d('stop', '2003-01-21') } } },
+      { instrument: 'EURCHF', direction: 'long', date: '2003-02-01', check: { targets: { 1: d('hit', '2003-02-21'), 2: d('open', null), 3: { result: 'timeout', date: '2003-08-01', r: 1.5 } } } },
+    ];
+    const s = btStats(list);
+    assert.equal(s.targets[0].avgDays, 15);    // 10 and 20 days
+    assert.equal(s.targets[1].avgDays, 20);    // only the resolved stop
+    assert.equal(s.targets[2].avgDays, 101);   // 20 and 181: 100.5, rounded
+    assert.equal(s.byInstrument[0].targets[0].avgDays, 15);
   });
 });

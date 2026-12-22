@@ -236,6 +236,9 @@ td.tick { text-align: center; font-weight: 700; }
 .ctl { display: grid; gap: 14px; }
 .ctl h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); }
 .ctl select, .ctl input[type=number], .ctl input[type=date] { width: 100%; }
+.logic { min-width: 280px; }
+.logic textarea { width: 100%; min-height: 52px; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; resize: vertical; }
+.logic textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tech-toggles { display: grid; gap: 8px; margin-top: 14px; }
 </style>
 </head>
@@ -472,7 +475,7 @@ td.tick { text-align: center; font-weight: 700; }
     <div>
       <p class="eyebrow" id="tEyebrow">Technical setups · checked against daily prices</p>
       <h1 id="tFinding">Which fixed target pays: 1R, 2R or 3R?</h1>
-      <p class="hero-line">For each setup: did price reach 1R, 2R and 3R before the original stop? Same entry and stop for every target, no breakeven. Checked on daily bars, not read off the chart. Add a setup by pasting a TradingView screenshot to Claude with the logic in your own words.</p>
+      <p class="hero-line">For each setup: did price reach 1R, 2R and 3R before the original stop? Same entry and stop for every target, no breakeven. Checked on daily bars, not read off the chart. After a session, tell Claude the pair, timeframe and dates: it logs the trades from your Long and Short Position drawings, and you write the logic in the Setups table.</p>
       <div class="tech-toggles">
         <div class="tabseg small" id="tSample"><button type="button" data-v="all" aria-pressed="true">All setups</button><button type="button" data-v="1r" aria-pressed="false">Reached +1R only</button></div>
         <div class="tabseg small" id="tLimit"><button type="button" data-v="1">1 month</button><button type="button" data-v="3">3 months</button><button type="button" data-v="6" aria-pressed="true">6 months</button><button type="button" data-v="none">No limit</button></div>
@@ -493,7 +496,7 @@ td.tick { text-align: center; font-weight: 700; }
     <div class="panel-head"><div><h2 id="tListTitle">Setups</h2><p class="sub">✓ target reached before the stop · ✗ stopped first · ⏱ not reached in the time limit, closed at market · … still open · ? both in one daily bar, check the chart</p></div></div>
     <div class="scroll"><table id="tTrades"></table></div>
   </section>
-  <p class="foot">"Reached +1R only" is Ozkar's filtered-winners exercise: of the trades that were right, how far did they run. A target not reached within the time limit closes at market on the last day and counts at the R it made. Prices: OANDA daily bars from TradingView.</p>
+  <p class="foot">"Reached +1R only" is Ozkar's filtered-winners exercise: of the trades that were right, how far did they run. A target not reached within the time limit closes at market on the last day and counts at the R it made. Prices: IC Markets daily bars from TradingView (the feed on your charts), back to 1989. Hold time counts calendar days from the entry day to the day the target, stop or time limit was hit; a target and the stop both touched on the entry day itself may have happened before the entry, so check those on the chart.</p>
 </div>
 </main>
 
@@ -1112,54 +1115,87 @@ $('gLoad').onclick = () => $('load').click();
 pressOne($('gSides'), 'both'); pressOne($('gThrSeg'), 50);
 
 // ---------- technical setups
-const tech = { data: null };
-async function loadTech() { try { tech.data = await (await fetch('backtests.json')).json(); } catch { tech.data = null; } }
+// Setups come from backtests.json (logged by Claude from the chart, scored by npm run backtest:check). The logic of
+// each setup is Nathan's own words, typed here and kept in the page database (logic/<setup id>), never in the repo.
+const tech = { data: null, logic: {} };
+async function loadTech() {
+  try { tech.data = await (await fetch('backtests.json')).json(); } catch { tech.data = null; }
+  if (MOCK) return;
+  try {
+    db = db || (await use('db'));
+    if (db) for (const d of (await db.collection('logic').get()).docs) { const x = d.data(); if (x?.id) tech.logic[x.id] = x.text || ''; }
+  } catch {}
+}
+const logicOf = (t) => tech.logic[t.id] ?? t.logic ?? '';
+const saveTimers = {};
+function saveLogic(id, text, el) {
+  tech.logic[id] = text;
+  clearTimeout(saveTimers[id]);
+  saveTimers[id] = setTimeout(async () => {
+    const say = (m) => { const s = el.parentElement.querySelector('.saved'); if (s) s.textContent = m; };
+    if (!db) return say('Not saved: the page database needs you signed in.');
+    try { await db.doc('logic/' + id.replace(/[^A-Za-z0-9_-]/g, '_')).set({ id, text, at: Date.now() }); say('Saved'); } catch (e) { say('Not saved: ' + (e.message || e.code)); }
+  }, 600);
+}
 const rTxt = (v) => (v == null || !Number.isFinite(v) ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(2)}R`);
 const rCls = (v) => (v > 0.005 ? 'up' : v < -0.005 ? 'down' : '');
+const dTxt = (n) => (n == null ? '–' : `${n}d`);
 const techOpts = () => { const l = pressed($('tLimit')) || '6'; return { reached1R: pressed($('tSample')) === '1r', limit: l === 'none' ? null : +l, limitName: { 1: '1 month', 3: '3 months', 6: '6 months', none: 'no time limit' }[l] }; };
 const ddmy = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const heldDays = (t, x) => (x?.date && /^(hit|stop|timeout|unclear)$/.test(x.result) ? Math.round((Date.parse(x.date) - Date.parse(t.date)) / 864e5) : null);
 
 function techSummary() {
   const all = tech.data?.trades || [], o = techOpts(), st = btStats(all, o);
   return { sample: o.reached1R ? 'reached +1R only' : 'all setups', timeLimit: o.limitName, setups: st.n, unchecked: st.unchecked, targets: st.targets,
-    byPair: st.byInstrument.map((g) => ({ pair: g.key, n: g.n, totalR: g.targets.map((x) => x.totalR) })),
+    byPair: st.byInstrument.map((g) => ({ pair: g.key, n: g.n, totalR: g.targets.map((x) => x.totalR), avgDays: g.targets.map((x) => x.avgDays) })),
+    bySide: st.byDirection.map((g) => ({ side: g.key, n: g.n, totalR: g.targets.map((x) => x.totalR), avgDays: g.targets.map((x) => x.avgDays) })),
+    list: all.map((t) => { const tg = btTargets(t, o.limit) || {}; return { id: t.id, date: t.date, pair: t.instrument, side: t.direction, timeframe: t.timeframe, logic: logicOf(t),
+      results: [1, 2, 3].map((k) => (tg[k] ? `${k}R ${tg[k].result}${tg[k].r != null ? ' ' + tg[k].r + 'R' : ''}${heldDays(t, tg[k]) != null ? ' after ' + heldDays(t, tg[k]) + 'd' : ''}` : `${k}R not checked`)) }; }),
     entryOutsideDayRange: all.filter((t) => t.check?.entryTouched === false).map((t) => `${t.instrument} ${t.date} entry ${t.entry}`) };
 }
 
 function renderTech() {
   const all = tech.data?.trades || [], o = techOpts(), st = btStats(all, o);
   const list = o.reached1R ? all.filter((t) => btTargets(t, o.limit)?.[1]?.result === 'hit') : all;
-  if (!all.length) { $('tBars').innerHTML = '<p class="note empty-note">No setups yet. Paste a TradingView screenshot of a setup to Claude.</p>'; return; }
-  const resolved = st.targets.filter((x) => x.resolved), best = resolved.sort((a, b) => b.totalR - a.totalR)[0];
+  if (!all.length) {
+    $('tFinding').textContent = 'No setups yet: a clean start.';
+    $('tBars').innerHTML = '<p class="note empty-note">After a backtesting session, tell Claude the pair, the timeframe and the dates you covered. It reads your Long and Short Position drawings from that chart, logs each trade here and checks it against price. Then you write the logic of each one in the Setups table.</p>';
+    for (const id of ['tFigs', 'tPair', 'tSide', 'tTrades']) $(id).innerHTML = '';
+    $('tBest').textContent = ''; $('tListTitle').textContent = 'Setups (0)';
+    return;
+  }
+  const resolved = st.targets.filter((x) => x.resolved), best = [...resolved].sort((a, b) => b.totalR - a.totalR)[0];
   $('tEyebrow').textContent = `${o.reached1R ? 'Reached +1R only' : 'All setups'} · ${o.limit ? 'within ' + o.limitName : o.limitName} · ${st.n} setups`;
-  $('tFinding').textContent = best ? `${best.k}R pays best so far: ${rTxt(best.totalR)} over ${best.resolved} setups.` : 'Nothing resolved yet.';
+  $('tFinding').textContent = best ? `${best.k}R pays best so far: ${rTxt(best.totalR)} over ${best.resolved} setups, held ${dTxt(best.avgDays)} on average.` : 'Nothing resolved yet.';
   $('tBarsTitle').textContent = `Total R by target · ${o.limitName}`;
   bars($('tBars'), st.targets.map((x) => ({ k: `${x.k}R target`, v: x.resolved ? x.totalR : NaN })), (v) => (Number.isFinite(v) ? `${v.toFixed(2)}R` : '–'));
   $('tBest').textContent = st.unchecked ? `${st.unchecked} setup${st.unchecked === 1 ? '' : 's'} not checked against price yet.` : 'Every setup checked against price.';
   const flagged = all.filter((t) => t.check?.entryTouched === false).length;
   $('tFigs').innerHTML = [
-    ...st.targets.map((x) => [`<span class="${rCls(x.totalR)}">${x.resolved ? rTxt(x.totalR) : '–'}</span>`, `${x.k}R target · ${pct(x.winRate == null ? NaN : x.winRate / 100, 0)} reached${x.timeout ? ` · ${x.timeout} timed out` : ''}`]),
+    ...st.targets.map((x) => [`<span class="${rCls(x.totalR)}">${x.resolved ? rTxt(x.totalR) : '–'}</span>`, `${x.k}R target · ${pct(x.winRate == null ? NaN : x.winRate / 100, 0)} reached · held ${dTxt(x.avgDays)} on average${x.timeout ? ` · ${x.timeout} timed out` : ''}`]),
     [String(st.n), 'Setups'], [`<span class="${flagged ? 'warnline' : ''}">${flagged}</span>`, 'Entry outside that day\'s range'],
     [String(st.targets.reduce((a, x) => a + x.unclear, 0)), 'Unclear (target and stop same day)'],
   ].map(([b, t]) => `<div class="kpi glass"><b>${b}</b><span>${t}</span></div>`).join('');
-  const groupRows = (groups) => '<tr><th class="l"></th><th>Setups</th>' + [1, 2, 3].map((k) => `<th>${k}R reached</th><th>${k}R total</th>`).join('') + '</tr>'
-    + groups.map((g) => `<tr><td class="l"><b>${esc(g.key)}</b></td><td>${g.n}</td>${g.targets.map((x) => `<td>${pct(x.winRate == null ? NaN : x.winRate / 100, 0)}</td><td class="${rCls(x.totalR)}">${x.resolved ? rTxt(x.totalR) : '–'}</td>`).join('')}</tr>`).join('');
+  const groupRows = (groups) => '<tr><th class="l"></th><th>Setups</th>' + [1, 2, 3].map((k) => `<th>${k}R reached</th><th>${k}R total</th><th>${k}R held</th>`).join('') + '</tr>'
+    + groups.map((g) => `<tr><td class="l"><b>${esc(g.key)}</b></td><td>${g.n}</td>${g.targets.map((x) => `<td>${pct(x.winRate == null ? NaN : x.winRate / 100, 0)}</td><td class="${rCls(x.totalR)}">${x.resolved ? rTxt(x.totalR) : '–'}</td><td>${dTxt(x.avgDays)}</td>`).join('')}</tr>`).join('');
   $('tPair').innerHTML = groupRows(st.byInstrument);
   $('tSide').innerHTML = groupRows(st.byDirection);
-  const cell = (x, k) => {
+  const cell = (t, x, k) => {
     if (!x) return '<td class="tick note">–</td>';
-    const [txt, color, tip] = { hit: ['✓', 'var(--bull)', `reached ${k}R on ${x.date}`], stop: ['✗', 'var(--bear)', `stopped on ${x.date} before ${k}R`], open: ['…', 'var(--faint)', 'neither yet'],
+    const d = heldDays(t, x), dd = d != null ? ` <small class="note">${d}d</small>` : '';
+    const [txt, color, tip] = { hit: ['✓', 'var(--bull)', `reached ${k}R on ${x.date}, ${d} days after entry`], stop: ['✗', 'var(--bear)', `stopped on ${x.date}, ${d} days after entry, before ${k}R`], open: ['…', 'var(--faint)', 'neither yet'],
       unclear: ['?', 'var(--warn)', `target and stop on the same day (${x.date}): check the chart`], timeout: [`⏱ <small>${rTxt(x.r)}</small>`, 'var(--muted)', `not reached by ${x.date}: closed at market, ${rTxt(x.r)}`] }[x.result];
-    return `<td class="tick" title="${esc(tip)}" style="color:${color}">${txt}</td>`;
+    return `<td class="tick" title="${esc(tip)}" style="color:${color}">${txt}${dd}</td>`;
   };
   const pips = (t) => Math.round(Math.abs(t.entry - t.stop) * (/JPY$/.test(t.instrument) ? 100 : 10000));
   $('tListTitle').textContent = `Setups (${list.length})`;
-  $('tTrades').innerHTML = '<tr><th class="l">Date</th><th class="l">Pair</th><th class="l">Side</th><th>Entry</th><th>Stop</th><th>Risk</th><th>1R</th><th>2R</th><th>3R</th><th title="Furthest price ran its way before the stop">Best</th><th class="l">Logic</th></tr>'
+  $('tTrades').innerHTML = '<tr><th class="l">Date</th><th class="l">Pair</th><th class="l">Side</th><th class="l">TF</th><th>Entry</th><th>Stop</th><th>Risk</th><th>1R</th><th>2R</th><th>3R</th><th title="Furthest price ran its way before the stop">Best</th><th class="l">Logic (yours)</th></tr>'
     + [...list].sort((a, b) => b.date.localeCompare(a.date)).map((t) => {
       const c = t.check, tg = btTargets(t, o.limit), mfe = c ? (o.limit ? c.limits?.[o.limit]?.mfeR : c.mfeR) : null;
       const flag = c?.entryTouched === false ? `<div class="warnline">Entry ${t.entry} is not inside ${ddmy(t.date)}'s range: check the date or entry</div>` : '';
-      return `<tr><td class="l">${ddmy(t.date)}</td><td class="l"><b>${esc(t.instrument)}</b></td><td class="l"><span class="pill ${t.direction === 'long' ? 'long' : 'short'}">${esc(t.direction)}</span></td><td>${t.entry}</td><td>${t.stop}</td><td>${pips(t)}p</td>${[1, 2, 3].map((k) => cell(tg?.[k], k)).join('')}<td class="${rCls(mfe)}">${c ? rTxt(mfe) : 'not checked'}</td><td class="l" style="min-width:260px">${esc(t.logic || '')}${t.notes ? `<div class="note" title="${esc(t.notes)}">${esc(t.notes.length > 100 ? t.notes.slice(0, 100) + '…' : t.notes)}</div>` : ''}${flag}${/^https?:\/\//.test(t.chart || '') ? ` <a href="${esc(t.chart)}" target="_blank" rel="noopener">chart ↗</a>` : ''}</td></tr>`;
+      return `<tr><td class="l">${ddmy(t.date)}</td><td class="l"><b>${esc(t.instrument)}</b></td><td class="l"><span class="pill ${t.direction === 'long' ? 'long' : 'short'}">${esc(t.direction)}</span></td><td class="l">${esc(t.timeframe || '')}</td><td>${t.entry}</td><td>${t.stop}</td><td>${pips(t)}p</td>${[1, 2, 3].map((k) => cell(t, tg?.[k], k)).join('')}<td class="${rCls(mfe)}">${c ? rTxt(mfe) : 'not checked'}</td><td class="l logic"><textarea data-id="${esc(t.id)}" rows="2" aria-label="Logic for ${esc(t.instrument)} ${esc(t.date)}" placeholder="Why you took it">${esc(logicOf(t))}</textarea><small class="saved note"></small>${flag}</td></tr>`;
     }).join('');
+  $('tTrades').querySelectorAll('textarea').forEach((ta) => { ta.oninput = () => saveLogic(ta.dataset.id, ta.value, ta); });
 }
 $('tSample').onclick = (e) => { const b = e.target.closest('button'); if (b) { pressOne($('tSample'), b.dataset.v); renderTech(); } };
 $('tLimit').onclick = (e) => { const b = e.target.closest('button'); if (b) { pressOne($('tLimit'), b.dataset.v); renderTech(); } };
@@ -1204,7 +1240,7 @@ const TOOLS = [
     execute: ({ params } = {}) => { setGapParams(params || {}); showTab('gap'); return runGap(); } },
   { name: 'getGuidanceResults', description: 'Latest pricing vs Fed guidance summary, including the gap this week.', inputSchema: { type: 'object', properties: {} },
     execute: () => gapSummary() },
-  { name: 'getTechnicalResults', description: 'Technical setups summary per target. Optional sample (all|1r) and limit (1|3|6|none months) change the view first.', inputSchema: { type: 'object', properties: { sample: { type: 'string' }, limit: { type: 'string' } } },
+  { name: 'getTechnicalResults', description: 'Technical setups summary per target, by pair and side, with average hold in days and each setup with Nathan\'s logic. Optional sample (all|1r) and limit (1|3|6|none months) change the view first.', inputSchema: { type: 'object', properties: { sample: { type: 'string' }, limit: { type: 'string' } } },
     execute: ({ sample, limit } = {}) => { if (sample) pressOne($('tSample'), sample); if (limit) pressOne($('tLimit'), String(limit)); showTab('tech'); return techSummary(); } },
 ];
 
