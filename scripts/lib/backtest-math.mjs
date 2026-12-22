@@ -49,3 +49,26 @@ export function scoreBacktest(trade, bars, targets = TARGETS, { until = null } =
   out.mfeR = round2(out.mfeR);
   return out;
 }
+
+// Technical tab summary per target (1R, 2R, 3R) from each trade's check (scripts/backtest-check.mjs). A hit wins
+// k R, a stop loses 1R; open and unclear (target and stop in one daily bar) are counted apart and left out of R.
+// reached1R keeps only trades that hit 1R: Ozkar's filtered-winners sample ("how far does a right trade run").
+// limit (months, e.g. 6) reads the check made with that time limit (check.limits[limit]): a target not reached in
+// time is a timeout, closed at market, counted as resolved at its own R. limit null = no time limit.
+export const btTargets = (t, limit) => (limit ? t.check?.limits?.[limit]?.targets : t.check?.targets);
+export function btStats(trades, { reached1R = false, limit = null } = {}) {
+  const keep = reached1R ? trades.filter((t) => btTargets(t, limit)?.[1]?.result === 'hit') : trades;
+  const round = (v) => Math.round(v * 100) / 100;
+  const sum = (list) => [1, 2, 3].map((k) => {
+    const xs = list.map((t) => btTargets(t, limit)?.[k]).filter(Boolean), count = (r) => xs.filter((x) => x.result === r).length;
+    const wins = count('hit'), stops = count('stop'), timeouts = xs.filter((x) => x.result === 'timeout'), resolved = wins + stops + timeouts.length;
+    const totalR = round(wins * k - stops + timeouts.reduce((a, x) => a + x.r, 0));
+    return { k, resolved, wins, open: count('open'), unclear: count('unclear'), timeout: timeouts.length,
+      winRate: resolved ? Math.round((wins / resolved) * 1000) / 10 : null, totalR, avgR: resolved ? round(totalR / resolved) : null };
+  });
+  const group = (field) => [...new Set(keep.map((t) => t[field]))].sort().map((key) => {
+    const list = keep.filter((t) => t[field] === key);
+    return { key, n: list.length, targets: sum(list) };
+  });
+  return { n: keep.length, unchecked: keep.filter((t) => !t.check).length, targets: sum(keep), byInstrument: group('instrument'), byDirection: group('direction') };
+}

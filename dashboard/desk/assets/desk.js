@@ -29,7 +29,6 @@ const PAGES = [
   { id: 'killswitches', href: 'kill-switches.html', label: 'Kill Switches', section: 'book' },
   { id: 'levels', href: 'levels.html', label: 'Key Levels', section: 'book' },
   { id: 'review', href: 'review.html', label: 'Review', section: 'book' },
-  { id: 'backtest', href: 'backtest.html', label: 'Backtest', section: 'book' },
   { id: 'ideas', href: 'ideas.html', label: 'Ideas', section: 'book' },
   { id: 'playbook', href: 'playbook.html', label: 'Playbook', section: 'knowledge' },
   { id: 'technical', href: 'technical.html', label: 'Technical Setup', section: 'knowledge' },
@@ -3884,62 +3883,6 @@ function dotsChart(sep, usd, today) {
   return `<svg class="px-chart px-dots" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Fed dot plot of ${esc(sep.date)} against the futures path">${ref}${cols}${line}${ticks}</svg>
     <div class="px-legend small"><span><i class="px-k bub"></i>Fed officials (size = how many)</span><span><i class="px-k med"></i>median</span><span><i class="px-k mkt"></i>market path (futures)</span><span><i class="px-k ref"></i>rate today</span></div>`;
 }
-
-// ---------- backtest (technical backtest log: did each trade reach 1R / 2R / 3R before its original stop?) ----------
-// data/backtests.json: { note, trades: [{ id, instrument, direction, date, entry, stop, logic, notes, chart, added, source,
-// check: { entryTouched, targets{1,2,3: {result: hit|stop|open|unclear, date}}, stopDate, mfeR, lastBar, asOf, source,
-// limits{1,3,6: {until, targets (also timeout, with r), mfeR}} } }] }.
-// Trades are added through Claude (screenshot + my words); `check` is written by scripts/backtest-check.mjs from daily bars.
-// ?sample=1r shows only trades that reached 1R (Ozkar's filtered-winners exercise). ?limit=1|3|6|none: time limit in months
-// (default 6): a target not reached by then is closed at market (timeout). Summary maths: btStats / btTargets in desk-logic.js.
-const BT_LIMITS = [['1', '1 month'], ['3', '3 months'], ['6', '6 months'], ['none', 'No limit']];
-render.backtest = async (main) => {
-  const data = await loadLive('backtests', true);
-  const qs = new URLSearchParams(location.search), all = data?.trades || [], only1R = qs.get('sample') === '1r';
-  const limKey = BT_LIMITS.some(([k]) => k === qs.get('limit')) ? qs.get('limit') : '6', limit = limKey === 'none' ? null : Number(limKey);
-  const limName = BT_LIMITS.find(([k]) => k === limKey)[1];
-  const st = btStats(all, { reached1R: only1R, limit });
-  const list = only1R ? all.filter((t) => btTargets(t, limit)?.[1]?.result === 'hit') : all;
-  const newest = all.map((t) => t.check?.asOf).filter(Boolean).sort().at(-1) || null;
-  const pct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
-  const day = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const meter = (v, color) => `<div style="height:8px;border-radius:4px;background:var(--panel-2);overflow:hidden;margin:6px 0 4px"><div style="height:100%;width:${v ?? 0}%;background:${color}"></div></div>`;
-  const maxAbs = Math.max(1, ...st.targets.map((x) => Math.abs(x.totalR)));
-  const card = (x) => `<div><label>Target ${x.k}R</label><span class="num big">${rHtml(x.resolved ? x.totalR : null)}</span>
-    ${meter(x.winRate, 'var(--bull)')}<div class="small">${pct(x.winRate)} reached · ${x.wins} of ${x.resolved}</div>
-    <div class="small faint">${rHtml(x.avgR)} a trade${x.open ? ` · ${x.open} open` : ''}${x.timeout ? ` · ${x.timeout} timed out` : ''}${x.unclear ? ` · <span style="color:var(--warn)">${x.unclear} unclear</span>` : ''}</div></div>`;
-  const rBar = (x) => { const w = (Math.abs(x.totalR) / maxAbs) * 50;
-    return `<div class="bar-row"><span class="ccy">${x.k}R</span><div class="bar-track"><div class="bar-fill" style="left:${x.totalR >= 0 ? 50 : 50 - w}%;width:${Math.max(w, 0.5)}%;background:${x.totalR >= 0 ? 'var(--bull)' : 'var(--bear)'}"></div></div>${rHtml(x.resolved ? x.totalR : null)}</div>`; };
-  const best = st.targets.filter((x) => x.resolved).sort((a, b) => b.totalR - a.totalR)[0];
-  const summary = panel(`${only1R ? 'Reached +1R: how far does a right trade run?' : 'All setups: 1R vs 2R vs 3R'} · ${limit ? `within ${limName}` : 'no time limit'}`,
-    all.length ? `<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${st.targets.map(card).join('')}<div><label>Setups</label><span class="num big">${st.n}</span><div class="small faint">${st.unchecked ? `${st.unchecked} not checked yet` : 'all checked against price'}</div></div></div>
-      <div class="bars">${st.targets.map(rBar).join('')}</div>
-      ${best ? `<p class="small" style="margin:8px 0 0">Best fixed target so far: <b>${best.k}R</b> (${rHtml(best.totalR)} over ${best.resolved} resolved).</p>` : ''}`
-      : '<div class="empty">No backtest trades yet. Paste a TradingView screenshot of a setup to Claude with a line on why it is a setup.</div>',
-    null, '', newest);
-  const groupTable = (title, groups) => panel(title, `<div class="table-wrap"><table><thead><tr><th></th><th>Setups</th>${[1, 2, 3].map((k) => `<th>${k}R reached</th><th>${k}R total</th>`).join('')}</tr></thead><tbody>${groups.map((g) => `<tr><td><b>${esc(g.key)}</b></td><td class="num">${g.n}</td>${g.targets.map((x) => `<td class="num">${pct(x.winRate)}</td><td>${rHtml(x.resolved ? x.totalR : null)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, null, '', newest);
-  const pips = (t) => Math.round(Math.abs(t.entry - t.stop) * (/JPY$/.test(t.instrument) ? 100 : 10000));
-  const cell = (x, k) => { if (!x) return '<td class="faint">—</td>';
-    const [txt, color, tip] = { hit: ['✓', 'var(--bull)', `reached ${k}R on ${x.date}`], stop: ['✗', 'var(--bear)', `stopped on ${x.date} before ${k}R`], open: ['…', 'var(--faint)', 'neither target nor stop yet'], unclear: ['?', 'var(--warn)', `target and stop in the same day (${x.date}): check on the chart`],
-      timeout: [`⏱<div class="small">${x.r > 0 ? '+' : ''}${x.r.toFixed(2)}R</div>`, 'var(--muted)', `not reached by ${x.date}: closed at market, ${x.r}R`] }[x.result];
-    return `<td title="${esc(tip)}" style="color:${color};font-weight:600;text-align:center">${txt}</td>`; };
-  const rows = [...list].sort((a, b) => b.date.localeCompare(a.date)).map((t) => { const c = t.check;
-    const flag = c?.entryTouched === false ? `<div class="small" style="color:var(--warn)">Entry ${t.entry} is not inside ${day(t.date)}'s range: check the date or entry</div>` : '';
-    return `<tr><td class="nowrap">${day(t.date)}</td><td><b>${esc(t.instrument)}</b></td><td><span class="pill ${t.direction === 'long' ? 'bull' : 'bear'}">${esc(t.direction)}</span></td>
-      <td class="num">${t.entry}</td><td class="num">${t.stop}</td><td class="num">${pips(t)}p</td>${[1, 2, 3].map((k) => cell(btTargets(t, limit)?.[k], k)).join('')}
-      <td>${c ? rHtml(limit ? c.limits?.[limit]?.mfeR : c.mfeR) : '<span class="faint">not checked</span>'}</td>
-      <td class="small">${esc(t.logic)}${t.notes ? `<div class="faint" title="${esc(t.notes)}">${esc(t.notes.length > 90 ? t.notes.slice(0, 90) + '…' : t.notes)}</div>` : ''}${flag}${t.chart ? ` ${safeLink(t.chart, 'chart')}` : ''}</td></tr>`; }).join('');
-  const tradesPanel = panel(`Setups (${list.length})`, list.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>Entry</th><th>Stop</th><th>Risk</th><th>1R</th><th>2R</th><th>3R</th><th title="Furthest price ran its way before the stop, in R">Best</th><th>Logic</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small faint" style="margin:8px 0 0">✓ target reached before the original stop · ✗ stopped first · ⏱ not reached in the time limit, closed at market (R under it) · … neither yet · ? both in one daily bar, check the chart. Same entry and stop for every target, no breakeven. Checked on daily bars (${esc(all.find((t) => t.check)?.check.source || 'OANDA 1D')}).</p>` : '<div class="empty">Nothing here yet.</div>', null, '', newest);
-  const href = (o) => { const p = new URLSearchParams({ ...(only1R ? { sample: '1r' } : {}), ...(limKey !== '6' ? { limit: limKey } : {}), ...o });
-    if (p.get('sample') === '') p.delete('sample'); if (p.get('limit') === '6') p.delete('limit'); return `backtest.html${p.size ? `?${p}` : ''}`; };
-  const btn = (on, o, label) => `<a class="btn${on ? ' primary' : ''}" href="${href(o)}">${label}</a>`;
-  const toggle = `<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span>${btn(!only1R, { sample: '' }, 'All setups')} ${btn(only1R, { sample: '1r' }, 'Reached +1R only')}</span>
-    <span><span class="small faint">Time limit</span> ${BT_LIMITS.map(([k, l]) => btn(k === limKey, { limit: k }, l)).join(' ')}</span></div>`;
-  main.innerHTML = head('Backtest', 'Technical backtest: for each setup, did price reach 1R, 2R and 3R before the original stop? Checked against daily prices, not read off the chart. The time limit (6 months by default) closes a trade at market when a target is not reached in time. "Reached +1R only" is Ozkar\'s exercise: of the trades that were right, how far did they run.', toggle)
-    + summary + '<div style="height:14px"></div>' + groupTable('By pair', st.byInstrument) + '<div style="height:14px"></div>' + groupTable('By side', st.byDirection)
-    + '<div style="height:14px"></div>' + tradesPanel;
-};
 
 render.pricing = async (main) => {
   const opt = (n) => loadLive(n, true).catch(() => null);

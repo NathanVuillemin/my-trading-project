@@ -1,4 +1,4 @@
-// Checks the desk's backtest trades against price: for each trade in dashboard/desk/data/backtests.json, did price
+// Checks the Backtesting Lab's technical setups against price: for each trade in artifacts/backtest-lab/backtests.json, did price
 // reach 1R / 2R / 3R before the original stop? Daily bars from TradingView's public chart websocket (no login,
 // the same keyless source as scripts/pricing-scan.mjs), OANDA feed unless a trade names its own `symbol`.
 // Writes each trade's `check`, with no time limit and with each limit in LIMITS (months) (scoring rules in scripts/lib/backtest-math.mjs). Does not commit.
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { scoreBacktest, monthsLater } from './lib/backtest-math.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FILE = join(ROOT, 'dashboard', 'desk', 'data', 'backtests.json');
+const FILE = join(ROOT, 'artifacts', 'backtest-lab', 'backtests.json');
 const LIMITS = [1, 3, 6];   // months: the Backtest page's time-limit picker (6 is its default)
 const WS_URL = 'wss://data.tradingview.com/socket.io/websocket?from=chart';
 

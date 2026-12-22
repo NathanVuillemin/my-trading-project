@@ -1,5 +1,5 @@
 // COT history for the Macro Backtest Lab (CFTC public data, Traders in Financial Futures).
-// Writes artifacts/macro-backtest/cot-history.json:
+// Writes artifacts/backtest-lab/cot-history.json:
 //   { generatedAt, source, ccy: { EUR: [[date, levFundsNet, assetMgrNet, openInterest], ...], ..., USD: [...] } }
 // USD is derived as the desk does (scripts/desk-positioning.mjs): the dollar side of the seven CME
 // currency futures, in USD billions at each week's close. Long EUR futures = short USD.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const __dir = dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i === -1 ? d : process.argv[i + 1]; };
 const SINCE = arg('since', '2006-06-01');
-const OUT = join(__dir, '..', 'artifacts', 'macro-backtest', 'cot-history.json');
+const OUT = join(__dir, '..', 'artifacts', 'backtest-lab', 'cot-history.json');
 const TFF = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json';
 const UA = { 'User-Agent': 'Mozilla/5.0 (my-trading-project macro backtest)' };
 const num = (v) => { const n = +String(v ?? '').replace(/[,\s]/g, ''); return Number.isFinite(n) ? n : 0; };

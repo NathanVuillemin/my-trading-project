@@ -1,9 +1,7 @@
-// Tests for btStats (dashboard/desk/assets/desk-logic.js): the Backtest page's summary per target.
+// Tests for btStats (scripts/lib/backtest-math.mjs): the Backtesting Lab's Technical tab summary per target.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-
-const { btStats } = createRequire(import.meta.url)('../../dashboard/desk/assets/desk-logic.js');
+import { btStats } from './backtest-math.mjs';
 
 const t = (instrument, direction, r1, r2, r3) => ({ instrument, direction,
   check: { targets: { 1: { result: r1 }, 2: { result: r2 }, 3: { result: r3 } } } });
