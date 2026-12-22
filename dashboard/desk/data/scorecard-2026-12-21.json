@@ -31,7 +31,7 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "PCE Price Index YoY",
           "value": "3.8%",
@@ -52,19 +52,35 @@
           "value": "2.2%",
           "projection": "2.2",
           "level": "normal",
-          "dir": "falling"
+          "dir": "falling",
+          "check": {
+            "source": "FRED",
+            "series": "A191RL1Q225SBEA",
+            "value": "4.3%",
+            "period": "2026-Q3",
+            "trend": "rising",
+            "differs": true
+          }
         },
         "labour": {
           "name": "Unemployment Rate",
           "value": "4%",
           "projection": "4.3",
           "level": "low",
-          "dir": "steady"
+          "dir": "steady",
+          "check": {
+            "source": "FRED",
+            "series": "UNRATE",
+            "value": "4%",
+            "period": "2026-11",
+            "trend": "falling",
+            "differs": false
+          }
         },
         "rates": {
           "policy": "4.25%",
-          "y2": "4.82%",
-          "spreadBp": 57,
+          "y2": "4.86%",
+          "spreadBp": 61,
           "priced": "Hikes priced",
           "stance": "hawkish"
         }
@@ -93,11 +109,11 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY Flash",
           "value": "3.7%",
-          "projection": "3.4",
+          "projection": "4",
           "level": "high",
           "dir": "rising"
         },
@@ -116,9 +132,9 @@
           "dir": "rising"
         },
         "rates": {
-          "policy": "2.65%",
-          "y2": "2.95%",
-          "spreadBp": 30,
+          "policy": "2.90%",
+          "y2": "3.21%",
+          "spreadBp": 31,
           "priced": "Hikes priced",
           "stance": "neutral"
         }
@@ -147,11 +163,11 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY",
           "value": "3.6%",
-          "projection": "3.3",
+          "projection": "4",
           "level": "high",
           "dir": "rising"
         },
@@ -171,8 +187,8 @@
         },
         "rates": {
           "policy": "4.00%",
-          "y2": "4.66%",
-          "spreadBp": 66,
+          "y2": "4.68%",
+          "spreadBp": 68,
           "priced": "Hikes priced",
           "stance": "hawkish"
         }
@@ -201,7 +217,7 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY",
           "value": "2.5%",
@@ -224,8 +240,8 @@
           "dir": "falling"
         },
         "rates": {
-          "policy": "1.25%",
-          "y2": "1.62%",
+          "policy": "1.50%",
+          "y2": "1.87%",
           "spreadBp": 37,
           "priced": "Hikes priced",
           "stance": "neutral"
@@ -255,7 +271,7 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY",
           "value": "1.4%",
@@ -279,8 +295,8 @@
         },
         "rates": {
           "policy": "0.00%",
-          "y2": "0.23%",
-          "spreadBp": 23,
+          "y2": "0.24%",
+          "spreadBp": 24,
           "priced": "Nothing priced",
           "stance": "hawkish"
         }
@@ -309,7 +325,7 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY",
           "value": "2.4%",
@@ -333,8 +349,8 @@
         },
         "rates": {
           "policy": "2.75%",
-          "y2": "3.26%",
-          "spreadBp": 51,
+          "y2": "3.30%",
+          "spreadBp": 55,
           "priced": "Hikes priced",
           "stance": "hawkish"
         }
@@ -363,7 +379,7 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY",
           "value": "4.9%",
@@ -387,8 +403,8 @@
         },
         "rates": {
           "policy": "4.85%",
-          "y2": "4.55%",
-          "spreadBp": -30,
+          "y2": "4.58%",
+          "spreadBp": -27,
           "priced": "Cuts priced",
           "stance": "hawkish"
         }
@@ -417,7 +433,7 @@
       "rank1m": null,
       "auto": {
         "source": "Market Context",
-        "readAt": "2026-12-21T06:30:17.689Z",
+        "readAt": "2026-12-22T07:07:18.814Z",
         "inflation": {
           "name": "Inflation Rate YoY",
           "value": "3.7%",
@@ -441,8 +457,8 @@
         },
         "rates": {
           "policy": "3.00%",
-          "y2": "3.91%",
-          "spreadBp": 91,
+          "y2": "3.93%",
+          "spreadBp": 93,
           "priced": "Hikes priced",
           "stance": "hawkish"
         }
@@ -453,7 +469,7 @@
   "events": [],
   "autoFill": {
     "source": "Market Context",
-    "readAt": "2026-12-21T06:30:17.689Z",
+    "readAt": "2026-12-22T07:07:18.814Z",
     "currencies": [
       "USD",
       "EUR",
