@@ -1,29 +1,31 @@
 {
  "note": "No news feed on the desk. Links out to where news is published, plus two short briefs written by Claude from checked sources: brief = the last session(s) and what to look for today and tomorrow; week = what has happened this week (on a weekend: the week just gone) and what is ahead. Refreshed daily by the \"desk-news-brief\" scheduled task (scripts/news-brief.md); facts only, never a call.",
  "brief": {
-  "date": "2026-12-21",
+  "date": "2026-12-22",
   "summary": [
-   "US stocks closed higher Friday: S&P 500 7301.33, session +1.46%, week +3.33%; Nasdaq 24888.18, session +1.92%, week +5.51%.",
-   "VIX 17.39, session -2.99pt and week -5.86pt; US 10-year yield 4.98%, session +1bp, week +10bp.",
-   "FX vs other majors, Friday close to today: weaker EUR -0.50%, JPY -0.25%, GBP -0.15%, CHF -0.11%, USD -0.02%; stronger AUD +0.52%, NZD +0.26%, CAD +0.26%.",
-   "WTI crude 80.91, session -0.42% and week -0.42%; gold 3676.10, -0.05%; bitcoin 45694.34, -2.87%; dollar index 106.30, +0.01% session and week.",
-   "Reuters: Gold muted as markets await inflation data for Fed rate clues; Reuters: Dollar steadies as traders prepare to stand down for holidays."
+   "S&P 500 closed at 7349.16 up 0.66% and US 10-year yield closed at 5.01% up 3bp",
+   "Dollar index closed at 106.32 up 0.15% while gold closed at 3609.10 down 0.74%",
+   "Reuters reported Asian shares weakened as US chip curbs soured AI sentiment",
+   "Binance News reported the BOJ inflation gauge rose at the fastest pace in more than three years"
   ],
   "watch": [
-   "EUR Consumer Confidence Flash Dec, Mon 15:00 UK, forecast -16.6, previous -16.9.",
-   "GBP Current Account Q3, Tue 07:00 UK, previous -19.932.",
-   "USD ADP Employment Change weekly, Tue 13:15 UK, previous 1250.",
-   "CAD New Housing Price Index MoM Nov, Tue 13:30 UK, previous -0.2.",
-   "USD CB Consumer Confidence Dec, Tue 15:00 UK, forecast 101.9, previous 103.3."
+   "US CB Consumer Confidence for Dec 2026 scheduled at 15:00 UK with forecast 102",
+   "US Core PCE Price Index MoM for Nov 2026 scheduled Wed 23 Dec at 13:30 UK with forecast 0.2",
+   "US GDP Growth Rate QoQ Final for Q3 2026 scheduled Wed 23 Dec at 13:30 UK with forecast 4.3",
+   "US Initial Jobless Claims scheduled Wed 23 Dec at 13:30 UK with forecast 190"
   ],
   "sources": [
    {
-    "title": "Gold muted as markets await inflation data for Fed rate clues",
-    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L1N47W02D:0-gold-muted-as-markets-await-inflation-data-for-fed-rate-clues/"
+    "title": "Asian shares weaken as US chip curb sours AI mood",
+    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L1N47X03R:0-asian-shares-weaken-as-us-chip-curb-sours-ai-mood/"
    },
    {
-    "title": "Dollar steadies as traders prepare to stand down for holidays",
-    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L6N47W09F:0-dollar-steadies-as-traders-prepare-to-stand-down-for-holidays/"
+    "title": "BOJ Inflation Gauge Rises at Fastest Pace in More Than Three Years",
+    "url": "https://www.tradingview.com/news/binance_news:f68ff059c094b:0-boj-inflation-gauge-rises-at-fastest-pace-in-more-than-three-years/"
+   },
+   {
+    "title": "Gold hits near three-week low; US inflation data in focus",
+    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L1N47X04U:0-gold-hits-near-three-week-low-us-inflation-data-in-focus/"
    }
   ]
  },
@@ -107,21 +109,24 @@
  "week": {
   "weekOf": "2026-12-21",
   "happened": [
-   "S&P 500 week +3.33% to 7301.33; Nasdaq week +5.51% to 24888.18.",
-   "WTI crude week -0.42% to 80.91; gold week -0.05%; dollar index week +0.01%."
+   "GBP New Car Registrations MoM for Nov 2026 came out at actual 4.6",
+   "GBP Current Account for Q3 2026 came out at actual -14.013",
+   "Seeking Alpha reported RBA minutes flagged inflation above 3% until late 2027 and signaled restrictive rates",
+   "Seeking Alpha reported the World Bank raised China's 2026 GDP growth forecast to 4.5% and kept 2027-2028 unchanged"
   ],
   "ahead": [
-   "USD ADP Employment Change Tue previous 1250; CB Consumer Confidence Tue forecast 101.9.",
-   "USD PCE Price Index MoM forecast 0.1, Core PCE MoM forecast 0.2, GDP Growth QoQ Final forecast 4.3, Durable Goods Orders MoM forecast -0.5, Initial Jobless Claims forecast 190, all Wed."
+   "US Personal Spending MoM for Nov 2026 scheduled Wed 23 Dec at 13:30 UK with forecast 0.3",
+   "US Durable Goods Orders MoM for Nov 2026 scheduled Wed 23 Dec at 13:30 UK with forecast -0.6",
+   "JPY Unemployment Rate for Nov 2026 scheduled Thu 24 Dec at 23:30 UK with forecast 2.4"
   ],
   "sources": [
    {
-    "title": "Gold muted as markets await inflation data for Fed rate clues",
-    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L1N47W02D:0-gold-muted-as-markets-await-inflation-data-for-fed-rate-clues/"
+    "title": "RBA minutes flag inflation above 3% until late 2027, signal restrictive rates",
+    "url": "https://www.tradingview.com/news/seekingalpha:a766a7574094b:0-rba-minutes-flag-inflation-above-3-until-late-2027-signal-restrictive-rates/"
    },
    {
-    "title": "Dollar steadies as traders prepare to stand down for holidays",
-    "url": "https://www.tradingview.com/news/reuters.com,2026:newsml_L6N47W09F:0-dollar-steadies-as-traders-prepare-to-stand-down-for-holidays/"
+    "title": "World Bank raises China’s 2026 GDP growth forecast to 4.5%, keeps 2027–2028 unchanged",
+    "url": "https://www.tradingview.com/news/seekingalpha:69a8bb2be094b:0-world-bank-raises-china-s-2026-gdp-growth-forecast-to-4-5-keeps-2027-2028-unchanged/"
    }
   ]
  }
