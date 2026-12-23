@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-22T22:31:48.678Z",
+ "generatedAt": "2026-12-23T01:45:28.695Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,8 +41,8 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 45,
-   "kept": 0
+   "items": 47,
+   "kept": 1
   },
   "boj_speech": {
    "url": "https://www.boj.or.jp/en/about/press/koen_{year}/index.htm",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 23
+   "kept": 24
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -127,6 +127,26 @@
  },
  "entries": [
   {
+   "id": "1oih7ht",
+   "ccy": "JPY",
+   "date": "2026-12-23",
+   "kind": "minutes",
+   "title": "Minutes of the Monetary Policy Meeting on October 29 and 30, 2026",
+   "speaker": "Policy Board",
+   "role": null,
+   "voter": true,
+   "url": "http://www.boj.or.jp/en/mopo/mpmsche_minu/minu_2026/g261030.pdf",
+   "src": "boj",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Minutes of the Monetary Policy Meeting on October 29 and 30, 2026.",
+   "toneBy": "words",
+   "read": "summary"
+  },
+  {
    "id": "u33utd",
    "ccy": "EUR",
    "date": "2026-12-21",
@@ -146,26 +166,6 @@
    "read": "summary"
   },
   {
-   "id": "5he6b9",
-   "ccy": "EUR",
-   "date": "2026-12-18",
-   "kind": "speech",
-   "title": "Monetary policy in the age of AI and supply shocks",
-   "speaker": "Emmanuel Moulin",
-   "role": "Banque de France",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261218-monetary-policy-age-ai-and-supply-shocks",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "Monetary policy in the age of AI and supply shocks.",
-   "read": "page"
-  },
-  {
    "id": "b1qitd",
    "ccy": "EUR",
    "date": "2026-12-18",
@@ -183,6 +183,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "This is where monetary policy decisions are translated into concrete operations, at the interface between central banks and market players.",
+   "read": "page"
+  },
+  {
+   "id": "5he6b9",
+   "ccy": "EUR",
+   "date": "2026-12-18",
+   "kind": "speech",
+   "title": "Monetary policy in the age of AI and supply shocks",
+   "speaker": "Emmanuel Moulin",
+   "role": "Banque de France",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261218-monetary-policy-age-ai-and-supply-shocks",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Monetary policy in the age of AI and supply shocks.",
    "read": "page"
   },
   {
