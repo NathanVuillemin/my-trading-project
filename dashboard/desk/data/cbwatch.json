@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-24T05:46:41.847Z",
+ "generatedAt": "2026-12-24T12:29:51.628Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 49,
+   "items": 50,
    "kept": 2
   },
   "boj_speech": {
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 22
+   "kept": 23
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -127,6 +127,26 @@
  },
  "entries": [
   {
+   "id": "1vbb2sd",
+   "ccy": "EUR",
+   "date": "2026-12-24",
+   "kind": "interview",
+   "title": "Interview with Frankfurter Allgemeine Zeitung",
+   "speaker": "Isabel Schnabel",
+   "role": "Executive Board",
+   "voter": true,
+   "url": "https://www.ecb.europa.eu/press/inter/date/2026/html/ecb.in261224~e2c981aef6.en.html",
+   "src": "ecb",
+   "summary": null,
+   "mp": true,
+   "tone": "hawkish",
+   "hawk": 9,
+   "dove": 0,
+   "quote": "Will the new ECB leadership have to raise interest rates first thing in March? .",
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
    "id": "1m5l9gd",
    "ccy": "JPY",
    "date": "2026-12-24",
@@ -140,10 +160,9 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
-   "quote": null,
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -160,10 +179,9 @@
    "summary": "UEDA Kazuo, Governor",
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
-   "quote": null,
-   "toneBy": "words",
    "read": "page"
   },
   {
