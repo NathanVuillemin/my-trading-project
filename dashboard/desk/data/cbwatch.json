@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-23T22:16:20.469Z",
+ "generatedAt": "2026-12-24T01:55:20.909Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 47,
+   "items": 48,
    "kept": 1
   },
   "boj_speech": {
@@ -112,7 +112,7 @@
   "boc_events": {
    "url": "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
    "ok": true,
-   "items": 4
+   "items": 3
   },
   "boe_events": {
    "url": "https://www.bankofengland.co.uk/rss/events",
@@ -3407,17 +3407,6 @@
   }
  ],
  "upcoming": [
-  {
-   "ccy": "CAD",
-   "date": "2026-12-23",
-   "time": null,
-   "kind": "minutes",
-   "title": "Publication: Summary of Deliberations",
-   "speaker": null,
-   "voter": null,
-   "url": "https://www.bankofcanada.ca/2026/12/publication-summary-of-deliberations-december-23-2026/",
-   "src": "boc_events"
-  },
   {
    "ccy": "USD",
    "date": "2026-12-30",
