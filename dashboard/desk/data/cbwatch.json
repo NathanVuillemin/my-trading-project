@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-24T01:55:20.909Z",
+ "generatedAt": "2026-12-24T05:46:41.847Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,14 +41,14 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 48,
-   "kept": 1
+   "items": 49,
+   "kept": 2
   },
   "boj_speech": {
    "url": "https://www.boj.or.jp/en/about/press/koen_{year}/index.htm",
    "ok": true,
-   "items": 25,
-   "kept": 25
+   "items": 26,
+   "kept": 26
   },
   "rbnz": {
    "url": "https://www.rbnz.govt.nz/feeds/news",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 23
+   "kept": 22
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -126,6 +126,46 @@
   }
  },
  "entries": [
+  {
+   "id": "1m5l9gd",
+   "ccy": "JPY",
+   "date": "2026-12-24",
+   "kind": "speech",
+   "title": "Speech by Governor UEDA at the Meeting of Councillors of Keidanren (AI and Japan's Economy)",
+   "speaker": "Kazuo Ueda",
+   "role": "Governor",
+   "voter": true,
+   "url": "http://www.boj.or.jp/en/about/press/koen_2026/ko261224a.htm",
+   "src": "boj",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": null,
+   "toneBy": "words",
+   "read": "page"
+  },
+  {
+   "id": "6b4b3i",
+   "ccy": "JPY",
+   "date": "2026-12-24",
+   "kind": "speech",
+   "title": "\"AI and Japan's Economy\" (Speech at the Meeting of Councillors of Keidanren (Japan Business Federation) in Tokyo)",
+   "speaker": "Kazuo Ueda",
+   "role": "Governor",
+   "voter": true,
+   "url": "https://www.boj.or.jp/en/about/press/koen_2026/ko261224a.htm",
+   "src": "boj_speech",
+   "summary": "UEDA Kazuo, Governor",
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": null,
+   "toneBy": "words",
+   "read": "page"
+  },
   {
    "id": "1oih7ht",
    "ccy": "JPY",
