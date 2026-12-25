@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-24T22:14:09.687Z",
+ "generatedAt": "2026-12-25T01:49:44.765Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 23
+   "kept": 24
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -244,26 +244,6 @@
    "read": "summary"
   },
   {
-   "id": "5he6b9",
-   "ccy": "EUR",
-   "date": "2026-12-18",
-   "kind": "speech",
-   "title": "Monetary policy in the age of AI and supply shocks",
-   "speaker": "Emmanuel Moulin",
-   "role": "Banque de France",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261218-monetary-policy-age-ai-and-supply-shocks",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "Monetary policy in the age of AI and supply shocks.",
-   "read": "page"
-  },
-  {
    "id": "b1qitd",
    "ccy": "EUR",
    "date": "2026-12-18",
@@ -281,6 +261,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "This is where monetary policy decisions are translated into concrete operations, at the interface between central banks and market players.",
+   "read": "page"
+  },
+  {
+   "id": "5he6b9",
+   "ccy": "EUR",
+   "date": "2026-12-18",
+   "kind": "speech",
+   "title": "Monetary policy in the age of AI and supply shocks",
+   "speaker": "Emmanuel Moulin",
+   "role": "Banque de France",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261218-monetary-policy-age-ai-and-supply-shocks",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Monetary policy in the age of AI and supply shocks.",
    "read": "page"
   },
   {
