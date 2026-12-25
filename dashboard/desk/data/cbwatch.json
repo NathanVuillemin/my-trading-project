@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-25T05:46:43.053Z",
+ "generatedAt": "2026-12-25T12:15:21.411Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 50,
+   "items": 52,
    "kept": 2
   },
   "boj_speech": {
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 24
+   "kept": 23
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -244,26 +244,6 @@
    "read": "summary"
   },
   {
-   "id": "b1qitd",
-   "ccy": "EUR",
-   "date": "2026-12-18",
-   "kind": "speech",
-   "title": "The trading room at the Bank of France is 100 years old – “100 years at the heart of the markets, building trust”",
-   "speaker": "Emmanuel Moulin",
-   "role": "Banque de France",
-   "voter": true,
-   "url": "https://www.bis.org/speeches/20261218-trading-room-bank-france-100-years-old-100-years-heart-markets-building-trust",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "This is where monetary policy decisions are translated into concrete operations, at the interface between central banks and market players.",
-   "read": "page"
-  },
-  {
    "id": "5he6b9",
    "ccy": "EUR",
    "date": "2026-12-18",
@@ -281,6 +261,26 @@
    "hawk": 0,
    "dove": 0,
    "quote": "Monetary policy in the age of AI and supply shocks.",
+   "read": "page"
+  },
+  {
+   "id": "b1qitd",
+   "ccy": "EUR",
+   "date": "2026-12-18",
+   "kind": "speech",
+   "title": "The trading room at the Bank of France is 100 years old – “100 years at the heart of the markets, building trust”",
+   "speaker": "Emmanuel Moulin",
+   "role": "Banque de France",
+   "voter": true,
+   "url": "https://www.bis.org/speeches/20261218-trading-room-bank-france-100-years-old-100-years-heart-markets-building-trust",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "This is where monetary policy decisions are translated into concrete operations, at the interface between central banks and market players.",
    "read": "page"
   },
   {
