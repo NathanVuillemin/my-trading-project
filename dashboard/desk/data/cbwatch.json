@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-26T21:46:23.680Z",
+ "generatedAt": "2026-12-27T05:46:40.242Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,7 +41,7 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 52,
+   "items": 49,
    "kept": 2
   },
   "boj_speech": {
@@ -3537,6 +3537,17 @@
    "speaker": null,
    "voter": null,
    "url": "https://www.bankofcanada.ca/2027/02/speech-nicolas-vincent-deputy-governor-february-9-2027/",
+   "src": "boc_events"
+  },
+  {
+   "ccy": "CAD",
+   "date": "2027-02-10",
+   "time": null,
+   "kind": "minutes",
+   "title": "Publication: Summary of Deliberations",
+   "speaker": null,
+   "voter": null,
+   "url": "https://www.bankofcanada.ca/2027/02/publication-summary-of-deliberations-february-10-2027/",
    "src": "boc_events"
   }
  ],
