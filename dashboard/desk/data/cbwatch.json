@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-27T21:46:40.035Z",
+ "generatedAt": "2026-12-28T05:46:31.196Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -41,8 +41,8 @@
   "boj": {
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
-   "items": 48,
-   "kept": 2
+   "items": 49,
+   "kept": 3
   },
   "boj_speech": {
    "url": "https://www.boj.or.jp/en/about/press/koen_{year}/index.htm",
@@ -126,6 +126,26 @@
   }
  },
  "entries": [
+  {
+   "id": "32bs3r",
+   "ccy": "JPY",
+   "date": "2026-12-28",
+   "kind": "minutes",
+   "title": "Summary of Opinions at the Monetary Policy Meeting on December 17 and 18, 2026",
+   "speaker": "Policy Board",
+   "role": null,
+   "voter": true,
+   "url": "http://www.boj.or.jp/en/mopo/mpmsche_minu/opinion_2026/opi261218.pdf",
+   "src": "boj",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "Summary of Opinions at the Monetary Policy Meeting on December 17 and 18, 2026.",
+   "toneBy": "words",
+   "read": "summary"
+  },
   {
    "id": "1vbb2sd",
    "ccy": "EUR",
