@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-28T05:46:31.196Z",
+ "generatedAt": "2026-12-28T12:47:14.450Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -140,10 +140,10 @@
    "summary": null,
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
    "quote": "Summary of Opinions at the Monetary Policy Meeting on December 17 and 18, 2026.",
-   "toneBy": "words",
    "read": "summary"
   },
   {
@@ -682,26 +682,6 @@
    "read": "page"
   },
   {
-   "id": "1eky955",
-   "ccy": "EUR",
-   "date": "2026-12-10",
-   "kind": "speech",
-   "title": "Statement - European Central Bank General Council Seminar",
-   "speaker": "Gent Sejko",
-   "role": "Governor of the Bank of Albania",
-   "voter": false,
-   "url": "https://www.bis.org/speeches/20261210-statement-european-central-bank-general-council-seminar",
-   "src": "bis",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "quote": "My third and final point concerns the role of central banks in this increasingly volatile environment.",
-   "read": "page"
-  },
-  {
    "id": "ig34ih",
    "ccy": "EUR",
    "date": "2026-12-10",
@@ -737,6 +717,26 @@
    "toneBy": "words",
    "hawk": 0,
    "dove": 0,
+   "read": "page"
+  },
+  {
+   "id": "1eky955",
+   "ccy": "EUR",
+   "date": "2026-12-10",
+   "kind": "speech",
+   "title": "Statement - European Central Bank General Council Seminar",
+   "speaker": "Gent Sejko",
+   "role": "Governor of the Bank of Albania",
+   "voter": false,
+   "url": "https://www.bis.org/speeches/20261210-statement-european-central-bank-general-council-seminar",
+   "src": "bis",
+   "summary": null,
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "quote": "My third and final point concerns the role of central banks in this increasingly volatile environment.",
    "read": "page"
   },
   {
