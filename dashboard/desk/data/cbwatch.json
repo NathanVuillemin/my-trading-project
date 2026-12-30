@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-29T22:53:20.194Z",
+ "generatedAt": "2026-12-30T02:15:14.358Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -42,7 +42,7 @@
    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
    "ok": true,
    "items": 49,
-   "kept": 3
+   "kept": 2
   },
   "boj_speech": {
    "url": "https://www.boj.or.jp/en/about/press/koen_{year}/index.htm",
@@ -102,7 +102,7 @@
    "url": "https://www.bis.org/doclist/cbspeeches.rss",
    "ok": true,
    "items": 50,
-   "kept": 22
+   "kept": 23
   },
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
@@ -167,25 +167,6 @@
    "read": "page"
   },
   {
-   "id": "1m5l9gd",
-   "ccy": "JPY",
-   "date": "2026-12-24",
-   "kind": "speech",
-   "title": "Speech by Governor UEDA at the Meeting of Councillors of Keidanren (AI and Japan's Economy)",
-   "speaker": "Kazuo Ueda",
-   "role": "Governor",
-   "voter": true,
-   "url": "http://www.boj.or.jp/en/about/press/koen_2026/ko261224a.htm",
-   "src": "boj",
-   "summary": null,
-   "mp": true,
-   "tone": "neutral",
-   "toneBy": "words",
-   "hawk": 0,
-   "dove": 0,
-   "read": "page"
-  },
-  {
    "id": "6b4b3i",
    "ccy": "JPY",
    "date": "2026-12-24",
@@ -197,6 +178,25 @@
    "url": "https://www.boj.or.jp/en/about/press/koen_2026/ko261224a.htm",
    "src": "boj_speech",
    "summary": "UEDA Kazuo, Governor",
+   "mp": true,
+   "tone": "neutral",
+   "toneBy": "words",
+   "hawk": 0,
+   "dove": 0,
+   "read": "page"
+  },
+  {
+   "id": "1m5l9gd",
+   "ccy": "JPY",
+   "date": "2026-12-24",
+   "kind": "speech",
+   "title": "Speech by Governor UEDA at the Meeting of Councillors of Keidanren (AI and Japan's Economy)",
+   "speaker": "Kazuo Ueda",
+   "role": "Governor",
+   "voter": true,
+   "url": "http://www.boj.or.jp/en/about/press/koen_2026/ko261224a.htm",
+   "src": "boj",
+   "summary": null,
    "mp": true,
    "tone": "neutral",
    "toneBy": "words",
