@@ -1,6 +1,6 @@
 {
  "note": "Central-bank communication for the eight majors, newest first. Written by scripts/desk-cbwatch.mjs (daily in CI). tone/quote are drafts: toneBy \"words\" = phrase count by the script, \"claude\" = Claude on request. Nathan's own tone is kept in cb-tones.json and wins on the page.",
- "generatedAt": "2026-12-30T23:13:53.256Z",
+ "generatedAt": "2026-12-31T01:57:00.222Z",
  "sources": {
   "fed_speech": {
    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
@@ -107,7 +107,7 @@
   "fed_calendar": {
    "url": "https://www.federalreserve.gov/json/calendar.json",
    "ok": true,
-   "items": 1
+   "items": 0
   },
   "boc_events": {
    "url": "https://www.bankofcanada.ca/content_type/upcoming-events/feed/",
@@ -140,10 +140,9 @@
    "summary": "Minutes of the Federal Open Market Committee, December 8-9, 2026",
    "mp": true,
    "tone": "neutral",
+   "toneBy": "words",
    "hawk": 0,
    "dove": 0,
-   "quote": null,
-   "toneBy": "words",
    "read": "page"
   },
   {
@@ -3525,16 +3524,6 @@
   }
  ],
  "upcoming": [
-  {
-   "ccy": "USD",
-   "date": "2026-12-30",
-   "time": "2:00 p.m.",
-   "kind": "meeting",
-   "title": "Meeting of December 8-9",
-   "speaker": null,
-   "voter": null,
-   "url": "https://www.federalreserve.gov/newsevents/calendar.htm"
-  },
   {
    "ccy": "CHF",
    "date": "2027-01-07",
